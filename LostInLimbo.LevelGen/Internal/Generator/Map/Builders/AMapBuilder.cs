@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 
@@ -35,17 +38,50 @@ internal abstract class AMapBuilder
   public abstract string Name { get; }
 
   /// <summary>
-  /// Entries of the theme catalog this builder can't do without, those of the builders its areas name included. A run with this
-  /// root builder is refused when the catalog lacks one. Default: none.
+  /// Entries of the theme catalog this builder can't do without; those of other builders it hands areas to are found through
+  /// <see cref="ChildBuilders"/>. Default: none.
   /// </summary>
   public virtual CatalogNeeds CatalogNeeds => CatalogNeeds.None;
 
-  /// <summary>Finds out whether a catalog has what this builder needs (<see cref="CatalogNeeds"/>). Deterministic.</summary>
+  /// <summary>
+  /// Names of the builders this one may name in the areas it makes, itself aside. Default: none. Builders may hand areas to each
+  /// other, so the names can form cycles.
+  /// </summary>
+  public virtual IReadOnlyList<string> ChildBuilders => [];
+
+  /// <summary>
+  /// Finds out whether a catalog has what a run with this root builder needs. Default: its own <see cref="CatalogNeeds"/>, then
+  /// those of all builders reached through <see cref="ChildBuilders"/>, nearest first. A name without a builder is skipped: it
+  /// may never be used. Deterministic.
+  /// </summary>
   /// <param name="catalog">The catalog.</param>
-  /// <returns>The first missing entry as a sentence that names the builder, or null when nothing is missing.</returns>
-  public string? FindCatalogProblem(ThmCatalog catalog) => CatalogNeeds.FindMissing(catalog) is { } missing
-    ? $"Builder '{Name}' needs {missing}, which the theme catalog doesn't have."
-    : null;
+  /// <param name="style">The run's style; null for none. Only for builders whose needs depend on it.</param>
+  /// <param name="findBuilder">Finds a builder by name; null when unknown.</param>
+  /// <returns>The first missing entry as a sentence that names the builder needing it, or null when nothing is missing.</returns>
+  public virtual string? FindCatalogProblem(ThmCatalog catalog, CnfStyle? style, Func<string, AMapBuilder?> findBuilder)
+  {
+    var seen = new HashSet<string>(StringComparer.Ordinal) { Name };
+    var open = new Queue<AMapBuilder>();
+    open.Enqueue(this);
+    while (open.Count > 0)
+    {
+      var builder = open.Dequeue();
+      if (builder.CatalogNeeds.FindMissing(catalog) is { } missing)
+        return $"Builder '{builder.Name}' needs {missing}, which the theme catalog doesn't have.";
+      foreach (var name in builder.ChildBuilders)
+        if (seen.Add(name) && findBuilder(name) is { } child) open.Enqueue(child);
+    }
+    return null;
+  }
+
+  /// <summary>
+  /// What an area should be like for this builder to give a normal result: its size and its windows. Parents size and place
+  /// areas with it before they exist. It is no limit; the builder copes with any area it gets. Default: anything goes.
+  /// </summary>
+  /// <param name="context">Context of the query; its random generator must not be used.</param>
+  /// <param name="request">The area asked about.</param>
+  /// <returns>The demand.</returns>
+  public virtual RoomDemand Demand(MapBuildContext context, DemandRequest request) => RoomDemand.Any;
 
   /// <summary>
   /// Builds the root of an empty map (usually a space and its root areas).
@@ -72,6 +108,16 @@ internal abstract class AMapBuilder
   public virtual int AreaSteps(MapBuildContext context, LilMapArea area) => 1;
 
   /// <summary>
+  /// How many steps this builder expects everything below an area to take, the area's own (<see cref="AreaSteps"/>) aside. Only
+  /// areas that don't exist yet count, and sealed ones take no steps. A builder that splits areas estimates it from the floor
+  /// area (<see cref="MapBuilderTuning.StepsFor"/>). Only an estimate for progress, never enforced. Default: 0.
+  /// </summary>
+  /// <param name="context">Context of the query; its random generator must not be used.</param>
+  /// <param name="area">Live pending area naming this builder.</param>
+  /// <returns>Expected step count, at least 0.</returns>
+  public virtual int StepsBelow(MapBuildContext context, LilMapArea area) => 0;
+
+  /// <summary>
   /// Whether the map is complete. Default: a live space and a live root area exist and no live area is pending.
   /// Realization is not a step: the generator realizes whenever it stops.
   /// </summary>
@@ -86,33 +132,32 @@ internal abstract class AMapBuilder
   }
 
   /// <summary>
-  /// Estimates how much of the map phase is done. Default: the mean credit of the live areas, where an expanded or
-  /// finalized area counts 1, a planned one 0, and a building one <c>Stage / steps</c>; <c>steps</c> is the
-  /// <see cref="AreaSteps"/> of the builder the area names (1 when unknown), raised to <c>Stage + 1</c> so a building
-  /// area never counts as done. 0 with no live area, 1 when <see cref="IsComplete"/> holds.
+  /// Estimates how much of the map phase is done. Default: the steps done (<see cref="Data.Result.Stats.LilStats.Steps"/>)
+  /// divided by them plus the steps still expected; 1 only when <see cref="IsComplete"/> holds. A pending area expects what is
+  /// left of the <see cref="AreaSteps"/> of the builder it names, at least one, and that builder's <see cref="StepsBelow"/>; one
+  /// that names no known builder expects one step.
   /// </summary>
+  /// <remarks>
+  /// Depends only on the world, so it goes on where it was after a pause or a load. It may fall a little when an estimate was too
+  /// low; the generator never publishes a lower value.
+  /// </remarks>
   /// <param name="context">Context of the query.</param>
   /// <returns>Fraction from 0 to 1.</returns>
   public virtual float EstimateProgress(MapBuildContext context)
   {
     if (IsComplete(context)) return 1f;
-    var live = context.Map.Areas.Where(area => !area.Removed).ToList();
-    return live.Count == 0 ? 0f : live.Sum(area => AreaCredit(context, area)) / live.Count;
+    var expected = 0L;
+    foreach (var area in context.Map.Areas)
+      if (!area.Removed && area.State is EnAreaState.Planned or EnAreaState.Building) expected += StepsLeft(context, area);
+    // Something is always left while the map isn't complete, even when no area is pending.
+    var done = context.Stats.Steps;
+    return (float)((double)done / (done + Math.Max(expected, 1)));
   }
 
-  /// <summary>How much of a live area is done, from 0 to 1 (see <see cref="EstimateProgress"/>).</summary>
-  private static float AreaCredit(MapBuildContext context, LilMapArea area)
+  /// <summary>Steps still expected for a pending area and everything below it, at least 1 (see <see cref="EstimateProgress"/>).</summary>
+  private static long StepsLeft(MapBuildContext context, LilMapArea area)
   {
-    switch (area.State)
-    {
-      case EnAreaState.Planned:
-        return 0f;
-      case EnAreaState.Building:
-        var builder = context.FindBuilder(context.Map.Strings[area.Builder]);
-        var steps = Math.Max(builder?.AreaSteps(context, area) ?? 1, area.Stage + 1);
-        return (float)area.Stage / steps;
-      default:
-        return 1f;
-    }
+    if (context.FindBuilder(context.Map.Strings[area.Builder]) is not { } builder) return 1;
+    return Math.Max(builder.AreaSteps(context, area) - area.Stage, 1) + (long)builder.StepsBelow(context, area);
   }
 }

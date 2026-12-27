@@ -46,7 +46,9 @@ public sealed class CatalogNeedsTests
 
     // Act/Assert: The placeholder can't build with it; the builder that only counts steps can.
     Assert.True(MapBuilderRegistry.TryGet("test", out var test) && test is not null, "There is no test builder.");
-    Assert.Equal("Builder 'placeholder' needs theme 'debug', which the theme catalog doesn't have.", MapBuilderRegistry.DefaultRoot.FindCatalogProblem(catalog));
-    Assert.Null(test!.FindCatalogProblem(catalog));
+    Assert.Equal(
+      "Builder 'placeholder' needs theme 'debug', which the theme catalog doesn't have.",
+      MapBuilderRegistry.DefaultRoot.FindCatalogProblem(catalog, null, MapBuilderRegistry.Find));
+    Assert.Null(test!.FindCatalogProblem(catalog, null, MapBuilderRegistry.Find));
   }
 }

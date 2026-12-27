@@ -10,6 +10,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 /// <summary>
 /// Registered map builders by name, and the choice of the root builder.
 /// </summary>
+/// <remarks>
+/// A builder with settings gets them here, through its constructor, as an immutable tuning record; real levels use the record's
+/// <c>Default</c>. Tests make builders with records of their own.
+/// </remarks>
 internal static class MapBuilderRegistry
 {
   /// <summary>Builder used for the root when the configuration names none: the placeholder.</summary>
@@ -32,6 +36,11 @@ internal static class MapBuilderRegistry
     builder = string.IsNullOrEmpty(name) ? null : All.FirstOrDefault(candidate => candidate.Name == name);
     return builder is not null;
   }
+
+  /// <summary>Find a builder by name (ordinal comparison).</summary>
+  /// <param name="name">Builder name.</param>
+  /// <returns>The builder, or null when not registered.</returns>
+  public static AMapBuilder? Find(string name) => TryGet(name, out var builder) ? builder : null;
 
   /// <summary>Whether a builder of this name is registered.</summary>
   /// <param name="name">Builder name.</param>

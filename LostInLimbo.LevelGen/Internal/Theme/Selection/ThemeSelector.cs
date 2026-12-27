@@ -28,6 +28,9 @@ internal sealed class ThemeSelector
   /// <summary>Resolves the paths of the queries.</summary>
   private readonly ThemeResolver _resolver;
 
+  /// <summary>Told of every query without candidates; null: nobody is.</summary>
+  private readonly Action<ThmQuery, bool>? _foundNothing;
+
   /// <summary>Keys of assets that only stand in for another.</summary>
   private readonly HashSet<string> _standIns;
 
@@ -39,12 +42,20 @@ internal sealed class ThemeSelector
 
   /// <summary>Create for a catalog.</summary>
   /// <param name="resolver">Resolver with the catalog and the level's knob values.</param>
+  /// <param name="foundNothing">
+  /// Told of every query without candidates, and whether it asked for materials (otherwise for assets). For tests that look for
+  /// gaps in a catalog; none: nobody is told.
+  /// </param>
   /// <exception cref="ArgumentNullException"><paramref name="resolver"/> is null.</exception>
-  public ThemeSelector(ThemeResolver resolver)
+  public ThemeSelector(ThemeResolver resolver, Action<ThmQuery, bool>? foundNothing = null)
   {
+    _foundNothing = foundNothing;
     _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
     _standIns = FindStandIns(resolver.Catalog.Assets.Assets);
   }
+
+  /// <summary>Resolves theme paths with the same knob values.</summary>
+  public ThemeResolver Resolver => _resolver;
 
   #region Assets
 
@@ -57,7 +68,9 @@ internal sealed class ThemeSelector
   public IReadOnlyList<ThmCandidate<ThmAsset>> Candidates(ThmQuery query)
   {
     CheckAssetQuery(query);
-    return Candidates(query, IndexOfAssets, asset => IsFitting(asset, query));
+    var found = Candidates(query, IndexOfAssets, asset => IsFitting(asset, query));
+    if (found.Count == 0) _foundNothing?.Invoke(query, false);
+    return found;
   }
 
   /// <summary>Draw one asset that answers a query.</summary>
@@ -142,7 +155,9 @@ internal sealed class ThemeSelector
   public IReadOnlyList<ThmCandidate<ThmMaterial>> MaterialCandidates(ThmQuery query)
   {
     if (query is null) throw new ArgumentNullException(nameof(query));
-    return Candidates(query, IndexOfMaterials, null);
+    var found = Candidates(query, IndexOfMaterials, null);
+    if (found.Count == 0) _foundNothing?.Invoke(query, true);
+    return found;
   }
 
   /// <summary>Draw one material that answers a query.</summary>

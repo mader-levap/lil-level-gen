@@ -550,7 +550,7 @@ public sealed class LevelGenSession
     if (CatalogCheck.FindProblem(catalog) is { } problem) throw new ArgumentException(problem, nameof(catalog));
     if (StyleCheck.FindProblem(config.Style, catalog) is { } styleProblem) throw new ArgumentException(styleProblem, nameof(config));
     if (StartCheck.FindProblem(config.Map.Start, config.Style, catalog) is { } startProblem) throw new ArgumentException(startProblem, nameof(config));
-    if (MapBuilderRegistry.RootBuilder(config.Map.Start).FindCatalogProblem(catalog) is { } needsProblem)
+    if (MapBuilderRegistry.RootBuilder(config.Map.Start).FindCatalogProblem(catalog, config.Style, MapBuilderRegistry.Find) is { } needsProblem)
       throw new ArgumentException(needsProblem, nameof(catalog));
   }
 

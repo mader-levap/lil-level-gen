@@ -136,6 +136,19 @@ internal static class StairRules
     return (Row(box, alongX, near, box.Min.Z), Row(box, alongX, arrivalAlong, arrivalZ));
   }
 
+  /// <summary>
+  /// The row a climber steps onto a staircase or ramp from: the cells before the near end of its box, in its bottom layer.
+  /// </summary>
+  /// <param name="box">The box.</param>
+  /// <param name="direction">Cardinal direction of ascent.</param>
+  /// <returns>The row, as wide as the box; it may lie outside the coordinate limits.</returns>
+  public static LilBox Approach(LilBox box, EnDir direction)
+  {
+    // The near end is where stairs that turn arrive one layer above the box.
+    var row = Ends(box, direction, EnFeatureShape.UTurn).Arrival;
+    return row with { Min = row.Min with { Z = box.Min.Z } };
+  }
+
   /// <summary>One row of cells across a box at a coordinate along its direction's axis, in one layer.</summary>
   private static LilBox Row(LilBox box, bool alongX, int along, int z) => alongX
     ? new LilBox(new LilPoint(along, box.Min.Y, z), new LilPoint(1, box.Size.Y, 1))

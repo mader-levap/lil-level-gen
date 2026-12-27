@@ -96,12 +96,13 @@ internal static class WorldRestoreCheck
   }
 
   /// <summary>
-  /// Reports an entry the root builder needs and the catalog lacks. After the map phase nothing is built anymore, so nothing is
+  /// Reports an entry the root builder, or one it hands areas to, needs and the catalog lacks. After the map phase nothing is built anymore, so nothing is
   /// needed.
   /// </summary>
   private static string? FindNeedsProblem(LilWorld world) => world.Phase > EnPhase.Map
     ? null
-    : MapBuilderRegistry.RootBuilder(world.Meta.Config!.Map.Start).FindCatalogProblem(world.Meta.Catalog!);
+    : MapBuilderRegistry.RootBuilder(world.Meta.Config!.Map.Start)
+      .FindCatalogProblem(world.Meta.Catalog!, world.Meta.Config.Style, MapBuilderRegistry.Find);
 
   /// <summary>Reports a phase that has nothing left to run, or that does not exist.</summary>
   private static string? FindPhaseProblem(LilWorld world)

@@ -343,6 +343,31 @@ public sealed class ThemeSelectorTests
   }
 
   [Fact]
+  public void Candidates_WhenThereAreNone_AreReported()
+  {
+    // Arrange: A selector that reports, over a catalog with one vase and one material.
+    var scene = new Scene
+    {
+      Assets = new() { ["vase"] = Item("t.vase") }, Materials = new() { ["wood"] = new() { Tags = ["t.wood"] } },
+      Home = Home(new ThmInclude { Keys = ["vase"] }) with { Materials = [new ThmInclude { Keys = ["wood"] }] },
+    };
+    var reported = new List<(ThmQuery, bool)>();
+    var selector = new ThemeSelector(scene.Selector().Resolver, (query, isMaterial) => reported.Add((query, isMaterial)));
+    var (lamp, tile) = (Query() with { Require = ["t.lamp"] }, new ThmQuery { Path = Query().Path, Require = ["t.tile"] });
+
+    // Act: Ask for things that are there, and for some that aren't, in all four ways.
+    _ = selector.Candidates(Query() with { Require = ["t.vase"] });
+    _ = selector.MaterialCandidates(new ThmQuery { Path = Query().Path, Require = ["t.wood"] });
+    _ = selector.Candidates(lamp);
+    _ = selector.Pick(lamp, new SeededRandom(1));
+    _ = selector.MaterialCandidates(tile);
+    _ = selector.PickMaterial(tile, new SeededRandom(1));
+
+    // Assert: Only the empty ones, each time, and whether they asked for materials.
+    Assert.Equal([(lamp, false), (lamp, false), (tile, true), (tile, true)], reported);
+  }
+
+  [Fact]
   public void Candidates_OfAnInvalidQuery_Throw()
   {
     // Arrange: Queries for kinds never picked, and with a field of another kind.

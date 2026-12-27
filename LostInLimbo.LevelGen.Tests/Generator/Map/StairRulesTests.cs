@@ -87,6 +87,20 @@ public sealed class StairRulesTests
       Assert.True(problem is null, $"{kind} {shape} {x}×{y}×{z} {direction}: {problem}");
     }
 
+    [Theory]
+    [InlineData(EnDir.N, 0, -1, 2, 1)]
+    [InlineData(EnDir.S, 0, 5, 2, 1)]
+    [InlineData(EnDir.E, -1, 0, 1, 5)]
+    [InlineData(EnDir.W, 2, 0, 1, 5)]
+    public void Approach_IsTheBottomRowBeforeTheNearEnd(EnDir direction, int x, int y, int sizeX, int sizeY)
+    {
+      // Arrange: A box 2 × 5 × 4 on layer 3.
+      var box = new LilBox(new LilPoint(0, 0, 3), new LilPoint(2, 5, 4));
+
+      // Act/Assert: Outside the box, against the direction of ascent, as wide as the box.
+      Assert.Equal(new LilBox(new LilPoint(x, y, 3), new LilPoint(sizeX, sizeY, 1)), StairRules.Approach(box, direction));
+    }
+
     [Fact]
     public void Ends_StraightNorth_LowerAtItsStart_ArrivalBeyondItsTopLayer()
     {

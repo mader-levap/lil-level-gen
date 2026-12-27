@@ -150,7 +150,12 @@ internal static class PassageRealization
   /// movement. A doorway lets movement through, but it may be locked and isn't an open border. A face against solid
   /// cells may have no boundary, so the cells are checked too.
   /// </summary>
-  private static bool IsOpenBetween(LilMap map, LilSpace space, LilPassage passage, LilFaceRef face)
+  /// <param name="map">The map; references must be sound.</param>
+  /// <param name="space">Space of the face.</param>
+  /// <param name="passage">The passage.</param>
+  /// <param name="face">The face.</param>
+  /// <returns>True when the passage leads through the face.</returns>
+  public static bool IsOpenBetween(LilMap map, LilSpace space, LilPassage passage, LilFaceRef face)
   {
     var cellA = face.GetCell(EnFaceSide.A);
     var cellB = face.GetCell(EnFaceSide.B);

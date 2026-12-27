@@ -334,9 +334,8 @@ public sealed class MapBuilderPlaceholderTests
         complete.Add(generator.IsComplete());
       }
 
-      // Assert: Progress rises at every step after the root: outside planned 0/1, then outside and rest done of 3, then
-      // inside half built (stage 1 of 2), then complete.
-      float[] expected = [0f, 0f, 2f / 3f, 5f / 6f, 1f];
+      // Assert: Every step is a quarter: all four are expected from the root step on.
+      float[] expected = [0f, 0.25f, 0.5f, 0.75f, 1f];
       Assert.True(progress.Zip(expected, (actual, wanted) => Math.Abs(actual - wanted) < 1e-6f).All(near => near),
         $"Progress: {string.Join(", ", progress)}; expected {string.Join(", ", expected)}.");
 

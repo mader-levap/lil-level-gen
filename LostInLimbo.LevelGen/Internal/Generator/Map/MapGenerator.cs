@@ -1,14 +1,16 @@
 using System;
 using System.Linq;
-using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Prepass;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using static System.FormattableString;
 
@@ -35,9 +37,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// (a planned area) or, for stage n of a building area, a seed derived from the area's seed and n.
 /// </para>
 /// <para>
-/// One editor serves every step and query of a generator: it is created on first use (which checks the map and
-/// rebuilds the editor's bookkeeping) and kept. While a generator is in use, change the map only through its steps;
-/// after any other change (or a failed step) create a new generator.
+/// One editor, graph index and theme selector serve every step and query of a generator: each is created on first use (an
+/// editor then checks the map and rebuilds its bookkeeping) and kept. While a generator is in use, change the map only through
+/// its steps, and not the graph; after any other change (or a failed step) create a new generator.
 /// </para>
 /// </remarks>
 internal sealed class MapGenerator
@@ -54,8 +56,11 @@ internal sealed class MapGenerator
   /// <summary>Finds the builder an area names; null when unknown.</summary>
   private readonly Func<string, AMapBuilder?> _findBuilder;
 
-  /// <summary>Editor shared by every context; created on first use.</summary>
-  private LevelMapEditor? _editor;
+  /// <summary>Told of every catalog query without candidates; null: nobody is.</summary>
+  private readonly Action<ThmQuery, bool>? _foundNothing;
+
+  /// <summary>Editor, graph and themes shared by every context; created on first use.</summary>
+  private MapBuildShared? _shared;
 
   /// <summary>Realizer of the map; created on first use.</summary>
   private MapRealizer? _realizer;
@@ -67,8 +72,7 @@ internal sealed class MapGenerator
   /// <param name="prepData">Preparatory data based on config (not used by the map pass yet).</param>
   /// <param name="world">World to modify.</param>
   public MapGenerator(CnfLevelGeneration config, PrepData prepData, LilWorld world)
-    : this(config, world, MapBuilderRegistry.RootBuilder(config.Map.Start),
-      name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null)
+    : this(config, world, MapBuilderRegistry.RootBuilder(config.Map.Start), MapBuilderRegistry.Find)
   {
     _ = prepData;
   }
@@ -80,9 +84,12 @@ internal sealed class MapGenerator
   /// <param name="world">World to modify.</param>
   /// <param name="rootBuilder">Builder of the root; answers completion and progress.</param>
   /// <param name="findBuilder">Finds the builder an area names; returns null when unknown.</param>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  internal MapGenerator(CnfLevelGeneration config, LilWorld world, AMapBuilder rootBuilder, Func<string, AMapBuilder?> findBuilder)
+  /// <param name="foundNothing">Told of every catalog query without candidates (see <see cref="ThemeSelector"/>); none: nobody is.</param>
+  /// <exception cref="ArgumentNullException">A required argument is null.</exception>
+  internal MapGenerator(
+    CnfLevelGeneration config, LilWorld world, AMapBuilder rootBuilder, Func<string, AMapBuilder?> findBuilder, Action<ThmQuery, bool>? foundNothing = null)
   {
+    _foundNothing = foundNothing;
     _config = config ?? throw new ArgumentNullException(nameof(config));
     _world = world ?? throw new ArgumentNullException(nameof(world));
     _rootBuilder = rootBuilder ?? throw new ArgumentNullException(nameof(rootBuilder));
@@ -144,7 +151,7 @@ internal sealed class MapGenerator
   {
     if (_world.Meta.Catalog is not { } catalog) return false;
     _realizer ??= new MapRealizer(catalog, _config.Style);
-    return _realizer.Realize(GetEditor());
+    return _realizer.Realize(Shared(catalog).Editor);
   }
 
   /// <summary>
@@ -190,12 +197,14 @@ internal sealed class MapGenerator
 
   /// <summary>A context over this world seeded with <paramref name="seed"/>.</summary>
   /// <exception cref="InvalidOperationException">The world has no theme catalog.</exception>
-  private MapBuildContext NewContext(long seed) => new(_world.Map, _config, _world.Stats, seed,
-    _world.Meta.Catalog ?? throw new InvalidOperationException("The world has no theme catalog, so its map can't be generated."),
-    _findBuilder, GetEditor);
+  private MapBuildContext NewContext(long seed)
+  {
+    var catalog = _world.Meta.Catalog ?? throw new InvalidOperationException("The world has no theme catalog, so its map can't be generated.");
+    return new MapBuildContext(_world.Map, _config, _world.Stats, seed, catalog, _findBuilder, Shared(catalog));
+  }
 
-  /// <summary>The shared editor, created on first use with the world seed.</summary>
-  private LevelMapEditor GetEditor() => _editor ??= new LevelMapEditor(_world.Map, _config.General.Seed);
+  /// <summary>What every context shares, created on first use.</summary>
+  private MapBuildShared Shared(ThmCatalog catalog) => _shared ??= new MapBuildShared(_world.Map, _config, catalog, _world.Graph, _foundNothing);
 
   /// <summary>A build failure naming the area.</summary>
   private static PhaseRunResult Fail(string message, int areaId) =>

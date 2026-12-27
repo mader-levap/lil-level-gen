@@ -344,7 +344,8 @@ public sealed class MapGeneratorTests
       editor.AddSpace();
       Assert.False(generator.IsComplete(), "Map without a root area reported complete.");
 
-      // Act/Assert: Root expanded into one planned child: 1 / (1 + 1).
+      // Act/Assert: Root expanded into one planned child, after one step: 1 / (1 + 1).
+      world.Stats.Steps = 1;
       editor.AddArea(Area());
       editor.AddArea(Area(parentId: 1));
       Assert.False(generator.IsComplete(), "Map with a planned area reported complete.");
@@ -597,7 +598,7 @@ public sealed class MapGeneratorTests
     /// <summary>
     /// Progress of a map whose root is expanded into one child, built through <paramref name="builder"/> (named by the
     /// child when <paramref name="childBuilder"/> is <see cref="ProbeName"/>) and advanced <paramref name="advances"/>
-    /// times; also whether the map is complete.
+    /// times, after three steps; also whether the map is complete.
     /// </summary>
     private static (float Progress, bool Complete) ProgressWithBuildingChild(ProbeBuilder builder, int advances, string? childBuilder = ProbeName)
     {
@@ -608,6 +609,7 @@ public sealed class MapGeneratorTests
       editor.AddArea(Area());
       editor.AddArea(Area(parentId: 1, builder: childBuilder));
       for (var advance = 0; advance < advances; advance++) editor.AdvanceArea(2);
+      world.Stats.Steps = 3;
       return (generator.EstimateProgress(), generator.IsComplete());
     }
 
@@ -625,23 +627,23 @@ public sealed class MapGeneratorTests
     }
 
     [Fact]
-    public void DefaultProgress_CreditsBuildingStagesOfExpectedSteps()
+    public void DefaultProgress_ExpectsWhatIsLeftOfABuildingArea()
     {
-      // Act: The child of a 2-step builder at stage 1.
-      var (progress, complete) = ProgressWithBuildingChild(new ProbeBuilder(stages: 1), advances: 1);
+      // Act: The child of a 4-step builder at stage 1.
+      var (progress, complete) = ProgressWithBuildingChild(new ProbeBuilder(stages: 3), advances: 1);
 
-      // Assert: Not complete; the child counts as half done: (1 + 1/2) / 2.
+      // Assert: Not complete; three steps done and three left.
       Assert.False(complete, "A map with a building area reported complete.");
-      Assert.True(Math.Abs(progress - 3f / 4f) < 1e-6f, $"Progress: {progress}.");
+      Assert.True(Math.Abs(progress - 1f / 2f) < 1e-6f, $"Progress: {progress}.");
     }
 
     [Fact]
-    public void DefaultProgress_UnknownBuilder_CreditsStageOfOneMore()
+    public void DefaultProgress_UnknownBuilder_ExpectsOneStep()
     {
       // Act: The child names no registered builder and is at stage 1.
       var (progress, _) = ProgressWithBuildingChild(new ProbeBuilder(), advances: 1, childBuilder: "unknown");
 
-      // Assert: It counts as stage / (stage + 1) = 1/2: (1 + 1/2) / 2.
+      // Assert: Three steps done and one left.
       Assert.True(Math.Abs(progress - 3f / 4f) < 1e-6f, $"Progress: {progress}.");
     }
 
@@ -651,9 +653,9 @@ public sealed class MapGeneratorTests
       // Act: A builder expecting 1 step, with its child already at stage 2.
       var (progress, complete) = ProgressWithBuildingChild(new ProbeBuilder(areaSteps: 1), advances: 2);
 
-      // Assert: Not complete, and the child counts as 2/3, not done: (1 + 2/3) / 2.
+      // Assert: Not complete: one step is still left.
       Assert.False(complete, "A map with a building area reported complete.");
-      Assert.True(Math.Abs(progress - 5f / 6f) < 1e-6f, $"Progress: {progress}.");
+      Assert.True(Math.Abs(progress - 3f / 4f) < 1e-6f, $"Progress: {progress}.");
     }
   }
 

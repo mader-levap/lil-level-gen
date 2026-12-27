@@ -377,11 +377,11 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 
 ## Framework
 
-- **Context.** `MapBuildContext` gains:
-  - `Graph`, the world's graph, for every builder (feedback F1): a read-only index built once per map generator, with nodes by id and the edges of each node, all returned sorted by id. It is never null but may be empty (hand-made or editor maps). An area without `GraphNodeIds` is built without nodes (decision 5). The index also carries the smallest `RelSize` in the graph and `RelScale(node)` = `RelSize / smallest` (a float), the one relative size used for floor area (decision 6);
+- **Context** *(built 2026-12-27)*. `MapBuildContext` gains:
+  - `Graph`, the world's graph, for every builder (feedback F1): a read-only index built once per map generator, with nodes by id and the edges of each node, all returned sorted by id. It is never null but may be empty (hand-made or editor maps). An area without `GraphNodeIds` is built without nodes (decision 5). The index also carries the smallest `RelSize` in the graph and `RelScale(node)` = `RelSize / smallest` (a float), the one relative size used for floor area (decision 6). In code it is `MapGraph`. An area or passage that names a node, POI or edge the graph doesn't have is an error;
   - `Themes` *(2026-12-26)*, one `ThemeSelector` with its `ThemeResolver` (`ThemeResolver.ForStyle`, 04), built once per map generator for the config's style. So every builder resolves paths and selects assets with the style's knob values, and resolved paths are shared between steps. Until now no builder selects anything; the placeholder asks for fixed keys.
 
-  The catalog is there already (`MapBuildContext.Catalog`, 04).
+  The catalog is there already (`MapBuildContext.Catalog`, 04). Editor, graph and themes are kept in one object, `MapBuildShared`, which the map generator hands to every step.
 - **What exists already** *(2026-12-26)*. 04 and 03a built much of what the sub-builders need. It is reused, and logic that now sits in the placeholder moves to `Parts/`, so there is one copy, used by the placeholder too:
 
   | Part of 05 | Built on |
@@ -417,14 +417,16 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - resolved path, degeneration and tags;
   - nodes, sorted by id, with `RelSize` and the edges among them and to the outside, and the POIs handed to this area (`PoiIds`);
   - pinned passages (below);
-  - envelope: per outer face, what lies beyond (a sibling and its path, free void, sealed space), with its boundary and openings;
+  - envelope: every outer face, with its boundary and opening, and what lies beyond: another area, a sealed one (`Reserved`), a solid cell or the end of the coordinates, or nothing. The areas beyond are listed once each, with their paths. Joining the faces into walls is up to `ShellWriter` and `FacadeBays`;
   - facades: the building's, or the area's own when it was started alone.
 - **Pinned passages:** every live passage with an end at this area or at an ancestor whose openings, features or portals touch this area's cells.
+  - The brief gives each one's cells in the area and the nodes that may hold them *(2026-12-27)*: usually one, both ends of the edge when the area holds both.
+  - An `Open` passage pins the cells along its open faces, within its region if it has one. One of them in the right slot is enough, since the border stays a way through while any face of it is left. An opening, feature or portal needs all its cells in one slot.
   - The slot that holds those cells must hold the node of the passage's edge on this side.
-  - A passage without an edge (architectural) pins the same node as the other side, since D5 allows one only within a node.
+  - A passage without an edge (architectural) pins the same node as the other side, since D5 allows one only within a node. The leaves right behind it say which node that is; when they hold none, the area at its far end does.
   - Each lands in a room, and no partition ends at one (a hard rule).
-  - Besides passages, a feature that already stands in the area pins its cells: a ladder in a room, with the cell in front of it and the arrival cell, lies in exactly one slot.
-- **Demand.** `AMapBuilder.Demand(context, request)` is a sizing query:
+  - Besides passages, a feature that already stands in the area pins its cells. They come in two lists, each of which lies in exactly one slot *(2026-12-27)*: the foot (the feature's box and the cells it is climbed from, for a ladder the one in front of it) and the arrival cells. An area over two storeys may give them to two slots.
+- **Demand** *(built 2026-12-27)*. `AMapBuilder.Demand(context, request)` is a sizing query:
   - input: nodes, a path and tags;
   - output: the smallest and the preferred box of a normal result, and which windows a room wants (none, small, narrow or large).
 
@@ -446,13 +448,16 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `GraphNodeIds` = every node of the graph, and `PoiIds` = every POI, or both empty when the graph is ignored (decision 5).
 - **Hand-down of POIs** *(2026-12-26)*. `LilMapArea.PoiIds`, sorted, stands next to `GraphNodeIds`. Whoever hands nodes to children hands down their POIs in the same step (Graph contract, Allotment, POIs). A room places exactly the POIs in its list.
   - Rules *(built 2026-12-27)*: a POI goes to one child only, unlike a node, which may be split. A `Reserved` area lists none. The entity of a listed POI must stand in the leaf that lists it. A POI that no area lists may stand anywhere, so maps made by hand stay valid. That every listed POI has an entity is an invariant (6), not a rule of the map.
-- **Progress** *(2026-12-26)* = steps done ÷ (steps done + steps expected).
-  - A builder that splits an area estimates the steps of everything below it from the floor area: about two per 11 m² (first value). A leaf's builder names its own steps, as now (`AreaSteps`). Sealed areas count nothing.
-  - It never goes back, since the generator doesn't publish a lower value. It depends only on the map, so it goes on correctly after a pause or a load.
+- **Progress** *(2026-12-26, built 2026-12-27)* = steps done ÷ (steps done + steps expected).
+  - **Done** are the steps the world has counted (`LilStats.Steps`). The map alone can't tell: a sealed area took no step of its own.
+  - **Expected** is asked of the builder of every pending area: what is left of its own steps (`AreaSteps`, at least one), and what everything below will take (`StepsBelow`, default 0).
+  - A builder that splits an area answers `StepsBelow` from the floor area: about two steps per 11 m² (first value, `MapBuilderTuning.StepsFor`). It counts the floor itself, since only it knows its storeys. Sealed areas count nothing.
+  - It never goes back, since the generator doesn't publish a lower value. It depends only on the world, so it goes on correctly after a pause or a load.
   - Simulated on three levels (51, 550 and 1,667 steps), it stands still for at most 2% of the steps and is wrong by 1–4%. Children sharing their parent's credit was rejected: wrong by up to 45%, because all storeys are built before any flat, and all flats before any room.
 - **What the builders need from the catalog** *(decided 2026-12-26, changes F3)*. 04 lets a builder name entries it can't do without (`CatalogNeeds`), and `Start` and `Restore` check those of the root builder only. With builders that hand areas to other builders:
   - `AMapBuilder.FindCatalogProblem` becomes virtual and gets the style too. It stays the only thing `Start` and `Restore` ask, and they ask only the root builder.
   - A builder also names the builders it may hand areas to. The default check covers its own needs and, through them, theirs. So a standalone flat is refused when the catalog lacks something its bathroom needs.
+    - *(Built 2026-12-27)* `ChildBuilders` holds the names. They may form cycles. A name that isn't registered is skipped, and the message names the builder that has the need.
   - `level` overrides it, because the builders of its groups are named by the catalog. For every theme the style can draw, and each of its subthemes, it checks that the named builder is registered, that it can build a group inside a given area, and its needs. It also refuses a style without a drawable theme.
   - Why not `Start` for every root, as F3 said: with a catalog that names a building builder that isn't registered yet, every standalone room and flat would be refused because of a builder it never uses.
   - Needs stay few: a builder that picks by tags and defaults has none. Those of home's builders are the keys and tags they ask for by name: `wall.party`, `wall.mesh`, `wall.bars`, `wall.glass`, the elevator doors (a need of `home.block`), the graph markers.
@@ -462,7 +467,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `CnfMap.Start.Builder` replaced `CnfMapDebug.ForcedBuilder` (see Config).
 - **Tuning** *(decided 2026-12-14, open question 1)*: tuning records in code.
   - Each builder family has an internal immutable record with a `Default` instance:
-    - `MapBuilderTuning` (framework: `AllotmentTries`, `VerticalTries`, the steps expected per m²);
+    - `MapBuilderTuning` (framework: the floor area per expected step; `AllotmentTries` joins it in P4.2 and `VerticalTries` with the building builders);
     - `HomeBlockTuning`, `HomeHouseTuning`, `HomeMansionTuning`: storey heights, how often bay patterns are mirrored, core sizes, the elevator threshold, the balcony share, the room-size factor;
     - `HomeFlatTuning`: unit types, programs and their growth order, typical room sizes, the table of rooms;
     - `RoomTuning`: furnishing settings such as the placement order and lamps per m².
@@ -482,11 +487,11 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 
   - A room builder asks for its optional items by role in every home, for example a bathroom for `t.bidet` when there is room. Home includes bidets only for `mansion`, so in a block the query finds nothing and nothing is placed. That is no error for an optional item. Weights can't keep things out: the lowest result is 1 (`SelectionWeights`).
   - The unit builder gives `m.washing` to exactly one room: the utility room, otherwise the bathroom, otherwise the kitchen.
-- **Test hooks.**
+- **Test hooks** *(built 2026-12-27, in `Helpers/` of the test project)*.
   - `GraphFixtures`: hand-made graphs — one node; a chain; a hub; with a lock; with a secret node; with a one-way edge; two plain edges between the same nodes, and two with the same lock; a secret loop (A to S and back, both one-way); a group in two parts; a building with several entrance nodes; a node with three POIs.
   - `BuilderInvariants`: checks the graph invariants below, that no passage is left planned, and that after every step each planned area names a registered builder (W6).
-  - A helper that runs one builder standalone and returns the world.
-  - A recorder of catalog requests that find nothing (Phases).
+  - `StandaloneRun`: runs one builder as the root and returns the world, with the checks after every step, the progress and the recorder.
+  - `CatalogRequestRecorder`: catalog requests that find nothing (Phases). `ThemeSelector` reports them through an optional callback, which real runs don't set.
 
 ## Graph contract
 
@@ -864,7 +869,7 @@ These change the map, world, catalog and config formats. That is fine: nothing i
 - **Catalog:** `ThmZoneGraph` loses `RelSizeMin`, `RelSizeMax`, `Hub` and `DeadEnd`, with their checks and tests (P1.1, built).
 - **Config:** `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed (P1.1, built).
 - **Comment** of `EnAreaRole.Reserved`: sealed flats and elevator shafts joined its examples (P1.1, built).
-- Internal: `MapBuildContext.Graph` and `Themes`, `AMapBuilder.Demand`, `AMapBuilder.EstimateProgress`, and `FindCatalogProblem` virtual, with the style.
+- Internal: `MapBuildContext.Graph` and `Themes`, `AMapBuilder.Demand`, `ChildBuilders`, `StepsBelow` and `EstimateProgress`, and `FindCatalogProblem` virtual, with the style (P1.3, built).
 
 ## Feedback for UNDERTAKING_04
 
@@ -917,7 +922,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | **P1 Start** | | H1, H3 |
 | P1.1 Map and config data *(built 2026-12-27)* | new fields and checks of the map, the catalog and the config | |
 | P1.2 First home data *(built 2026-12-27)* | `Catalog/Home/` with structure, materials, the first doors and windows | |
-| P1.3 Framework | context, brief, demand, tuning, catalog needs, progress, test hooks | |
+| P1.3 Framework *(built 2026-12-27)* | context, brief, demand, tuning, catalog needs, progress, test hooks | |
 | P1.4 Openings and standalone start | walls, bays, cutting openings, starting a room alone | |
 | **P2 First rooms** | | H4, H4a |
 | P2.1 Furnishing, bathroom and WC | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
@@ -998,7 +1003,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - **What comes later:** a default comes with its asset, since a default without one is an error. So far only the interior door, the narrow window and the bathroom door (as default of `bathroom` and `toilet`) are there. The entrance door joins in P4.1, the secret openings in P4.3 and P6.2, stairs and ladders in P6 and P9, the attic hatch in P9. The same goes for `wall.mesh` (P5.2), `wall.bars` (P6.1), `wall.glass` (P10.3), and the zones `garage`, `salon`, `library`, `grand_hall`, `servants`, `wine_cellar` and `conservatory` (P9, P10).
 - **The room table** exists in code only from P4.1 on. Until then a test checks that `block` lists exactly the zones the theme has.
 
-#### P1.3. Framework
+#### P1.3. Framework *(built 2026-12-27)*
 
 - **Context and brief:** `MapBuildContext.Graph` (the read-only graph index, empty for maps without a graph) and `MapBuildContext.Themes`, `AreaBrief`, `Demand`.
 - **Tuning:** `MapBuilderTuning`, and the pattern of tuning records passed in at registration; the registry and folders.
@@ -1363,3 +1368,8 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - door handles are components of their own;
   - balconies are tiled, or of bare concrete with `era = soviet` (the user's decision);
   - the editor app isn't changed: its copy of the catalog comes in P2.2.
+- 2026-12-27: P1.3 built. Decided on the way, and written where it belongs above (Framework):
+  - progress counts the steps in `LilStats.Steps`, and a builder answers `StepsBelow` for what its area will be split into;
+  - pinned passages name candidate nodes; an open border needs only one of its cells in the right slot;
+  - a feature's foot and its arrival cells are pinned separately;
+  - tuning holds only what is used, so `AllotmentTries` and `VerticalTries` come with their users.

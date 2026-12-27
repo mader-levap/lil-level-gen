@@ -66,6 +66,9 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   /// <summary>Stage of a building <c>inside</c> whose geometry and reservations are built, but not its other entities.</summary>
   public const int GeometryBuiltStage = 1;
 
+  /// <summary>Steps <c>inside</c> takes.</summary>
+  private const int RoomSteps = GeometryBuiltStage + 1;
+
   /// <summary>
   /// Lowest cell of the root area's box; chosen so the box, and the centered room of every size it can hold, cross a
   /// chunk plane on each axis (x = 0, y = 0, z = 0).
@@ -109,7 +112,13 @@ internal sealed class MapBuilderPlaceholder : AMapBuilder
   /// <param name="context">Context of the query.</param>
   /// <param name="area">Live area naming this builder.</param>
   /// <returns>2 for <c>inside</c>, otherwise 1.</returns>
-  public override int AreaSteps(MapBuildContext context, LilMapArea area) => HasTag(context, area, InsideTag) ? GeometryBuiltStage + 1 : 1;
+  public override int AreaSteps(MapBuildContext context, LilMapArea area) => HasTag(context, area, InsideTag) ? RoomSteps : 1;
+
+  /// <summary><c>outside</c> will get a room below it, which takes two steps.</summary>
+  /// <param name="context">Context of the query.</param>
+  /// <param name="area">Live area naming this builder.</param>
+  /// <returns>2 for <c>outside</c>, otherwise 0.</returns>
+  public override int StepsBelow(MapBuildContext context, LilMapArea area) => HasTag(context, area, OutsideTag) ? RoomSteps : 0;
 
   /// <inheritdoc/>
   /// <exception cref="InvalidOperationException">The area is neither <c>outside</c> nor <c>inside</c>.</exception>
