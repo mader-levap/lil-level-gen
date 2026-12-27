@@ -463,6 +463,81 @@ public sealed class PathKeeperTests
 
   #endregion
 
+  #region More paths later
+
+  /// <summary>Paths added to those an area already has.</summary>
+  public sealed class MorePathsLater
+  {
+    [Fact]
+    public void WithTheOption_ATargetJoinsTheExistingPath()
+    {
+      // Arrange: A path from west to east.
+      var editor = CreateEditor();
+      Join(editor, At(0, 2), At(SizeX - 1, 2));
+      var before = Reservations(editor.Map).Count;
+
+      // Act: Join a cell at the north wall, and one on the path, in calls of their own.
+      var added = PathKeeper.Join(editor, Room, [At(3, SizeY - 1)], Prefix, extendsExisting: true);
+      var onPath = PathKeeper.Join(editor, Room, [At(5, 2)], Prefix, extendsExisting: true);
+
+      // Assert: One short run down to the path; nothing for the cell on it.
+      Assert.Empty(added.Unjoined);
+      Assert.True(Reservations(editor.Map).Count == before + 1, Describe(editor.Map));
+      Assert.True(PathCells(editor.Map).SetEquals(Enumerable.Range(0, SizeX).Select(x => At(x, 2)).Concat([At(3, 3), At(3, 4)])), Describe(editor.Map));
+      Assert.Empty(onPath.ReservationIds);
+    }
+
+    [Fact]
+    public void WithoutTheOption_OrWithAnotherPrefix_ExistingPathsDoNotCount()
+    {
+      // Arrange: A path from west to east.
+      var editor = CreateEditor();
+      Join(editor, At(0, 2), At(SizeX - 1, 2));
+
+      // Act: A single target, as a network of its own and as one of another builder.
+      var alone = PathKeeper.Join(editor, Room, [At(3, SizeY - 1)], Prefix);
+      var foreign = PathKeeper.Join(editor, Room, [At(3, SizeY - 1)], "other.", extendsExisting: true);
+
+      // Assert: It is the root, so nothing is added.
+      Assert.Empty(alone.ReservationIds);
+      Assert.Empty(foreign.ReservationIds);
+    }
+
+    [Fact]
+    public void PathsOfAnotherArea_DoNotCount()
+    {
+      // Arrange: The east half of the room becomes an area of its own after a path was laid there.
+      var editor = CreateEditor();
+      Join(editor, At(5, 0), At(5, SizeY - 1));
+      var other = editor.AddArea(new LilAreaSpec { SpaceId = Space });
+      editor.FillOwners(Space, new LilBox(At(4, 0), new LilPoint(3, SizeY, SizeZ)), other);
+
+      // Act: Join a cell of the west half.
+      var result = PathKeeper.Join(editor, Room, [At(1, 1)], Prefix, extendsExisting: true);
+
+      // Assert: It has no path to join.
+      Assert.Empty(result.ReservationIds);
+      Assert.Empty(result.Unjoined);
+    }
+
+    [Fact]
+    public void AvoidedCells_AreNeverEntered()
+    {
+      // Arrange: The straight way is to stay free at one cell.
+      var editor = CreateEditor();
+
+      // Act: Join west and east, then a cell that is itself to be avoided.
+      PathKeeper.Join(editor, Room, [At(0, 2), At(SizeX - 1, 2)], Prefix, avoided: [At(3, 2)]);
+      var refused = PathKeeper.Join(editor, Room, [At(0, 2), At(3, 2)], Prefix, avoided: [At(3, 2)]);
+
+      // Assert: The path goes around it.
+      Assert.True(PathCells(editor.Map).Count == SizeX + 2 && !PathCells(editor.Map).Contains(At(3, 2)), Describe(editor.Map));
+      Assert.Equal([At(3, 2)], refused.Unjoined);
+    }
+  }
+
+  #endregion
+
   #region Failures
 
   /// <summary>Targets that can't be joined.</summary>
@@ -653,7 +728,7 @@ public sealed class PathKeeperTests
       source.Cancel();
 
       // Act/Assert: Join throws.
-      Assert.Throws<OperationCanceledException>(() => PathKeeper.Join(editor, Room, [At(0, 2), At(SizeX - 1, 2)], Prefix, source.Token));
+      Assert.Throws<OperationCanceledException>(() => PathKeeper.Join(editor, Room, [At(0, 2), At(SizeX - 1, 2)], Prefix, cancellationToken: source.Token));
     }
 
     [Fact]

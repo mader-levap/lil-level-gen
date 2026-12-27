@@ -324,11 +324,13 @@ public sealed class RunAnalyzerTests
       // Arrange: The finished map.
       var record = CreateRecord();
       var (world, _) = MapWorld();
+      (world.Stats.FixturesLeftOut, world.Stats.GraphFallbacks, world.Stats.PortalFallbacks) = (2, 3, 4);
 
       // Act: Analyze the map.
       RunAnalyzer.AnalyzeMap(record, ValidatingConfig, world);
 
-      // Assert: No errors or warnings; one area, no entities, the wall's pieces.
+      // Assert: No errors or warnings; one area, no entities, the wall's pieces, and what the builders counted.
+      Assert.Equal((2L, 3L, 4L), (record.FixturesLeftOut, record.GraphFallbacks, record.PortalFallbacks));
       Assert.True(record.Issues.Count == 0 && record.Warnings.Count == 0, $"Issues: {string.Join("; ", record.Issues.Concat(record.Warnings))}.");
       Assert.True((record.MapAreas, record.MapEntities, record.MapPieces) == (1, 0, WallPieces),
         $"Metrics: {record.MapAreas}, {record.MapEntities}, {record.MapPieces}.");

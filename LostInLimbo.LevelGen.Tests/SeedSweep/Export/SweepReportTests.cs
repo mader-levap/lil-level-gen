@@ -371,6 +371,23 @@ public sealed class SweepReportTests
   }
 
   [Fact]
+  public void BuildReports_MapReport_CountsWhatBuildersGaveUp()
+  {
+    // Arrange: One run with three fixtures left out and a portal, one with a single fixture.
+    var (first, second) = MapRuns();
+    (first.FixturesLeftOut, first.PortalFallbacks, second.FixturesLeftOut) = (1, 1, 3);
+
+    // Act: Build the reports.
+    var map = SweepReport.BuildReports(new SweepResult([first, second], []), TimeSpan.FromSeconds(1), "").Map;
+
+    // Assert: Runs, total and maximum, the worst run first; a line of zeros where nothing was given up.
+    Assert.Contains("## Given up by builders", map);
+    Assert.Contains($"| fixtures left out | 2 | 4 | 3 | {second.Label}; {first.Label} |", map);
+    Assert.Contains("| graph fallbacks | 0 | 0 | 0 |", map);
+    Assert.Contains($"| portal fallbacks | 1 | 1 | 1 | {first.Label} |", map);
+  }
+
+  [Fact]
   public void BuildReports_NoMapAnalyzed_NoMapReport()
   {
     // Arrange: One generated run without a map (stopped after the graph).
@@ -396,8 +413,8 @@ public sealed class SweepReportTests
 
     // Assert: The map columns, sizes first.
     Assert.Contains(",Builder,MapBuilder,", header);
-    Assert.Contains("MapSizeX,MapSizeY,MapSizeZ,MapSpaces,MapAreas,MapChunks,MapCellsOwned,MapCellsInUse,MapSurface,MapSurfaceWalkable,MapEntities,MapPieces",
-      header);
+    Assert.Contains("MapSizeX,MapSizeY,MapSizeZ,MapSpaces,MapAreas,MapChunks,MapCellsOwned,MapCellsInUse,MapSurface,MapSurfaceWalkable,MapEntities,MapPieces,"
+      + "FixturesLeftOut,GraphFallbacks,PortalFallbacks", header);
   }
 
   /// <summary>Two generated runs at difficulty 0 with a map: 3 areas (suspicious) and 5 areas (exactly the threshold, not suspicious).</summary>

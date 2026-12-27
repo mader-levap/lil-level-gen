@@ -1,0 +1,70 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts.Furnishing;
+
+/// <summary>Tests <see cref="LayoutPlace"/> and <see cref="WallFrame"/>: where things at a wall are.</summary>
+public sealed class LayoutPlaceTests
+{
+  /// <summary>Tolerance of comparisons, meters.</summary>
+  private const float Tolerance = 1e-4f;
+
+  /// <summary>A bench 1.6 m wide and 0.4 m deep whose pivot is in the middle of its back, with the cells in front of it kept clear.</summary>
+  private static readonly LayoutItem Bench = new("bench", new Vector3(-0.8f, 0, 0), new Vector3(0.8f, 0.4f, 0.5f),
+    [(new Vector3(-0.8f, 1.15f, 0), new Vector3(0.8f, 1.85f, 1))]);
+
+  [Theory]
+  [InlineData(EnMount.XMinus, 2, 2.1f, 3, 2.5f, 4.6f, 2, 3)]
+  [InlineData(EnMount.XPlus, 3, 2.5f, 3, 2.9f, 4.6f, 2, 1)]
+  [InlineData(EnMount.YMinus, 2, 3, 2.1f, 4.6f, 2.5f, 2, 3)]
+  [InlineData(EnMount.YPlus, 3, 3, 2.5f, 4.6f, 2.9f, 2, 1)]
+  public void Place_StandsWithItsBackToItsWall(EnMount wall, int plane, float minX, float minY, float maxX, float maxY, int row, int frontRow)
+  {
+    // Act: Put it at coordinate 3 along a wall that reaches 0.1 m into the room.
+    var place = new LayoutPlace(Bench, wall, plane, 5, 3, 0.1f, true);
+
+    // Assert: Drawn off the wall; covers the row of cells at the wall and keeps the next one clear; its pivot is on the wall's plane.
+    Assert.True(Vector2.Distance(new Vector2(minX, minY), place.Drawn.Min) < Tolerance
+      && Vector2.Distance(new Vector2(maxX, maxY), place.Drawn.Max) < Tolerance, $"{place.Drawn}");
+    var isX = WallFrame.Along(wall) == EnDimension.Y;
+    LilPoint Cell(int across, int along) => isX ? new(across, along, 5) : new(along, across, 5);
+    Assert.Equal([Cell(row, 3), Cell(row, 4)], place.Cells);
+    Assert.Equal([Cell(frontRow, 3), Cell(frontRow, 4)], place.Front);
+    Assert.Equal(Cell(row, 3), place.Anchor);
+    Assert.True(Vector3.Distance(WallFrame.Point(wall, plane, 3.8f, 5), place.Position) < Tolerance, $"{place.Position}");
+  }
+
+  [Fact]
+  public void FitsBeside_NeedsDrawnBoxesApart_AndFrontsFree()
+  {
+    // Arrange: Benches along one wall, one across the corner, and one facing the first from two rows away.
+    LayoutPlace At(EnMount wall, int plane, float from) => new(Bench, wall, plane, 0, from, 0.1f, false);
+    var bench = At(EnMount.YMinus, 0, 2);
+
+    // Act/Assert: Side by side they may touch; overlapping or standing in the other's front they don't fit.
+    Assert.True(bench.FitsBeside(At(EnMount.YMinus, 0, 3.6f)), "Touching.");
+    Assert.False(bench.FitsBeside(At(EnMount.YMinus, 0, 3.5f)), "Overlapping.");
+    Assert.False(bench.FitsBeside(At(EnMount.YPlus, 2, 2)), "In its front.");
+    Assert.True(bench.FitsBeside(At(EnMount.YPlus, 3, 2)), "Both share one front.");
+    Assert.False(bench.FitsBeside(At(EnMount.XMinus, 2, 1.1f)), "Its front from the side.");
+  }
+
+  [Fact]
+  public void WallFrame_TurnsAsItsRotation()
+  {
+    foreach (var wall in WallFrame.Walls)
+      foreach (var vector in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ, new Vector3(0.3f, -2, 5) })
+        // Act/Assert: The exact turn is the quaternion's.
+        Assert.True(Vector3.Distance(Vector3.Transform(vector, WallFrame.Rotation(wall)), WallFrame.Turn(wall, vector)) < 1e-3f, $"{wall}, {vector}.");
+    Assert.Throws<ArgumentOutOfRangeException>(() => WallFrame.Rotation(EnMount.Floor));
+  }
+
+  [Fact]
+  public void WallFrame_Plane_IsTheFarSideOfPlusWalls()
+  {
+    // Act/Assert: Planes of the four walls of a cell.
+    Assert.Equal([4, 5, 7, 8], WallFrame.Walls.Select(wall => WallFrame.Plane(new LilPoint(4, 7, 1), wall)));
+  }
+}

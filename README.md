@@ -31,7 +31,7 @@ _levelGenSession.Start(EnRunKind.All, config, catalog, props: propMain);
 ```
 
 - `catalog` is the theme data: assets, degeneration data and themes. One catalog can be shared by any number of sessions. `Execute` draws the level's style from it, and `Start` refuses a config whose style names something the catalog lacks.
-- For now every level is a placeholder room, whose builder asks for certain `debug.*` entries by name (walls, doors, furniture); `Start` refuses a catalog without them and names what is missing. The library contains no catalog. Home's real one is in `Catalog/Home/` of this repository; it is being built up together with its builders, so no level can be generated from it yet. The level editor has one in files, `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`. Tests and tools of this solution use `DebugThemeCatalog` (built in code) and `HomeCatalog` (reads `Catalog/Home/`) of the project `LostInLimbo.LevelGen.Support`, which is not packed.
+- For now every level is a placeholder room, whose builder asks for certain `debug.*` entries by name (walls, doors, furniture); `Start` refuses a catalog without them and names what is missing. The library contains no catalog. Home's real one is in `Catalog/Home/` of this repository; it is being built up together with its builders, so only single rooms can be generated from it so far (`CnfMap.Start.Builder` `room.bathroom` or `room.toilet`). The level editor has one in files, `LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog/`. Tests and tools of this solution use `DebugThemeCatalog` (built in code) and `HomeCatalog` (reads `Catalog/Home/`) of the project `LostInLimbo.LevelGen.Support`, which is not packed.
 - `props` is optional: the session only stores the properties in the world, next to the config.
 
 #### Load theme data
@@ -148,9 +148,10 @@ dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --runs 2000 --
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump 924 967
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- dump --text-seed 148 --difficulty 5 --many-themes on
 dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --catalog ../lil-level-editor/LostInLimbo.LevelEditor.Game/Resources/Game/AdvPlaceholder/Catalog
+dotnet run --project LostInLimbo.LevelGen.SeedSweep -c Release -- --start room.bathroom --catalog Catalog/Home
 ```
 
-The last one generates the levels that the level editor shows; without `--catalog` the furniture differs a little. `--catalog Catalog/Home` is loaded and checked too, but its runs are refused until there is a builder for it: the placeholder room needs the debug theme.
+The one with `AdvPlaceholder` generates the levels that the level editor shows; without `--catalog` the furniture differs a little. The last one generates single bathrooms of the home theme. `--catalog Catalog/Home` needs `--start` with a room builder (`room.bathroom`, `room.toilet`): the default builder, the placeholder room, needs the debug theme.
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -173,7 +174,7 @@ The last one generates the levels that the level editor shows; without `--catalo
 Run indices are reproducible: `dump <index>` with the same `--difficulty`, `--many-themes`, `--seed-prefix`, `--start` and `--catalog` options regenerates the exact run from a sweep report. `dump` refuses the options marked "Sweep only", because they have no effect on it.
 
 Each invocation writes a new folder `LostInLimbo.LevelGen.SeedSweep/TestResults/<yyyyMMdd-HHmmss>/` (gitignored):
-- A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
+- A sweep writes `report_main.md` (header, errors, warnings, timing; also printed to the console), `report_graph.md` (graph means, shortfalls, builders, connectivity), `report_map.md` (map means and shortfalls, and what builders gave up, such as fixtures left out; only when maps were generated, so not with `--end-at-phase graph`), `runs.csv` (one row per run with all metrics) and `options.md`.
 - A dump writes `dump-*.md` (and `options.md`). A run that validation rejected is dumped with its graph and the errors.
 
 Exit codes: 0 = no errors, 1 = at least one run with errors (warm-up included), 2 = invalid arguments or a catalog that can't be used, 3 = the results can't be written (e.g. `--out` names a file).

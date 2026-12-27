@@ -1710,30 +1710,6 @@ public sealed class PlaceholderFurnishingTests
     }
 
     [Fact]
-    public void FittingFaces_ByHeadroom_BooksLieThenStand_VaseNeedsItsHeight()
-    {
-      // Act/Assert: A book lies in 0.1 m and also stands in 0.3 m (0.25 m high); nothing fits in 0.03 m; the vase
-      // needs its 0.45 m; within PositionEpsilon counts as fitting.
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(TypeOf(Book), 0.1f));
-      Assert.Equal([EnRestFaces.Bottom, EnRestFaces.XMinus], FittingFaces(TypeOf(Book), 0.3f));
-      Assert.Empty(FittingFaces(TypeOf(Book), 0.03f));
-      Assert.Empty(FittingFaces(TypeOf(Vase), CompartmentHeight));
-      Assert.Equal([EnRestFaces.Bottom], FittingFaces(TypeOf(Vase), 0.45f - MapTolerances.PositionEpsilon / 2));
-    }
-
-    [Fact]
-    public void SurfaceAnchor_IsTheCellOfThePosition_ClampedIntoTheFootprint()
-    {
-      // Arrange: A support covering cells (2..3, 5, 0..1).
-      var cells = new LilBox(new LilPoint(2, 5, 0), new LilPoint(2, 1, 2));
-
-      // Act/Assert: Inside, the cell holding the position; on the top plane Z = 2 or the far side X = 4, the last cell.
-      Assert.True(SurfaceAnchor(new Vector3(3.4f, 5.5f, 0.75f), cells) == new LilPoint(3, 5, 0), "Inside.");
-      Assert.True(SurfaceAnchor(new Vector3(2.5f, 5.5f, 2f), cells) == new LilPoint(2, 5, 1), "On the top plane.");
-      Assert.True(SurfaceAnchor(new Vector3(4f, 6f, 1.2f), cells) == new LilPoint(3, 5, 1), "On the far planes.");
-    }
-
-    [Fact]
     public void CompletedMap_WithSurfaceItems_ValidatesClean()
     {
       foreach (var seed in Seeds)

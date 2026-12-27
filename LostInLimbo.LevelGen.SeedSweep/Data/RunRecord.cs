@@ -197,6 +197,12 @@ internal sealed class RunRecord
   public int MapEntities { get; set; }
   /// <summary>Realization pieces.</summary>
   public int MapPieces { get; set; }
+  /// <summary>Things a room of its kind needs, such as a toilet, that found no place.</summary>
+  public long FixturesLeftOut { get; set; }
+  /// <summary>Plans given up for a simpler one because the graph didn't fit.</summary>
+  public long GraphFallbacks { get; set; }
+  /// <summary>Connections of the graph made by a portal because no real way fit.</summary>
+  public long PortalFallbacks { get; set; }
 
   #endregion
 

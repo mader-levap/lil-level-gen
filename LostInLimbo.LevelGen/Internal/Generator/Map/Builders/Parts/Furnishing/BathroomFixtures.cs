@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
+
+/// <summary>
+/// Sanitary ware and what belongs to it: toilet, sink and bath or shower as one layout, then a mirror over each sink, a cabinet and paper
+/// at the toilet. Deterministic for the same map and random sequence.
+/// </summary>
+internal static class BathroomFixtures
+{
+  /// <summary>Role of a toilet.</summary>
+  public const string Toilet = "t.toilet";
+
+  /// <summary>Role of a sink of any size.</summary>
+  public const string Sink = "t.sink";
+
+  /// <summary>Role of a bathtub.</summary>
+  public const string Tub = "t.tub";
+
+  /// <summary>Role of a washing machine.</summary>
+  public const string WashingMachine = "t.washingmachine";
+
+  /// <summary>Role of a mirror.</summary>
+  public const string Mirror = "t.mirror";
+
+  /// <summary>Role of a small cabinet on a wall.</summary>
+  public const string Cabinet = "t.wallcabinet";
+
+  /// <summary>Role of a holder for toilet paper.</summary>
+  public const string PaperHolder = "t.paperholder";
+
+  /// <summary>Height of the middle of a mirror or cabinet above the floor's plane, meters.</summary>
+  private const float EyeHeight = 1.6f;
+
+  /// <summary>Height of the middle of a paper holder above the floor's plane, meters.</summary>
+  private const float PaperHeight = 0.75f;
+
+  /// <summary>Space between a toilet and the paper beside it, meters.</summary>
+  private const float PaperGap = 0.05f;
+
+  /// <summary>Height of a room the smallest size is worked out for, meters: three cells less the slabs.</summary>
+  private const float UsualHeight = 2.7f;
+
+  #region Fixtures
+
+  /// <summary>
+  /// Place the fixtures an area needs, as many as fit; each one left out is counted
+  /// (<see cref="Data.Result.Stats.LilStats.FixturesLeftOut"/>).
+  /// </summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <param name="hasBath">Whether a bath or a shower belongs to it.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void Place(PlacementPlanner planner, bool hasBath)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var showers = new ShowerSet(planner);
+    var fixtures = Items(role => planner.Candidates([role]), planner.FirstDrawn, hasBath);
+    // A sink wants a mirror, so not under a window if there is another place.
+    fixtures[1] = fixtures[1].Select(item => item with { Rank = place => planner.HasWallAbove(place) ? 0 : 1 }).ToList();
+    var places = new FixtureLayout(planner.Room, planner.Tuning.LayoutTries, planner.Context.Random, showers.Accepts).Find(fixtures);
+    foreach (var place in places)
+      if (place is null || showers.Add(place) is null) planner.Context.Stats.FixturesLeftOut++;
+  }
+
+  /// <summary>Size in cells of the smallest room that holds the fixtures wherever its door is.</summary>
+  /// <param name="context">Context of the query; its random generator isn't used.</param>
+  /// <param name="request">The room asked about.</param>
+  /// <param name="hasBath">Whether a bath or a shower belongs to it.</param>
+  /// <param name="tuning">Tuning of the room's builder.</param>
+  /// <returns>The size; null when the theme has no assets for them.</returns>
+  /// <exception cref="ArgumentNullException">An argument is null.</exception>
+  public static LilPoint? SmallestSize(MapBuildContext context, DemandRequest request, bool hasBath, RoomTuning tuning)
+  {
+    if (context is null) throw new ArgumentNullException(nameof(context));
+    if (request is null) throw new ArgumentNullException(nameof(request));
+    return SmallestRoom.Of(Items(Candidates, candidates => candidates, hasBath), tuning);
+
+    IReadOnlyList<ThmCandidate<ThmAsset>> Candidates(string role) => context.Themes.Candidates(new ThmQuery
+    {
+      Kind = EnThmAssetKind.Entity, Path = request.Path, AreaTags = request.Tags, Degeneration = context.Map.Degeneration, Require = [role],
+      MaxBox = new Vector3(float.MaxValue, float.MaxValue, UsualHeight),
+    });
+  }
+
+  /// <summary>The fixtures, the most important first, and what each may be: toilet, sink, and either kind of bath.</summary>
+  private static List<IReadOnlyList<LayoutItem>> Items(Func<string, IReadOnlyList<ThmCandidate<ThmAsset>>> candidatesOf,
+    Func<IReadOnlyList<ThmCandidate<ThmAsset>>, IReadOnlyList<ThmCandidate<ThmAsset>>> order, bool hasBath)
+  {
+    var fixtures = new List<IReadOnlyList<LayoutItem>> { ItemsOf(candidatesOf(Toilet), false), ItemsOf(candidatesOf(Sink), false) };
+    if (hasBath) fixtures.Add(ItemsOf([.. candidatesOf(Tub), .. candidatesOf(ShowerSet.Shower)], true));
+    return fixtures;
+
+    IReadOnlyList<LayoutItem> ItemsOf(IReadOnlyList<ThmCandidate<ThmAsset>> candidates, bool prefersCorner) =>
+      order(candidates).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry) with { PrefersCorner = prefersCorner }).ToList();
+  }
+
+  #endregion
+
+  #region What belongs to them
+
+  /// <summary>Hang a mirror over each sink, all alike; none where a window is in the way.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void HangMirrors(PlacementPlanner planner) => HangOver(planner, Sink, Mirror);
+
+  /// <summary>Hang a cabinet over the toilet.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void HangCabinet(PlacementPlanner planner) => HangOver(planner, Toilet, Cabinet);
+
+  /// <summary>Hang a paper holder at each toilet: beside it, otherwise on a side wall in front of it.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void HangPaper(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    foreach (var (toilet, asset) in planner.Find(Toilet))
+    {
+      if (planner.WallBehind(toilet) is not { } wall || planner.Choose([PaperHolder]) is not [var holder, ..]) continue;
+      var root = DrawnFit.Of(planner.Context.Map, toilet).Shift + toilet.Position;
+      var width = holder.Entry.BoxMax!.Value.X - holder.Entry.BoxMin!.Value.X;
+      var middle = DrawnFit.Get(root, WallFrame.Along(wall));
+      var beside = (asset.BoxMax!.Value.X - asset.BoxMin!.Value.X + width) / 2 + PaperGap;
+      var front = root + WallFrame.Turn(wall, new Vector3(0, asset.BoxMax.Value.Y + width / 2 + PaperGap, 0));
+      List<WallSpot> spots = [new(wall, toilet.Anchor, middle - beside), new(wall, toilet.Anchor, middle + beside)];
+      foreach (var side in WallFrame.Walls)
+        if (WallFrame.Along(side) != WallFrame.Along(wall) && planner.Room.WallDepth(toilet.Anchor, side) is not null)
+          spots.Add(new WallSpot(side, toilet.Anchor, DrawnFit.Get(front, WallFrame.Along(side))));
+      planner.HangAtFirst([holder], spots, PaperHeight);
+    }
+  }
+
+  /// <summary>Hang something in the middle of the wall over each piece of furniture of a role.</summary>
+  private static void HangOver(PlacementPlanner planner, string role, string what)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var below = planner.Find(role);
+    if (below.Count == 0) return;
+    var choice = planner.Choose([what]);
+    foreach (var (entity, _) in below)
+    {
+      if (planner.WallBehind(entity) is not { } wall) continue;
+      var middle = DrawnFit.Get(DrawnFit.Of(planner.Context.Map, entity).Shift + entity.Position, WallFrame.Along(wall));
+      planner.HangAtFirst(choice, [new WallSpot(wall, entity.Anchor, middle)], EyeHeight);
+    }
+  }
+
+  #endregion
+}

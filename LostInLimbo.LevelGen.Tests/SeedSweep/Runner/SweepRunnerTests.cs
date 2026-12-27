@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.SeedSweep.Data;
 using LostInLimbo.LevelGen.SeedSweep.Runner;
+using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 
 namespace LostInLimbo.LevelGen.Tests.SeedSweep.Runner;
@@ -578,6 +579,20 @@ public sealed class SweepRunnerTests
     // Assert: No run has any geometry, and that is all that is wrong with them.
     Assert.All(result.Records.Concat(result.WarmupRecords), r => Assert.Equal(["map: no live space"], r.Issues));
     Assert.All(result.Records.Concat(result.WarmupRecords), r => Assert.Equal((0, 0), (r.MapAreas, r.MapPieces)));
+  }
+
+  [Theory]
+  [InlineData("room.bathroom")]
+  [InlineData("room.toilet")]
+  public void RunAll_OfARoomOfHome_FurnishesItWithoutLeavingAnythingOut(string builder)
+  {
+    // Act: Sweep one room, started by its registered name, step by step and with a determinism rerun.
+    var records = SweepRunner.RunAll(TinySweep with { StartBuilder = builder, RunKind = EnRunKind.Step }, catalog: HomeCatalog.Shared).Records;
+
+    // Assert: Clean rooms with furniture in them.
+    Assert.All(records, r => Assert.Empty(r.Issues));
+    Assert.All(records, r => Assert.True(r is { MapAreas: 1, MapEntities: > 3, FixturesLeftOut: 0 },
+      $"{r.Label}: {r.MapAreas} areas, {r.MapEntities} entities."));
   }
 
   [Fact]

@@ -7,7 +7,10 @@ namespace LostInLimbo.LevelGen.Pictures.Images;
 internal static class PictureCatalog
 {
   /// <summary>The pictures, in the order listed.</summary>
-  public static readonly IReadOnlyList<IPicture> All = [new SmallAnnex(), new FillerDirectionEffects(), new RoofBandCases(), new HiddenSidesOfACorner(), new Seams()];
+  public static readonly IReadOnlyList<IPicture> All =
+  [
+    new SmallAnnex(), new FillerDirectionEffects(), new RoofBandCases(), new HiddenSidesOfACorner(), new Seams(), new FurnishedRooms(),
+  ];
 
   /// <summary>The picture with a name; null when there is none.</summary>
   public static IPicture? Find(string name) => All.FirstOrDefault(picture => picture.Name == name);

@@ -5,6 +5,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -306,34 +307,6 @@ internal static class PlaceholderFurnishing
   /// <param name="door">One of the layout's doors.</param>
   /// <returns>The cell.</returns>
   internal static LilPoint ClearanceCell(RoomLayout layout, WallColumn door) => CellBeside(door, layout.Room.Min.Z);
-
-  /// <summary>
-  /// The rest faces of an item whose turned height fits a surface's headroom (within
-  /// <see cref="MapTolerances.PositionEpsilon"/>), in flag order.
-  /// </summary>
-  /// <param name="item">The item's type.</param>
-  /// <param name="headroom">Room above the surface, meters (<see cref="LevelMapEditor.FindSurfaceHeadroom"/>).</param>
-  /// <returns>The faces; empty when the item fits in no pose.</returns>
-  internal static List<EnRestFaces> FittingFaces(LilEntityType item, float headroom) =>
-    StackingRules.Faces(item.RestFaces).Where(face =>
-    {
-      var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, StackingRules.RestRotation(face));
-      return max.Z - min.Z <= headroom + MapTolerances.PositionEpsilon;
-    }).ToList();
-
-  /// <summary>
-  /// The anchor of an item on a surface: the cell holding its position, clamped into the support's footprint, so the
-  /// anchor stays the support's when the position lies on a cell's far plane (a top at a grid plane).
-  /// </summary>
-  /// <param name="position">The item's position, meters.</param>
-  /// <param name="supportCells">The support's footprint, <c>[Min, Max)</c>.</param>
-  /// <returns>A cell of the footprint.</returns>
-  internal static LilPoint SurfaceAnchor(Vector3 position, LilBox supportCells)
-  {
-    static int Clamp(float value, int min, int maxExclusive) => Math.Min(Math.Max((int)MathF.Floor(value), min), maxExclusive - 1);
-    return new LilPoint(Clamp(position.X, supportCells.Min.X, supportCells.Max.X), Clamp(position.Y, supportCells.Min.Y, supportCells.Max.Y),
-      Clamp(position.Z, supportCells.Min.Z, supportCells.Max.Z));
-  }
 
   /// <summary>
   /// Add the spawn on the free floor cell nearest the room's center cell (rounded down on an even side). Nearest counts cells
@@ -677,11 +650,11 @@ internal static class PlaceholderFurnishing
     /// <returns>The placed item's id and definition, or null.</returns>
     private (int Id, ItemDef Item)? TryPlaceOnSurface(int supportId, LilEntitySurface surface, float headroom)
     {
-      var fitting = _surfaceItems.Where(item => FittingFaces(TypeOf(item), headroom).Count > 0).ToList();
+      var fitting = _surfaceItems.Where(item => SurfacePlacing.FittingFaces(TypeOf(item), headroom).Count > 0).ToList();
       if (fitting.Count == 0) return null;
       var item = fitting[Random.NextInt(fitting.Count)];
       var type = TypeOf(item);
-      var faces = FittingFaces(type, headroom);
+      var faces = SurfacePlacing.FittingFaces(type, headroom);
       var face = faces[Random.NextInt(faces.Count)];
       var quarter = Random.NextInt(4) * MathF.PI / 2;
       var twist = Random.NextFloat(-MaxSurfaceItemTwist, MaxSurfaceItemTwist);
@@ -704,7 +677,7 @@ internal static class PlaceholderFurnishing
         var local = new Vector3(surfaceMin.X - reachX + Random.NextFloat(0f, freeX) - min.X,
           surfaceMin.Y - reachY + Random.NextFloat(0f, freeY) - min.Y, surfaceMin.Z - min.Z);
         var position = support.Position + Vector3.Transform(local, frame);
-        var anchor = SurfaceAnchor(position, supportCells);
+        var anchor = SurfacePlacing.SurfaceAnchor(position, supportCells);
         var spec = new LilEntitySpec
         {
           Kind = item.Kind, Type = _types[item], SpaceId = _spaceId, Position = position, Anchor = anchor,

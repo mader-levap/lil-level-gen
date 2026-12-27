@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Edit.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
+
+/// <summary>
+/// Hangs the lamps of an area: ceiling lamps spread over its floor, all alike, or one on a wall where no ceiling takes any. Deterministic
+/// for the same map and random sequence.
+/// </summary>
+internal static class Lighting
+{
+  /// <summary>Role of a ceiling lamp.</summary>
+  public const string CeilingLamp = "t.lamp.ceiling";
+
+  /// <summary>Role of a wall lamp.</summary>
+  public const string WallLamp = "t.lamp.wall";
+
+  /// <summary>
+  /// Light an area: one ceiling lamp per started <see cref="Framework.RoomTuning.SquareMetersPerLamp"/> of floor.
+  /// </summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <returns>Ids of the lamps; empty when the area has no place for any, or its theme no lamp.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static IReadOnlyList<int> Place(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var floor = planner.Room.Floor;
+    if (floor.Count == 0) return [];
+
+    var count = (int)MathF.Ceiling(floor.Count / planner.Tuning.SquareMetersPerLamp);
+    // A flat lamp hangs in any room; what hangs down leaves room to walk below.
+    var lamps = planner.Choose([CeilingLamp]);
+    var placed = new List<int>();
+    foreach (var point in Spread(floor, count))
+      if (HangFirst(planner, placed.Count == 0 ? lamps : lamps.Take(1).ToList(), point) is { } lamp)
+      {
+        // The first one that fits somewhere decides for the rest of the room.
+        if (placed.Count == 0) lamps = [.. lamps.Where(candidate => candidate.Key == lamp.Key)];
+        placed.Add(lamp.Id);
+      }
+    if (placed.Count > 0) return placed;
+
+    var height = MathF.Min(planner.Tuning.WallLampHeight, planner.FreeHeight * 0.75f);
+    return planner.HangAtFirst(planner.Choose([WallLamp]), planner.ShuffledWallSpots(), height) is { } id ? [id] : [];
+  }
+
+  /// <summary>Hang the first lamp that fits at a point of the ceiling.</summary>
+  private static (int Id, string Key)? HangFirst(PlacementPlanner planner, IReadOnlyList<ThmCandidate<ThmAsset>> lamps, (Vector2 Middle, LilPoint Cell) point)
+  {
+    var top = planner.TopCell(point.Cell);
+    foreach (var lamp in lamps)
+    {
+      var isFlat = (lamp.Entry.Occupancy & EnOccupancy.Body) == 0;
+      if (!isFlat && top.Z + 1 - point.Cell.Z + lamp.Entry.BoxMin!.Value.Z < planner.Tuning.LampClearHeight) continue;
+      var spec = new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Position = new Vector3(point.Middle, top.Z + 1), Anchor = top, Mount = EnMount.Ceiling,
+      };
+      if (planner.Add(lamp.Key, spec) is { } id) return (id, lamp.Key);
+    }
+    return null;
+  }
+
+  /// <summary>
+  /// Points spread evenly over a floor: the middles of equal parts of its box, as square as possible. A point beside the floor of an odd
+  /// room moves to the middle of the nearest cell.
+  /// </summary>
+  /// <param name="floor">The floor cells; at least one.</param>
+  /// <param name="count">How many points are wanted; at least 1. There may be a few more, never more than cells.</param>
+  /// <returns>The points, each with a floor cell it lies in or on the border of.</returns>
+  public static IReadOnlyList<(Vector2 Middle, LilPoint Cell)> Spread(IReadOnlyList<LilPoint> floor, int count)
+  {
+    var (minX, minY) = (floor.Min(cell => cell.X), floor.Min(cell => cell.Y));
+    var (sizeX, sizeY) = (floor.Max(cell => cell.X) + 1 - minX, floor.Max(cell => cell.Y) + 1 - minY);
+    var columns = Math.Clamp((int)MathF.Round(MathF.Sqrt(count * sizeX / (float)sizeY)), 1, sizeX);
+    var rows = Math.Clamp((count + columns - 1) / columns, 1, sizeY);
+    var points = new List<(Vector2, LilPoint)>();
+    for (var row = 0; row < rows; row++)
+      for (var column = 0; column < columns; column++)
+      {
+        var middle = new Vector2(minX + sizeX * (column + 0.5f) / columns, minY + sizeY * (row + 0.5f) / rows);
+        var cell = floor.OrderBy(candidate => Vector2.DistanceSquared(new Vector2(candidate.X + 0.5f, candidate.Y + 0.5f), middle)).First();
+        var isInside = middle.X >= cell.X && middle.X <= cell.X + 1 && middle.Y >= cell.Y && middle.Y <= cell.Y + 1;
+        points.Add((isInside ? middle : new Vector2(cell.X + 0.5f, cell.Y + 0.5f), cell));
+      }
+    return points.Distinct().ToList();
+  }
+}

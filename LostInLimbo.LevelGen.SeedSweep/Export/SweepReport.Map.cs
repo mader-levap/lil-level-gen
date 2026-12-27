@@ -23,6 +23,7 @@ internal static partial class SweepReport
     AppendSubHeader(text, "maps", records, runs.Count, Counts(runs, r => r.MapBuilder), commandLine);
     AppendMapMeans(text, runs);
     AppendMapDifficultyTable(text, runs);
+    AppendMapFallbacks(text, runs);
     AppendMapSuspicious(text, runs);
     return text.ToString();
   }
@@ -55,6 +56,23 @@ internal static partial class SweepReport
         Mean(r => r.MapSpaces), Mean(r => r.MapAreas), Mean(r => r.MapChunks),
         Mean(r => r.MapCellsOwned), Mean(r => r.MapCellsInUse), Mean(r => r.MapSurface), Mean(r => r.MapSurfaceWalkable));
     }
+  }
+
+  /// <summary>What the map builders had to give up: how many runs, how often in all, at most in one run, with examples of the worst.</summary>
+  private static void AppendMapFallbacks(StringBuilder text, List<RunRecord> runs)
+  {
+    Heading(text, "Given up by builders");
+    TableHeader(text, "What", "Runs", "Total", "Most in a run", "Examples");
+    void Line(string name, Func<RunRecord, long> count)
+    {
+      var hits = runs.Where(r => count(r) > 0).ToList();
+      TableRow(text, name, hits.Count.ToString(Invariant), hits.Sum(count).ToString(Invariant), hits.Select(count).DefaultIfEmpty().Max().ToString(Invariant),
+        string.Join("; ", hits.OrderByDescending(count).ThenBy(r => r.Index).Take(ExampleCount).Select(r => r.Label)));
+    }
+
+    Line("fixtures left out", r => r.FixturesLeftOut);
+    Line("graph fallbacks", r => r.GraphFallbacks);
+    Line("portal fallbacks", r => r.PortalFallbacks);
   }
 
   /// <summary>Counts of runs whose map matches a suspicious pattern, with examples.</summary>

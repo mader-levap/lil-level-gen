@@ -275,12 +275,18 @@ Resources:
       3. required fixtures (marked in the room table);
       4. radiators, then main furniture, with clearances;
       5. the POIs. Start and exit go to their kept cells. A goal or solution goes on a surface, if a path can reach the cell in front of that furniture; otherwise to the shared cell. Then the kept spots are removed.
+         - *(Built 2026-12-27)* A surface counts as reachable up to 1.5 m high (`RoomTuning.ReachHeight`), with enough headroom. Several goals stand side by side on one surface if they fit.
+         - Kept spots avoid the clearance of the doors and never cut the room in two. When a room has too few free cells, they are shared: first the exit with the goals, then more.
     - Stage 2: ceiling lamps, what belongs to the furniture (lamps, mirrors), decor, clutter.
-    - A placement planner tries spots in a fixed order (wall runs, corners, under windows, the centre), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`. It refuses furniture whose clearance covers a kept spot itself: the map wouldn't notice, since reservations never conflict with each other.
+    - A placement planner tries spots in a fixed order (wall runs, corners, under windows; the centre comes with the first room that needs it, P2.3), asks the catalog for candidates that fit (`MaxBox`), and tests each with `FindEntityConflicts`. It refuses furniture whose clearance covers a kept spot itself: the map wouldn't notice, since reservations never conflict with each other.
     - **Fixtures stand side by side along the wall, in real metres**, not one per cell. Clearances still take whole cells (D11).
+    - **Required fixtures are laid out together** *(built 2026-12-27)*, by a small search with a fixed limit (`FixtureLayout`): the first free place is often the wrong one in a small room. When not everything fits, it tries smaller assets, then leaves out as few as possible. In bathrooms and WCs the toilet is the last to go, then the sink, then the bath or shower.
+    - **Everything with a clearance stays usable** *(built 2026-12-27)*: the cell in front of it stays joined to the doors by free cells.
+    - **The smallest size comes from the same search** *(built 2026-12-27)*, run for growing boxes with the door at every place. So `Demand` and the real room can't disagree. It assumes outer walls on at most two sides that meet in a corner.
+    - **What hangs on a wall claims the wall, not the floor** *(built 2026-12-27)*: radiators, towel rails, wall lamps, mirrors, paper holders. The player can walk past, and nothing can stand against them, so they need no clearance of their own. The planner hangs nothing over a kept spot, since the map wouldn't notice.
     - **When something doesn't fit:**
       - a fixture: a smaller asset, otherwise it is left out and counted in `LilStats`. A bathroom without a bath is odd, but playable;
-      - a POI: its kept spot always works. Only a room without a free floor cell fails the run with `BuildFailed`. The allotment avoids such rooms.
+      - a POI: its kept spot always works. Only a room where no arrangement gives every POI a place fails the run with `BuildFailed`, for example one without a free floor cell. The allotment avoids such rooms. A theme without POI assets, such as the debug catalog, fails the run too.
 12. **No per-area degeneration overrides yet** *(decided 2026-12-13, open question 7)*. Builders leave `LilMapArea.Degeneration` null, so every area inherits the map's value. Overrides, such as a pristine room in a ruined flat, come later.
 13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14 and was built there, before 04. Chains of any depth and surfaces per rest face were added there as phase S3 (2026-12-14).
 14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `_assets.json`, `_degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
@@ -362,12 +368,12 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `PlacementPlanner`;
   - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11); built in `UNDERTAKING_03a.md` (Walking paths, W1). It accepts paths that already exist as part of its network;
   - `PoiPlacer`: the kept spots, and the POIs at the end of stage 1;
-  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place;
-  - `Radiators`: radiators and towel rails. One radiator under each window; when it can't go there, for example behind a kitchen counter, it goes on another wall or is left out. A bathroom gets a towel rail instead. None in cellars, garages, attics, storage and on balconies;
+  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place. *(Built 2026-12-27, without the rule for corridors, which comes with them in P3.)* All ceiling lamps of a room are alike. Flat ones hang in any room, hanging ones only where 2.1 m stay free below. A room where no lamp fits has none; this isn't counted;
+  - `Radiators`: radiators and towel rails. One radiator under each window; when it can't go there, for example behind a kitchen counter, it goes on another wall or is left out. A bathroom gets a towel rail instead. None in cellars, garages, attics, storage and on balconies. *(Built 2026-12-27)* Windows joined side by side count as one. The first room with radiators comes in P2.3;
   - `BedSet` (with bedside lamps), `SofaSet` (with a floor lamp, and a TV on a stand), `DiningSet`, `DeskSet` (with a desk lamp);
   - `KitchenRun`: straight, L, U or galley. Units stand side by side, 0.6 m apart, from a corner on, without a filler panel at the other end; wall units and the hood line up with the units below them;
-  - `BathroomFixtures`: toilet, sink with its mirror, bath or shower, washing machine;
-  - `ShowerSet`: a tray with a screen or curtain, a cabin, or a walk-in shower;
+  - `BathroomFixtures`: toilet, sink with its mirror, bath or shower, washing machine. *(Built 2026-12-27)* Bath or shower is drawn by weight; when the drawn one doesn't fit, the other is tried. The narrow hand basin is the sink's smaller replacement. At most one mirror per sink, and exactly one wherever the wall above is free. Mirrors are hung before the towel rail, so that it can't take their place;
+  - `ShowerSet`: a tray with a screen or curtain, or a cabin *(both built 2026-12-27; the shower head is part of these models)*, or a walk-in shower (later);
   - `WardrobeWall`, `ShelfWall`: bookshelves, or the soviet wall unit with its TV. The room builder decides first whether the room gets a TV on a stand or a wall unit;
   - `Decor`: pictures, clocks, rugs, plants, vases. No mirrors: one over a dresser or in the hall belongs to the room builder that places that furniture;
   - `Clutter`: small props on surfaces and floors; items on a surface are picked to fit its headroom (`FindSurfaceHeadroom`, `UNDERTAKING_03a.md`), so a low, degenerated room gets nothing it can't hold;
@@ -950,7 +956,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | P1.3 Framework *(built 2026-12-27)* | context, brief, demand, tuning, catalog needs, progress, test hooks | |
 | P1.4 Openings and standalone start *(built 2026-12-27)* | walls, bays, cutting openings, starting a room alone | |
 | **P2 First rooms** | | H4, H4a |
-| P2.1 Furnishing, bathroom and WC | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
+| P2.1 Furnishing, bathroom and WC *(built 2026-12-27)* | placement, POIs, lamps; `room.bathroom`, `room.toilet` | |
 | P2.2 Editor app | start form, markers | |
 | P2.3 Kitchen and bedroom | decor and clutter; `room.kitchen`, `room.bedroom` | |
 | P2.4 Living room and hall | `room.living`, also as studio and bedsit; `room.hall` | |
@@ -1054,7 +1060,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 ### P2. First rooms
 
-#### P2.1. Furnishing, bathroom and WC
+#### P2.1. Furnishing, bathroom and WC *(built 2026-12-27)*
 
 - `PlacementPlanner`, `PoiPlacer` (the kept spots, the debug spheres), `Lighting`, `Radiators` (with towel rails); rooms keep their paths with `PathKeeper` (03a's W1), which learns to accept existing paths.
 - `BathroomFixtures`, `ShowerSet`; the rooms `room.bathroom` and `room.toilet`, each standalone.
@@ -1068,6 +1074,10 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - stage 1 leaves a valid map;
   - selection follows subtheme and era; no builder's code names a subtheme.
 - Tests of these two: one mirror per sink.
+- Not in this step: cup, soap, bottles, towels and air freshener come with `Clutter` (P2.3), so `m.shared` changes nothing here yet; freestanding tub, double sink and bidet come with the mansion (P10.1).
+- `room.toilet` in its smallest size has no space for a POI and both fixtures: a fixture is left out and counted.
+- A room 1 or 2 cells high has no entrance until P4.1. It is furnished as if one were on the entrance side. In one 1 cell high, toilet and sink don't fit; they are left out and counted.
+- The seed sweep counts fixtures left out, graph fallbacks and portal fallbacks. The picture `furnished-rooms` shows both rooms in several sizes.
 
 #### P2.2. Editor app
 
@@ -1407,3 +1417,10 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - facades are inherited only within a space, since their planes mean nothing in another one;
   - left open: a passage whose door fits nowhere (issue A42, below).
 - 2026-12-27: issue A42 decided with the user: low doors for low walls, and a hole in the wall when no door fits at all (Framework, Cutting openings). Normal doors stay 1 × 3: a 2 m door with its frame ends about 2.19 m above the cell border, since half the floor slab lies in the lowest cell. Rejected: failing the run when the edge has a lock, is secret or goes one way.
+- 2026-12-27: P2.1 built. Decided on the way, and written where it belongs above (decision 11, Furnishing, P2.1):
+  - required fixtures are searched for together, and the smallest size of a room comes from the same search;
+  - what hangs on a wall claims only the wall. Clearance boxes for radiators and towel rails were planned first, but claimed whole cells or conflicted with the radiator itself;
+  - joined windows get one radiator;
+  - kept spots are shared in tiny rooms, and the space above them stays free too;
+  - hanging lamps only in living rooms, bedrooms, kitchens, dining rooms and studies (an include in `home.json`);
+  - a narrow mirror for the space over a hand basin.

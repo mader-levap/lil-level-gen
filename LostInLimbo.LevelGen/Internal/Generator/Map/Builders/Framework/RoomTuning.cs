@@ -1,0 +1,43 @@
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+
+namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
+
+/// <summary>
+/// Settings that the builders of all rooms share. Immutable. A builder gets its tuning through its constructor when it is
+/// registered, so tests can build with other values.
+/// </summary>
+internal sealed record RoomTuning
+{
+  /// <summary>The values used for real levels.</summary>
+  public static RoomTuning Default { get; } = new();
+
+  /// <summary>Settings of the room's start without a parent.</summary>
+  public MapBuilderTuning Shared { get; init; } = MapBuilderTuning.Default;
+
+  /// <summary>
+  /// Most places tried for one combination of fixtures before the next, smaller one gets its turn; at least 1. It only ends the
+  /// search in odd rooms: an ordinary one is finished after a few.
+  /// </summary>
+  public int LayoutTries { get; init; } = 3000;
+
+  /// <summary>Most cells of floor of a room in which POIs stand close to the entrance, so they leave room for the fixtures.</summary>
+  public int SmallRoomCells { get; init; } = 9;
+
+  /// <summary>How high above the floor a surface may be for the player to reach what stands on it, meters.</summary>
+  public float ReachHeight { get; init; } = 1.5f;
+
+  /// <summary>Square meters of floor for one ceiling lamp; every started one counts. Above 0.</summary>
+  public float SquareMetersPerLamp { get; init; } = 16f;
+
+  /// <summary>Space kept free below a hanging lamp, meters above the floor's plane.</summary>
+  public float LampClearHeight { get; init; } = 2.1f;
+
+  /// <summary>Height of the middle of a wall lamp above the floor's plane, meters; less in a low room.</summary>
+  public float WallLampHeight { get; init; } = 1.7f;
+
+  /// <summary>Chance, from 0 to 1, of each piece a room can do without, such as a wall shelf.</summary>
+  public float ExtraChance { get; init; } = 0.6f;
+
+  /// <summary>Largest box, in cells along X and Y, tried when the smallest size of a normal room is worked out.</summary>
+  public LilPoint LargestSmallest { get; init; } = new(4, 4, 3);
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using LostInLimbo.LevelGen.Api.Editor;
@@ -70,15 +71,19 @@ internal static class PathKeeper
   /// </summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="areaId">Id of a live area; the paths stay in the cells it owns.</param>
-  /// <param name="targets">Cells to join; the first walkable one is the root.</param>
+  /// <param name="targets">Cells to join; the first walkable one is the root, unless there are paths already.</param>
   /// <param name="typeKeyPrefix">Prefix of the reservation type keys (a builder's key namespace; may be empty).</param>
+  /// <param name="extendsExisting">
+  /// Whether paths of the same prefix that the area already has belong to the network, so targets are joined to them.
+  /// </param>
+  /// <param name="avoided">Cells no path may enter, such as those kept for something else; none when null.</param>
   /// <param name="cancellationToken">Checked once per target.</param>
   /// <returns>The reservations added and the targets left unjoined.</returns>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
   /// <exception cref="ArgumentException"><paramref name="areaId"/> names no live area.</exception>
   /// <exception cref="OperationCanceledException">Cancellation was requested.</exception>
   public static PathResult Join(LevelMapEditor editor, int areaId, IReadOnlyList<LilPoint> targets, string typeKeyPrefix,
-    CancellationToken cancellationToken = default)
+    bool extendsExisting = false, IReadOnlyCollection<LilPoint>? avoided = null, CancellationToken cancellationToken = default)
   {
     if (editor is null) throw new ArgumentNullException(nameof(editor));
     if (targets is null) throw new ArgumentNullException(nameof(targets));
@@ -87,8 +92,8 @@ internal static class PathKeeper
     if (areaId < 1 || areaId > map.Areas.Count || map.Areas[areaId - 1].Removed)
       throw new ArgumentException(Invariant($"No live area {areaId}."), nameof(areaId));
 
-    var walker = new Walker(editor, map.Areas[areaId - 1]);
-    var network = new HashSet<LilPoint>();
+    var walker = new Walker(editor, map.Areas[areaId - 1], avoided ?? []);
+    var network = extendsExisting ? ExistingPaths(map, map.Areas[areaId - 1], typeKeyPrefix) : [];
     var added = new List<int>();
     var unjoined = new List<LilPoint>();
     foreach (var target in targets)
@@ -113,6 +118,22 @@ internal static class PathKeeper
       network.UnionWith(route);
     }
     return new PathResult(added, unjoined);
+  }
+
+  /// <summary>The floor cells of the paths an area has.</summary>
+  private static HashSet<LilPoint> ExistingPaths(LilMap map, LilMapArea area, string typeKeyPrefix)
+  {
+    var cells = new HashSet<LilPoint>();
+    var space = map.Spaces[area.SpaceId - 1];
+    foreach (var entity in map.Entities)
+    {
+      if (entity.Removed || entity.Kind != EnEntityKind.Reserve || entity.SpaceId != area.SpaceId || space.GetOwner(entity.Anchor) != area.Id) continue;
+      var type = map.EntityTypes[entity.Type];
+      if (!map.Strings[type.Key].StartsWith(typeKeyPrefix + KeyPrefix + ".", StringComparison.Ordinal)) continue;
+      var box = EntityFootprint.Cells(entity, type);
+      foreach (var cell in new LilBox(box.Min, new LilPoint(box.Size.X, box.Size.Y, 1)).Cells()) cells.Add(cell);
+    }
+    return cells;
   }
 
   #region Route
@@ -286,12 +307,16 @@ internal static class PathKeeper
     /// <summary>Id of the area.</summary>
     private readonly int _areaId;
 
+    /// <summary>Cells that don't count as walkable.</summary>
+    private readonly IReadOnlyCollection<LilPoint> _avoided;
+
     /// <summary>Whether a spill reaches each cell's path box, as far as asked (order never read).</summary>
     private readonly Dictionary<LilPoint, bool> _drawnInto = [];
 
     /// <summary>Wrap an area.</summary>
-    public Walker(LevelMapEditor editor, LilMapArea area)
+    public Walker(LevelMapEditor editor, LilMapArea area, IReadOnlyCollection<LilPoint> avoided)
     {
+      _avoided = avoided;
       _editor = editor;
       _map = editor.Map;
       _space = _map.Spaces[area.SpaceId - 1];
@@ -310,12 +335,12 @@ internal static class PathKeeper
     private bool Blocks(LilFaceRef face) => LevelMapQueries.BlocksMovement(_map, SpaceId, face);
 
     /// <summary>
-    /// Whether a cell is walkable: open, with a floor, its volume not held by a non-reservation entity, and no drawn box
+    /// Whether a cell is walkable: not to be avoided, open, with a floor, its volume not held by a non-reservation entity, and no drawn box
     /// spilling into its path box.
     /// </summary>
     public bool IsWalkable(LilPoint cell)
     {
-      if (!IsOpen(cell)) return false;
+      if (!IsOpen(cell) || _avoided.Contains(cell)) return false;
       var below = new LilPoint(cell.X, cell.Y, cell.Z - 1);
       var hasFloor = Blocks(new LilFaceRef(cell, EnDimension.Z)) || _space.GetCell(below).Fill == EnCellFill.Solid;
       return hasFloor && !_editor.IsVolumeHeld(SpaceId, cell) && !IsDrawnInto(cell);

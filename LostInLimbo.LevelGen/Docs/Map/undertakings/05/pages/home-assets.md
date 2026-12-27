@@ -317,19 +317,29 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 ### Bathroom, WC
 
+*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
+
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
 | `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front |
-| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror and cabinet above (M: Wall) |
+| `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old` |
+| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall) |
+| `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
-| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C, S (rim) | needs 2 cells of length |
-| `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion |
+| `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | needs 2 cells of length; its rim is too narrow for a surface |
+| `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion (P10.1) |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
-| `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall | doubles as a radiator |
-| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` |
-| tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | |
+| `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |
+| `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink |
+| `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit |
+| `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
+| `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
+| `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
+| `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | |
+| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |
+| tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | P2.3 |
 
 ### Storage, utility, boiler, cellar, garage, attic
 
@@ -360,16 +370,16 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 - **Decor:** pictures and paintings (M: Wall), photos (tabletop), clocks (M: Wall), mirrors (M: Wall), plants (floor and tabletop), vases (tabletop), rugs (Surface), curtains (opening dressing), crucifix or icon (M: Wall, `old`).
 - **Clutter:** books, magazines, newspapers, bottles, cans, cups, shoes, clothes, toys, cardboard boxes, a laundry basket. All small and `t.tabletop`; `VariantScope: Piece`.
-- **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted, one under each window, so they don't claim the window's faces.
+- **Radiators:** panel (modern), ribbed cast iron (soviet, old). Wall-mounted, one under each window, so they don't claim the window's faces. *(Built in P2.1, 2026-12-27: `home.radiator.panel` 0.8 × 0.1 × 0.6, `home.radiator.ribbed` 0.7 × 0.16 × 0.6. Both are marked Surface: they claim the wall's face, not the floor in front.)*
 
 ## Lights
 
 | Key | Light | Notes |
 |---|---|---|
-| `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per started 16 m² of a room, one every 4 cells in corridors; chandelier in mansion rooms, fluorescent tube in cellars and garages |
+| `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per started 16 m² of a room, one every 4 cells in corridors; chandelier in mansion rooms, fluorescent tube in cellars and garages. *(`.flush` and `.pendant` built in P2.1; the pendant is `t.lamp.hanging` and included only in `living`, `bedroom`, `kitchen`, `dining` and `study`)* |
 | `home.lamp.floor` | point, ~0.8 | living rooms |
 | `home.lamp.table` / `.desk` / `.bedside` | point or spot, ~0.4–0.6 | tabletop |
-| `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors, and where no ceiling lamp can hang |
+| `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors, and where no ceiling lamp can hang *(built in P2.1)* |
 | `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
 
 ## POI assets and lock families
@@ -416,7 +426,7 @@ Other POI assets:
 | Step | Adds |
 |---|---|
 | P1.2 *(built)* | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
-| P2.1 | towel rails, radiators, lamps, contents of bathroom and WC |
+| P2.1 *(built)* | towel rails, radiators, lamps, contents of bathroom and WC |
 | P2.3 | contents of kitchen and bedroom, decor and clutter |
 | P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
 | P3 | contents of the other rooms of a block, also of the lobby and public corridors |

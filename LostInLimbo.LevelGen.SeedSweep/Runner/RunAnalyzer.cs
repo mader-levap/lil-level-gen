@@ -111,6 +111,8 @@ internal static class RunAnalyzer
     record.MapAreas = map.Areas.Count(area => !area.Removed);
     record.MapEntities = map.Entities.Count(entity => !entity.Removed);
     record.MapPieces = map.Pieces.Count;
+    (record.FixturesLeftOut, record.GraphFallbacks, record.PortalFallbacks) =
+      (world.Stats.FixturesLeftOut, world.Stats.GraphFallbacks, world.Stats.PortalFallbacks);
 
     foreach (var space in map.Spaces.Where(space => !space.Removed))
     {

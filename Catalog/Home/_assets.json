@@ -436,6 +436,146 @@
       "tags": ["o.home"],
       "params": { "color": "#B7AA8C" }
     },
+    "home.mat.ceramic.white": {
+      "description": "Glazed white ceramic of sanitary ware, glossy and clean.",
+      "tags": ["o.home"],
+      "params": { "color": "#EEEDE8" }
+    },
+    "home.mat.ceramic.white.worn": {
+      "description": "Old white ceramic: limescale streaks, dull patches, a few hairline cracks.",
+      "tags": ["o.home"],
+      "params": { "color": "#D9D4C4" }
+    },
+    "home.mat.ceramic.white.broken": {
+      "description": "White ceramic with long dark cracks, chips and brown stains.",
+      "tags": ["o.home"],
+      "params": { "color": "#C6BDA6" }
+    },
+    "home.mat.enamel.white": {
+      "description": "White enamel of a bathtub, smooth and glossy.",
+      "tags": ["o.home"],
+      "params": { "color": "#F0EFEA" }
+    },
+    "home.mat.enamel.white.worn": {
+      "description": "Bathtub enamel worn dull, with a yellowish waterline.",
+      "tags": ["o.home"],
+      "params": { "color": "#DDD6C2" }
+    },
+    "home.mat.enamel.white.broken": {
+      "description": "Bathtub enamel chipped down to rusty iron in places, with rust streaks.",
+      "tags": ["o.home"],
+      "params": { "color": "#C4AF90" }
+    },
+    "home.mat.iron.painted": {
+      "description": "Cast iron painted dark green, thick paint with small runs.",
+      "tags": ["o.home"],
+      "params": { "color": "#4F5B4C" }
+    },
+    "home.mat.chrome": {
+      "description": "Chromed metal of taps, rails and profiles, slightly spotted with water.",
+      "tags": ["o.home"],
+      "params": { "color": "#C9CDD0" }
+    },
+    "home.mat.plastic.white": {
+      "description": "White plastic of household things, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E8E3" }
+    },
+    "home.mat.plastic.white.worn": {
+      "description": "White plastic gone yellow, scratched, dirt in the edges.",
+      "tags": ["o.home"],
+      "params": { "color": "#D3CAB0" }
+    },
+    "home.mat.furniture.white": {
+      "description": "Smooth white boards of simple furniture.",
+      "tags": ["o.home"],
+      "params": { "color": "#E8E6DF" }
+    },
+    "home.mat.furniture.white.worn": {
+      "description": "White boards with swollen edges, scratches and water stains.",
+      "tags": ["o.home"],
+      "params": { "color": "#CFC8B8" }
+    },
+    "home.mat.furniture.brown": {
+      "description": "Brown wood veneer of old furniture, half glossy.",
+      "tags": ["o.home"],
+      "params": { "color": "#6E4A2E" }
+    },
+    "home.mat.glass.shower": {
+      "description": "Lightly frosted shower glass, mostly transparent.",
+      "tags": ["o.home"],
+      "params": { "color": "#C7DDE0" }
+    },
+    "home.mat.glass.shower.dirty": {
+      "description": "Shower glass covered with limescale, half transparent.",
+      "tags": ["o.home"],
+      "params": { "color": "#BCC5BC" }
+    },
+    "home.mat.curtain.shower": {
+      "description": "White shower curtain with thin pale blue stripes, half transparent.",
+      "tags": ["o.home"],
+      "params": { "color": "#D9E4E8" }
+    },
+    "home.mat.curtain.shower.worn": {
+      "description": "Shower curtain with yellowed folds and mould along its lower edge.",
+      "tags": ["o.home"],
+      "params": { "color": "#C3BFA5" }
+    },
+    "home.mat.curtain.shower.torn": {
+      "description": "Mouldy shower curtain torn off some of its rings.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A48B" }
+    },
+    "home.mat.mirror": {
+      "description": "Clean mirror; reflects, or a light grey-blue gradient where reflections are too costly.",
+      "tags": ["o.home"],
+      "params": { "color": "#B9C6CC" }
+    },
+    "home.mat.mirror.worn": {
+      "description": "Mirror with dark spots along its edges.",
+      "tags": ["o.home"],
+      "params": { "color": "#A3ABAB" }
+    },
+    "home.mat.mirror.broken": {
+      "description": "Mirror cracked from one corner.",
+      "tags": ["o.home"],
+      "params": { "color": "#8E989B" }
+    },
+    "home.mat.glass.lamp": {
+      "description": "Milk glass of lamps, evenly white; glows when the lamp is on.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFF3DC" }
+    },
+    "home.mat.glass.lamp.dirty": {
+      "description": "Milk glass of lamps with dust and dead flies inside.",
+      "tags": ["o.home"],
+      "params": { "color": "#D8C9A0" }
+    },
+    "home.mat.radiator.paint": {
+      "description": "Off-white radiator paint, half glossy.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3DFD2" }
+    },
+    "home.mat.radiator.paint.worn": {
+      "description": "Yellowed radiator paint flaking off rusty metal.",
+      "tags": ["o.home"],
+      "params": { "color": "#BFA988" }
+    },
+    "home.mat.wicker": {
+      "description": "Light brown wicker, woven.",
+      "tags": ["o.home"],
+      "params": { "color": "#B08D5B" }
+    },
+    "home.mat.wicker.worn": {
+      "description": "Darkened wicker with broken strands.",
+      "tags": ["o.home"],
+      "params": { "color": "#86694A" }
+    },
+    "home.mat.paper.white": {
+      "description": "Soft white paper.",
+      "tags": ["o.home"],
+      "params": { "color": "#F2F0EA" }
+    },
     "home.mat.marker.start": {
       "description": "Plain, evenly bright colour of the marker of the start. Not a real material.",
       "tags": [],
@@ -1005,6 +1145,374 @@
       ],
       "model": "props/home/rollerblind",
       "fits": { "dresses": ["Window"] }
+    },
+    "home.bath.toilet": {
+      "kind": "Entity",
+      "description": "Toilet with its bowl on the floor and a low cistern behind it, lid closed. The cistern touches the wall.",
+      "tags": ["o.home", "t.toilet", "t.sanitary"],
+      "boxMin": [-0.2, -0.35, 0],
+      "boxMax": [0.2, 0.35, 0.8],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/toilet",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.toilet.highcistern": {
+      "kind": "Entity",
+      "description": "Old toilet: a bowl on the floor and an iron cistern high on the wall, with a pipe between them and a chain to pull.",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "c.old"],
+      "boxMin": [-0.2, -0.35, 0],
+      "boxMax": [0.2, 0.35, 1.9],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/toilet_highcistern",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.sink": {
+      "kind": "Entity",
+      "description": "Bathroom sink on a pedestal, with one tap and a flat rim on both sides to put things on.",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
+      "boxMin": [-0.3, -0.225, 0],
+      "boxMax": [0.3, 0.225, 0.85],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/sink",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.3, 0.925, 0.15], "boxMax": [0.3, 1.625, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.sink.cabinet": {
+      "kind": "Entity",
+      "description": "Bathroom sink set into a low cabinet with two plain doors, with one tap and room beside the basin.",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
+      "boxMin": [-0.3, -0.225, 0],
+      "boxMax": [0.3, 0.225, 0.85],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/sink_cabinet",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.3, 0.925, 0.15], "boxMax": [0.3, 1.625, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.handbasin": {
+      "kind": "Entity",
+      "description": "Very small hand basin for a WC, on a thin pedestal, with one cold tap.",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
+      "boxMin": [-0.18, -0.15, 0],
+      "boxMax": [0.18, 0.15, 0.8],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/handbasin",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.18, 1.0, 0.15], "boxMax": [0.18, 1.7, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.tub": {
+      "kind": "Entity",
+      "description": "Built-in bathtub with a tiled or enamelled apron in front; the tap is at one end. Its long side stands against the wall.",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "boxMin": [-0.85, -0.375, 0],
+      "boxMax": [0.85, 0.375, 0.55],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.enamel.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.enamel.white.broken" } }
+      ],
+      "model": "props/home/tub",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.85, 0.775, 0.15], "boxMax": [0.85, 1.475, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.shower.tray": {
+      "kind": "Entity",
+      "description": "Low, square shower tray with a drain in the middle. What goes around it is an asset of its own.",
+      "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
+      "boxMin": [-0.4, -0.4, 0],
+      "boxMax": [0.4, 0.4, 0.12],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
+      ],
+      "model": "props/home/shower_tray",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.4, 0.75, 0.15], "boxMax": [0.4, 1.45, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.shower.screen": {
+      "kind": "Entity",
+      "description": "Glass around a shower tray on two sides, with a sliding door in front, and the shower head with its tap on the wall behind. Open at the top; at its back and one side there is only a thin metal profile.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "boxMin": [-0.4, -0.4, 0],
+      "boxMax": [0.4, 0.4, 1.9],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
+        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "props/home/shower_screen",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain": {
+      "kind": "Entity",
+      "description": "Shower curtain half closed on a bent rail around a shower tray, and the shower head with its tap on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "boxMin": [-0.4, -0.4, 0],
+      "boxMax": [0.4, 0.4, 1.9],
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "curtain": "home.mat.curtain.shower.worn" } },
+        { "tags": ["w.broken"], "materials": { "curtain": "home.mat.curtain.shower.torn" } }
+      ],
+      "model": "props/home/shower_curtain",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.cabin": {
+      "kind": "Entity",
+      "description": "Shower cabin in one piece: tray, glass walls, sliding door and roof, with the shower head inside.",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "boxMin": [-0.45, -0.45, 0],
+      "boxMax": [0.45, 0.45, 2.0],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
+        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "props/home/shower_cabin",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.45, 0.7, 0.15], "boxMax": [0.45, 1.4, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.washingmachine": {
+      "kind": "Entity",
+      "description": "Washing machine that is loaded from the front: a round door, a drawer for powder and one dial.",
+      "tags": ["o.home", "t.washingmachine"],
+      "boxMin": [-0.3, -0.3, 0],
+      "boxMax": [0.3, 0.3, 0.85],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.plastic.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.plastic.white.worn", "glass": "home.mat.glass.broken" } }
+      ],
+      "model": "props/home/washingmachine",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.3, 0.85], "max": [0.3, 0.3, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.3, 0.85, 0.15], "boxMax": [0.3, 1.55, 0.85], "occupancy": "Body" }]
+    },
+    "home.bath.laundrybasket": {
+      "kind": "Entity",
+      "description": "Laundry basket with a lid, half full; an edge of cloth hangs out.",
+      "tags": ["o.home", "t.laundrybasket"],
+      "boxMin": [-0.2, -0.15, 0],
+      "boxMax": [0.2, 0.15, 0.55],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.wicker.worn" } }
+      ],
+      "model": "props/home/laundrybasket",
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "home.bath.towelrail": {
+      "kind": "Entity",
+      "description": "Heated towel rail: a ladder of thin tubes on the wall, with one towel over it.",
+      "tags": ["o.home", "t.towelrail"],
+      "boxMin": [-0.25, 0, -0.4],
+      "boxMax": [0.25, 0.1, 0.4],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "towel", "from": "Fixed", "material": "home.mat.cloth.beige" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "towel": "home.mat.cloth.grey" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.radiator.paint" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn", "towel": "home.mat.cloth.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn", "towel": "home.mat.cloth.torn" } }
+      ],
+      "model": "props/home/towelrail",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror": {
+      "kind": "Entity",
+      "description": "Plain rectangular mirror without a frame, on small clips.",
+      "tags": ["o.home", "t.mirror"],
+      "boxMin": [-0.2, 0, -0.3],
+      "boxMax": [0.2, 0.01, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
+      ],
+      "model": "props/home/mirror",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror.narrow": {
+      "kind": "Entity",
+      "description": "Small upright mirror without a frame, for the space over a hand basin.",
+      "tags": ["o.home", "t.mirror"],
+      "boxMin": [-0.15, 0, -0.25],
+      "boxMax": [0.15, 0.01, 0.25],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
+      ],
+      "model": "props/home/mirror-narrow",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.wallcabinet": {
+      "kind": "Entity",
+      "description": "Small medicine cabinet with one door and a round knob.",
+      "tags": ["o.home", "t.wallcabinet"],
+      "boxMin": [-0.2, 0, -0.25],
+      "boxMax": [0.2, 0.15, 0.25],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
+      ],
+      "model": "props/home/wallcabinet",
+      "occupancy": "Body",
+      "mount": "Wall"
+    },
+    "home.bath.wallshelf": {
+      "kind": "Entity",
+      "description": "Small open shelf: one board on two brackets.",
+      "tags": ["o.home", "t.wallshelf"],
+      "boxMin": [-0.25, 0, -0.1],
+      "boxMax": [0.25, 0.18, 0.1],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
+      ],
+      "model": "props/home/wallshelf",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.25, 0, 0.1], "max": [0.25, 0.18, 0.1] }],
+      "mount": "Wall"
+    },
+    "home.bath.paperholder": {
+      "kind": "Entity",
+      "description": "Holder with a half-used roll of toilet paper.",
+      "tags": ["o.home", "t.paperholder"],
+      "boxMin": [-0.07, 0, -0.07],
+      "boxMax": [0.07, 0.12, 0.07],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } }
+      ],
+      "model": "props/home/paperholder",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.lamp.ceiling.flush": {
+      "kind": "Entity",
+      "description": "Round, flat ceiling lamp of milk glass, close to the ceiling.",
+      "tags": ["o.home", "t.lamp", "t.lamp.ceiling"],
+      "boxMin": [-0.17, -0.17, -0.09],
+      "boxMax": [0.17, 0.17, 0],
+      "materialSlots": [{ "slot": "base", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
+        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
+      ],
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.0, "range": 4.5, "offset": [0, 0, -0.12] },
+      "model": "props/home/lamp_flush",
+      "occupancy": "Surface",
+      "mount": "Ceiling"
+    },
+    "home.lamp.ceiling.pendant": {
+      "kind": "Entity",
+      "description": "Lamp with a wide cloth or metal shade hanging from the ceiling on a cable.",
+      "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
+      "boxMin": [-0.2, -0.2, -0.6],
+      "boxMax": [0.2, 0.2, 0],
+      "materialSlots": [{ "slot": "shade", "from": "Fixed", "material": "home.mat.cloth.beige" }, { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" }],
+      "variants": [
+        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.cloth.patterned" } },
+        { "tags": ["w.worn"], "materials": { "shade": "home.mat.cloth.worn" } },
+        { "tags": ["w.broken"], "materials": { "shade": "home.mat.cloth.torn" } }
+      ],
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5] },
+      "model": "props/home/lamp_pendant",
+      "occupancy": "Body",
+      "mount": "Ceiling"
+    },
+    "home.lamp.wall": {
+      "kind": "Entity",
+      "description": "Wall lamp: a short arm with a small round glass shade.",
+      "tags": ["o.home", "t.lamp", "t.lamp.wall"],
+      "boxMin": [-0.09, 0, -0.12],
+      "boxMax": [0.09, 0.2, 0.12],
+      "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
+        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
+      ],
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 0.6, "range": 3.5, "offset": [0, 0.14, 0.02] },
+      "model": "props/home/lamp_wall",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.radiator.panel": {
+      "kind": "Entity",
+      "description": "Flat panel radiator with a grille on top and a valve at one end.",
+      "tags": ["o.home", "t.radiator", "c.modern"],
+      "boxMin": [-0.4, 0, -0.3],
+      "boxMax": [0.4, 0.1, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
+      ],
+      "model": "props/home/radiator_panel",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.radiator.ribbed": {
+      "kind": "Entity",
+      "description": "Cast-iron radiator of eight thick ribs, painted many times, with a pipe at one end.",
+      "tags": ["o.home", "t.radiator", "c.soviet", "c.old"],
+      "boxMin": [-0.35, 0, -0.3],
+      "boxMax": [0.35, 0.16, 0.3],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
+      ],
+      "model": "props/home/radiator_ribbed",
+      "occupancy": "Surface",
+      "mount": "Wall"
     },
     "debug.poi.start": {
       "kind": "Entity",

@@ -32,7 +32,7 @@ internal sealed class MapBuildContext
   /// </summary>
   /// <param name="map">Map being generated.</param>
   /// <param name="config">Valid generation config.</param>
-  /// <param name="stats">Statistics of the world; builders read them, the generator counts the steps.</param>
+  /// <param name="stats">Statistics of the world (see <see cref="Stats"/>).</param>
   /// <param name="seed">Seed of <see cref="Random"/>.</param>
   /// <param name="catalog">The world's theme catalog.</param>
   /// <param name="findBuilder">Finds the builder an area names (null when unknown); none: <see cref="FindBuilder"/> always returns null.</param>
@@ -59,7 +59,7 @@ internal sealed class MapBuildContext
   /// <summary>Generation config.</summary>
   public CnfLevelGeneration Config { get; }
 
-  /// <summary>Statistics of the world (read only for builders).</summary>
+  /// <summary>Statistics of the world. Builders count what they had to leave out or replace; the generator counts the steps.</summary>
   public LilStats Stats { get; }
 
   /// <summary>Theme catalog the world is generated with.</summary>

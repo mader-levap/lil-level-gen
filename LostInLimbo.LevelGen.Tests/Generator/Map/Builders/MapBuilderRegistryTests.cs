@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Placeholder;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Test;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders;
@@ -26,6 +27,8 @@ public sealed class MapBuilderRegistryTests
   [Theory]
   [InlineData("test", typeof(MapBuilderTest))]
   [InlineData("placeholder", typeof(MapBuilderPlaceholder))]
+  [InlineData("room.bathroom", typeof(BathroomBuilder))]
+  [InlineData("room.toilet", typeof(ToiletBuilder))]
   public void TryGet_WithRegisteredName_FindsBuilder(string name, Type expectedType)
   {
     // Act: Look up the builder.

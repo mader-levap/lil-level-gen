@@ -1,0 +1,96 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Api.Map;
+using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map;
+using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Graph;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Support.Catalogs;
+
+namespace LostInLimbo.LevelGen.Pictures.Scenes;
+
+/// <summary>
+/// A room of home, generated alone by its builder, as boxes to be seen from above: floor, walls, door, windows, and everything in it where
+/// the library draws it. No ceiling and no lamps under it. Deterministic.
+/// </summary>
+internal static class FurnishedRoom
+{
+  /// <summary>Id of the map's only space.</summary>
+  private const int SpaceId = 1;
+
+  /// <summary>Thickness of the drawn floor, meters.</summary>
+  private const float FloorThickness = 0.1f;
+
+  /// <summary>Generate a room and collect its boxes.</summary>
+  /// <param name="builder">Registered name of its builder.</param>
+  /// <param name="size">Its size in cells.</param>
+  /// <param name="seed">Seed of the world.</param>
+  /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
+  /// <returns>The boxes; they may overlap.</returns>
+  /// <exception cref="ArgumentException">No builder has that name.</exception>
+  /// <exception cref="InvalidOperationException">The room can't be built.</exception>
+  public static IReadOnlyList<SceneBox> Boxes(string builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf)
+  {
+    var map = Generate(builder, size, seed);
+    var boxes = new List<SceneBox> { Box(new Vector3(0, 0, -FloorThickness), new Vector3(size.X, size.Y, 0), SceneFinish.Floor) };
+    AddWalls(map, size, boxes);
+    foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Prop))
+    {
+      var type = map.EntityTypes[entity.Type];
+      if (colorOf(HomeCatalog.Shared.Assets.Assets[map.Strings[type.Key]].Tags) is not { } color) continue;
+      var shift = entity.Support == 0 ? DrawnFit.Of(map, entity).Shift : DrawnFit.Of(map, map.Entities[entity.Support - 1]).Shift;
+      var (min, max) = EntityFootprint.WorldBox(entity, type);
+      boxes.Add(Box(min + shift, max + shift, SceneFinish.Custom(color)));
+    }
+    return boxes;
+  }
+
+  /// <summary>Run the map generator with one room as its root.</summary>
+  private static LilMap Generate(string name, LilPoint size, long seed)
+  {
+    if (!MapBuilderRegistry.TryGet(name, out var builder)) throw new ArgumentException($"No builder is called '{name}'.", nameof(name));
+    var defaults = CnfLevelGeneration.Default;
+    var config = defaults with
+    {
+      General = defaults.General with { Seed = seed }, Map = defaults.Map with { Start = new CnfMapStart { Builder = name, Size = size } },
+    };
+    var world = new LilWorld { Meta = new LilWorldMeta { Catalog = HomeCatalog.Shared }, Graph = new LilGraph() };
+    var generator = new MapGenerator(config, world, builder!, other => MapBuilderRegistry.TryGet(other, out var found) ? found : null);
+    while (!generator.IsComplete())
+    {
+      var step = generator.ExecuteStep();
+      if (step.Outcome != EnGenerationOutcome.Success)
+        throw new InvalidOperationException($"The room {name} {size}, seed {seed}, failed: {step.Result.Summary()}");
+    }
+    return world.Map;
+  }
+
+  /// <summary>Add the walls, thickness and all, with doors and windows in their colors.</summary>
+  private static void AddWalls(LilMap map, LilPoint size, List<SceneBox> boxes)
+  {
+    var space = map.Spaces[SpaceId - 1];
+    foreach (var cell in new LilBox(default, size).Cells())
+      foreach (var side in new[] { EnMount.XMinus, EnMount.XPlus, EnMount.YMinus, EnMount.YPlus })
+      {
+        var place = FaceAddressing.FaceOf(cell, side).Face;
+        var face = space.GetFace(place);
+        if (face.BoundaryType == 0) continue;
+        var isX = place.Axis == EnDimension.X;
+        var half = map.BoundaryTypes[face.BoundaryType].Thickness / 2;
+        var min = new Vector3(place.Cell.X, place.Cell.Y, place.Cell.Z);
+        var max = min + new Vector3(isX ? 0 : 1, isX ? 1 : 0, 1);
+        var across = isX ? new Vector3(half, 0, 0) : new Vector3(0, half, 0);
+        // Seen from above, an opening shows through the wall over it.
+        var finish = face.Opening == 0 ? SceneFinish.Wall : map.Openings[face.Opening - 1].Kind == EnOpeningKind.Window ? "window" : "door";
+        boxes.Add(Box(min - across, max + across + (face.Opening == 0 ? Vector3.Zero : new Vector3(0, 0, size.Z)), finish));
+      }
+  }
+
+  /// <summary>A box of one finish.</summary>
+  private static SceneBox Box(Vector3 min, Vector3 max, string finish) => new(EnBoxKind.Panel, min, max, finish, finish, finish);
+}

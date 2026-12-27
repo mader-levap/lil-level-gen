@@ -1,0 +1,200 @@
+using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
+using LostInLimbo.LevelGen.Tests.Helpers;
+
+namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts.Furnishing;
+
+/// <summary>Tests <see cref="BathroomFixtures"/> and <see cref="ShowerSet"/>.</summary>
+public sealed class BathroomFixturesTests
+{
+  /// <summary>Seeds of tests that draw.</summary>
+  private const int Seeds = 40;
+
+  /// <summary>Build a room and let a test furnish it; the result must be sound.</summary>
+  private static RoomRun Furnish(Action<PlacementPlanner> furnish, LilPoint size, long seed, EnWindowWish windows = EnWindowWish.None,
+    ThmCatalog? catalog = null) => RoomRun.Of(new PlannedRoomBuilder("bathroom", windows, furnish), size, seed, catalog: catalog)
+    .AssertSound($"{size}, seed {seed}");
+
+  /// <summary>Where something is along its wall.</summary>
+  private static float Along(EnMount wall, Vector3 position) => WallFrame.Along(wall) == EnDimension.X ? position.X : position.Y;
+
+  /// <summary>The wall behind something that stands with its back to it.</summary>
+  private static EnMount WallOf(LilEntity entity) => WallFrame.Walls.Single(wall =>
+    Vector3.Distance(Vector3.Transform(Vector3.UnitY, entity.Rotation), WallFrame.Turn(wall, Vector3.UnitY)) < 0.01f);
+
+  [Fact]
+  public void HangMirrors_HangsOneOverEachSink_WhereTheWallIsFree()
+  {
+    var bare = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Two sinks, one of them perhaps under the window.
+      List<int> free = [];
+      var run = Furnish(planner =>
+      {
+        var items = planner.Choose(["t.sink"]).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry)).ToList();
+        foreach (var place in new FixtureLayout(planner.Room, 1000, planner.Context.Random, planner.Accepts).Find([items, items]))
+          if (planner.HasWallAbove(place!)) free.Add(planner.Add(place!)!.Value);
+          else planner.Add(place!);
+        BathroomFixtures.HangMirrors(planner);
+      }, new(4, 4, 3), seed, EnWindowWish.Large);
+
+      // Assert: One in the middle over each sink with a wall above it, at eye height, all alike; none under the window.
+      var (sinks, mirrors) = (run.With("t.sink"), run.With("t.mirror"));
+      Assert.Equal(2, sinks.Count);
+      Assert.True(mirrors.Count <= sinks.Count && mirrors.Count >= free.Count, $"Seed {seed}: {mirrors.Count} mirrors. {run.Describe()}");
+      foreach (var sink in sinks.Where(sink => free.Contains(sink.Id)))
+        Assert.Single(mirrors, mirror => mirror.Mount == WallOf(sink)
+          && MathF.Abs(Along(mirror.Mount, mirror.Position) - Along(mirror.Mount, sink.Position)) < 0.16f);
+      Assert.All(mirrors, mirror => Assert.Equal(1.6f, mirror.Position.Z, 1e-3f));
+      if (free.Count < 2) bare++;
+    }
+    Assert.True(bare > 0, "No sink stood under the window.");
+  }
+
+  [Fact]
+  public void Place_PrefersASinkThatCanHaveAMirror()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A spacious room with a window.
+      var run = Furnish(planner =>
+      {
+        BathroomFixtures.Place(planner, true);
+        BathroomFixtures.HangMirrors(planner);
+      }, new(4, 4, 3), seed, EnWindowWish.Large);
+
+      // Assert: The sink is never under it.
+      Assert.Single(run.With("t.mirror"));
+    }
+  }
+
+  [Fact]
+  public void HangPaper_HangsItAtTheToilet()
+  {
+    var hung = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A bathroom with paper.
+      var run = Furnish(planner =>
+      {
+        BathroomFixtures.Place(planner, true);
+        BathroomFixtures.HangPaper(planner);
+      }, new(3, 3, 3), seed);
+
+      // Assert: At most one, within arm's reach of the toilet.
+      var (toilet, holders) = (run.With("t.toilet").Single(), run.With("t.paperholder"));
+      Assert.True(holders.Count <= 1, $"Seed {seed}: {holders.Count}.");
+      Assert.All(holders, holder => Assert.True(Vector3.Distance(holder.Position, toilet.Position with { Z = 0.75f }) < 1.3f,
+        $"Seed {seed}: {holder.Position}, toilet {toilet.Position}."));
+      hung += holders.Count;
+    }
+    Assert.True(hung > Seeds * 3 / 4, $"Only {hung} of {Seeds}.");
+  }
+
+  [Fact]
+  public void Place_CountsWhatIsLeftOut()
+  {
+    // Act: One free cell for toilet, sink and bath; the same without a bath.
+    var with = Furnish(planner => BathroomFixtures.Place(planner, true), new(1, 2, 3), 1);
+    var without = Furnish(planner => BathroomFixtures.Place(planner, false), new(1, 2, 3), 1);
+
+    // Assert: The bath goes first.
+    Assert.Equal((1L, 0L), (with.World.Stats.FixturesLeftOut, without.World.Stats.FixturesLeftOut));
+    Assert.Single(with.With("t.toilet"));
+    Assert.Single(with.With("t.sink"));
+  }
+
+  [Fact]
+  public void Place_DrawsBathsAndShowers_TraysWithSomethingAroundThem()
+  {
+    var seen = new HashSet<string>();
+    for (var seed = 0; seed < 2 * Seeds; seed++)
+    {
+      // Act: Furnish a bathroom where everything fits.
+      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(4, 4, 3), seed);
+
+      // Assert: A tray carries one screen or curtain; nothing else has any.
+      var (trays, enclosures) = (run.With("t.shower.tray"), run.With("t.shower.enclosure"));
+      Assert.Equal(trays.Select(tray => tray.Id), enclosures.Select(enclosure => enclosure.Support));
+      seen.UnionWith(run.With("t.tub").Concat(run.With("t.shower")).Concat(enclosures).Select(run.KeyOf));
+    }
+
+    // Assert: All of them turn up.
+    Assert.Equal(["home.bath.shower.cabin", "home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.shower.tray", "home.bath.tub"],
+      seen.Order(StringComparer.Ordinal));
+  }
+
+  [Fact]
+  public void Tray_InALowRoom_StaysOpen()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: 1.725 m high: too low for a cabin or a screen.
+      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(3, 3, 2), seed);
+
+      // Assert: Still complete, and nothing stands on a tray that is higher than the room.
+      Assert.Equal(0, run.World.Stats.FixturesLeftOut);
+      Assert.Empty(run.With("t.shower.enclosure"));
+    }
+  }
+
+  [Fact]
+  public void Tray_GetsAnEnclosureOfItsSize()
+  {
+    // Arrange: Curtains for a larger tray; the screen fits.
+    var catalog = ChangedHome.Change("t.shower.enclosure", asset => asset.Tags.Contains("c.modern")
+      ? asset : asset with { BoxMax = asset.BoxMax!.Value + new Vector3(0.1f, 0.1f, 0) });
+    var trays = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Furnish a bathroom.
+      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(4, 4, 3), seed, catalog: catalog);
+
+      // Assert: Every tray has the screen.
+      Assert.Equal(run.With("t.shower.tray").Select(tray => (tray.Id, "home.bath.shower.screen")),
+        run.With("t.shower.enclosure").Select(enclosure => (enclosure.Support, run.KeyOf(enclosure))));
+      trays += run.With("t.shower.tray").Count;
+    }
+    Assert.True(trays > 0, "No tray was drawn.");
+  }
+
+  [Fact]
+  public void Tray_NeverStandsWhereItsEnclosureDoesNotFit()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+      Furnish(planner =>
+      {
+        // Arrange: Every place in a room with a window that takes a tray alone.
+        var showers = new ShowerSet(planner);
+        var tray = LayoutItem.Of("home.bath.shower.tray", planner.Context.Catalog.Assets.Assets["home.bath.shower.tray"]);
+        var places = new List<LayoutPlace>();
+        new FixtureLayout(planner.Room, 1000, null, place =>
+        {
+          if (planner.Accepts(place)) places.Add(place);
+          return false;
+        }).Find([[tray]]);
+
+        // Act/Assert: Those with an opening above are refused, the others aren't.
+        Assert.Contains(places, place => !planner.HasWallAbove(place));
+        Assert.All(places.Where(place => !planner.HasWallAbove(place)), place => Assert.False(showers.Accepts(place), $"Seed {seed}: {place.Position}."));
+        Assert.Contains(places, showers.Accepts);
+      }, new(4, 4, 3), seed, EnWindowWish.Large);
+  }
+
+  [Fact]
+  public void InvalidInput_Throws()
+  {
+    // Act/Assert: No planner.
+    Assert.Throws<ArgumentNullException>(() => BathroomFixtures.Place(null!, true));
+    Assert.Throws<ArgumentNullException>(() => BathroomFixtures.HangMirrors(null!));
+    Assert.Throws<ArgumentNullException>(() => BathroomFixtures.HangPaper(null!));
+    Assert.Throws<ArgumentNullException>(() => new ShowerSet(null!));
+  }
+}
