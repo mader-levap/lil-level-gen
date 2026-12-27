@@ -31,6 +31,9 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override LilPoint? UsualFloor => UsualSize;
 
   /// <inheritdoc/>
+  protected override bool PrefersSpots => true;
+
+  /// <inheritdoc/>
   protected override int NeededKinds => 2;
 
   /// <inheritdoc/>

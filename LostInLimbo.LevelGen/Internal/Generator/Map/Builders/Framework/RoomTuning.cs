@@ -30,6 +30,11 @@ internal sealed record RoomTuning
   /// <summary>Square meters of floor for one ceiling lamp; every started one counts. Above 0.</summary>
   public float SquareMetersPerLamp { get; init; } = 16f;
 
+  /// <summary>
+  /// Square meters of floor for one spotlight in a room that is lit by several small ones instead; every started one counts. Above 0.
+  /// </summary>
+  public float SquareMetersPerSpot { get; init; } = 1.5f;
+
   /// <summary>Space kept free below a hanging lamp, meters above the floor's plane.</summary>
   public float LampClearHeight { get; init; } = 2.1f;
 

@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -19,6 +20,66 @@ public sealed class LightingTests
   private static RoomRun Light(LilPoint size, long seed = 1, string zone = "living", ThmCatalog? catalog = null, RoomTuning? tuning = null) =>
     RoomRun.Of(new PlannedRoomBuilder(zone, EnWindowWish.None, planner => Lighting.Place(planner), tuning), size, seed, catalog: catalog)
       .AssertSound($"{size}, seed {seed}");
+
+  /// <summary>Light a bathroom that prefers spotlights, and nothing else.</summary>
+  private static RoomRun LightWithSpots(LilPoint size, string era = "modern", long seed = 1, ThmCatalog? catalog = null, bool prefersSpots = true) =>
+    RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner => Lighting.Place(planner, prefersSpots)), size, seed, era, catalog: catalog)
+      .AssertSound($"{size}, {era}, seed {seed}");
+
+  [Theory]
+  [InlineData(1, 1, 3, 1, 1)]
+  [InlineData(1, 2, 3, 1, 2)]
+  [InlineData(2, 2, 3, 2, 2)]
+  [InlineData(2, 3, 3, 2, 2)]
+  [InlineData(3, 2, 3, 2, 2)]
+  [InlineData(3, 3, 3, 2, 3)]
+  [InlineData(3, 4, 3, 2, 4)]
+  [InlineData(4, 4, 3, 3, 4)]
+  [InlineData(2, 3, 1, 2, 2)]
+  [InlineData(2, 3, 2, 2, 2)]
+  public void Place_WithSpots_HangsAnEvenGridOfThem_InsteadOfACeilingLamp(int sizeX, int sizeY, int height, int columns, int rows)
+  {
+    // Act: Light a modern room.
+    var run = LightWithSpots(new(sizeX, sizeY, height));
+
+    // Assert: One in the middle of each equal part of the ceiling, and no other lamp.
+    var expected = from row in Enumerable.Range(0, rows) from column in Enumerable.Range(0, columns)
+      select new Vector2(sizeX * (column + 0.5f) / columns, sizeY * (row + 0.5f) / rows);
+    var spots = run.With(Lighting.Spotlight);
+    Assert.Equal(expected, spots.Select(spot => new Vector2(spot.Position.X, spot.Position.Y)));
+    Assert.All(spots, spot => Assert.Equal((height, EnMount.Ceiling, spots[0].Type), ((int)spot.Position.Z, spot.Mount, spot.Type)));
+    Assert.Equal(spots.Count, run.With("t.lamp").Count);
+  }
+
+  [Theory]
+  [InlineData("soviet", true, true)] // the look has none
+  [InlineData("old", true, true)]
+  [InlineData("modern", true, false)] // the catalog has none
+  [InlineData("modern", false, true)] // the room doesn't want any
+  public void Place_WithoutSpots_HangsACeilingLamp(string era, bool prefersSpots, bool isInCatalog)
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Light a room.
+      var run = LightWithSpots(new(2, 3, 3), era, seed, isInCatalog ? null : ChangedHome.Without(Lighting.Spotlight), prefersSpots);
+
+      // Assert: An ordinary lamp and nothing else.
+      Assert.Single(run.With(Lighting.CeilingLamp));
+      Assert.Single(run.With("t.lamp"));
+    }
+  }
+
+  [Fact]
+  public void Place_WithSpots_InATallRoom_HangsAWallLampToo()
+  {
+    // Act: Light a modern room 6 m high.
+    var run = LightWithSpots(new(3, 3, 6));
+
+    // Assert: As many on the walls as with an ordinary lamp.
+    Assert.Equal(6, run.With(Lighting.Spotlight).Count);
+    Assert.Single(run.With(Lighting.WallLamp));
+    Assert.Empty(run.With(Lighting.CeilingLamp));
+  }
 
   [Theory]
   [InlineData(1, 1, 1)]

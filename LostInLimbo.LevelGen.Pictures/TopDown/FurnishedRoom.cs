@@ -17,7 +17,8 @@ namespace LostInLimbo.LevelGen.Pictures.TopDown;
 
 /// <summary>
 /// A room of home, generated alone by its builder, to be seen from above: floor, walls, door, windows, and everything in it where the
-/// library draws it, by its own shape if its asset has one, else as a box. No ceiling and no lamps under it. Deterministic.
+/// library draws it, by its own shape if its asset has one, else as a box. No ceiling; the
+/// caller's colors decide which lamps under it are shown. Deterministic.
 /// </summary>
 internal static class FurnishedRoom
 {

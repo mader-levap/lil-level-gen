@@ -11,45 +11,64 @@ using LostInLimbo.LevelGen.Internal.Theme.Selection;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// Hangs the lamps of an area: ceiling lamps spread over its floor, all alike, or one on a wall where no ceiling takes any. In a tall room
-/// lamps hang on the walls as well, since those at the ceiling are too far from the floor. Deterministic for the same map and random sequence.
+/// Hangs the lamps of an area: ceiling lamps spread over its floor, all alike, or one on a wall where no ceiling takes any. Some rooms have
+/// many small spotlights instead of ceiling lamps, where the look has them. In a tall room lamps hang on the walls as well, since those at
+/// the ceiling are too far from the floor. Deterministic for the same map and random sequence.
 /// </summary>
 internal static class Lighting
 {
   /// <summary>Role of a ceiling lamp.</summary>
   public const string CeilingLamp = "t.lamp.ceiling";
 
+  /// <summary>Role of a small spotlight at the ceiling, of which a room has several.</summary>
+  public const string Spotlight = "t.lamp.spot";
+
   /// <summary>Role of a wall lamp.</summary>
   public const string WallLamp = "t.lamp.wall";
 
   /// <summary>
-  /// Light an area: one ceiling lamp per started <see cref="Framework.RoomTuning.SquareMetersPerLamp"/> of floor.
+  /// Light an area: one ceiling lamp per started <see cref="Framework.RoomTuning.SquareMetersPerLamp"/> of floor, or one spotlight per
+  /// started <see cref="Framework.RoomTuning.SquareMetersPerSpot"/>.
   /// </summary>
   /// <param name="planner">Planner of the area.</param>
+  /// <param name="prefersSpots">Whether spotlights take the place of ceiling lamps, if the theme has any and one fits.</param>
   /// <returns>Ids of the lamps; empty when the area has no place for any, or its theme no lamp.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
-  public static IReadOnlyList<int> Place(PlacementPlanner planner)
+  public static IReadOnlyList<int> Place(PlacementPlanner planner, bool prefersSpots = false)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var floor = planner.Room.Floor;
     if (floor.Count == 0) return [];
 
     var count = (int)MathF.Ceiling(floor.Count / planner.Tuning.SquareMetersPerLamp);
+    var placed = prefersSpots ? HangAll(planner, Spotlight, (int)MathF.Ceiling(floor.Count / planner.Tuning.SquareMetersPerSpot)) : [];
+    if (placed.Count == 0) placed = HangAll(planner, CeilingLamp, count);
+    if (planner.FreeHeight > planner.Tuning.TallHeight) return [.. placed, .. PlaceOnWalls(planner, count)];
+    if (placed.Count > 0) return placed;
+
+    var height = MathF.Min(planner.Tuning.WallLampHeight, planner.FreeHeight * 0.75f);
+    return planner.HangAtFirst(planner.Choose([WallLamp]), planner.ShuffledWallSpots(), height) is { } id ? [id] : [];
+  }
+
+  /// <summary>Hang lamps of a role at the ceiling, all alike and spread over the floor.</summary>
+  /// <param name="planner">Planner of the area; it has a floor.</param>
+  /// <param name="role">The role.</param>
+  /// <param name="count">How many are wanted; at least 1.</param>
+  /// <returns>Ids of the lamps; empty when none fits, or the theme has none.</returns>
+  private static IReadOnlyList<int> HangAll(PlacementPlanner planner, string role, int count)
+  {
     // A flat lamp hangs in any room; what hangs down leaves room to walk below.
-    var lamps = planner.Choose([CeilingLamp]);
+    var lamps = planner.Choose([role]);
     var placed = new List<int>();
-    foreach (var point in Spread(floor, count))
+    if (lamps.Count == 0) return placed;
+    foreach (var point in Spread(planner.Room.Floor, count))
       if (HangFirst(planner, placed.Count == 0 ? lamps : lamps.Take(1).ToList(), point) is { } lamp)
       {
         // The first one that fits somewhere decides for the rest of the room.
         if (placed.Count == 0) lamps = [.. lamps.Where(candidate => candidate.Key == lamp.Key)];
         placed.Add(lamp.Id);
       }
-    if (planner.FreeHeight > planner.Tuning.TallHeight) return [.. placed, .. PlaceOnWalls(planner, count)];
-    if (placed.Count > 0) return placed;
-
-    var height = MathF.Min(planner.Tuning.WallLampHeight, planner.FreeHeight * 0.75f);
-    return planner.HangAtFirst(planner.Choose([WallLamp]), planner.ShuffledWallSpots(), height) is { } id ? [id] : [];
+    return placed;
   }
 
   /// <summary>Hang lamps on the walls of a tall room, each as far from the others as possible.</summary>

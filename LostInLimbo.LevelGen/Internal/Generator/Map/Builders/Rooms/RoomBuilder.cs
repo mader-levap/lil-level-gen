@@ -56,6 +56,9 @@ internal abstract class RoomBuilder : AMapBuilder
   /// <summary>How many kinds of things the room can't do without.</summary>
   protected abstract int NeededKinds { get; }
 
+  /// <summary>Whether many small spotlights light such a room, where its look has them; an unnaturally large one never has them.</summary>
+  protected virtual bool PrefersSpots => false;
+
   /// <summary>Place one set of what the room can't do without. In a large room this is asked for every patch.</summary>
   /// <param name="planner">Planner of the room or of a patch of it.</param>
   /// <param name="kind">Index of the only kind to place, below <see cref="NeededKinds"/>; null for one of each.</param>
@@ -87,7 +90,7 @@ internal abstract class RoomBuilder : AMapBuilder
     if (large is null) planner.Spaciousness = Tuning.SpaciousnessOf(planner.Room.Floor.Count, UsualFloor);
     if (area.Stage > 0)
     {
-      Lighting.Place(planner);
+      Lighting.Place(planner, PrefersSpots && large is null);
       if (large is null) Complete(planner);
       else large.Complete(planner, Complete);
       context.Editor.FinalizeArea(area.Id);

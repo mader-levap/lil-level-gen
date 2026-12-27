@@ -211,9 +211,9 @@ public sealed class RoomBuilderTests
       }
   }
 
-  /// <summary>What an era has no asset for on purpose: only modern bathrooms have a radiator of their own.</summary>
-  private static string[] GapsOf(string room, string era) =>
-    room == BathroomBuilder.BuilderName && era != "modern" ? [$"Entity {Radiators.BathRadiator}"] : [];
+  /// <summary>What an era has no asset for on purpose: only a modern look has halogen lamps, and a radiator for bathrooms.</summary>
+  private static string[] GapsOf(string room, string era) => era == "modern" ? []
+    : room == BathroomBuilder.BuilderName ? [$"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}"] : [$"Entity {Lighting.Spotlight}"];
 
   [Theory]
   [MemberData(nameof(Rooms))]
@@ -236,6 +236,9 @@ public sealed class RoomBuilderTests
         Assert.All(Known[room].Required, roles => Assert.True(roles.Any(role => run.With(role).Count > 0), $"{what}: none of {string.Join("/", roles)}."));
         Assert.Equal(hasPois ? types.Length : 0, run.Entities.Count(entity => entity.Kind == EnEntityKind.Poi));
         run.Requests.AssertOnly(GapsOf(room, HomeLooks.Eras[seed % HomeLooks.Eras.Count]));
+
+        // Assert: Ordinary lamps in every era.
+        Assert.True(run.With(Lighting.CeilingLamp).Count > 0 && run.With(Lighting.Spotlight).Count == 0, $"{what}: halogens, or no ceiling lamp.");
       }
   }
 
@@ -274,7 +277,8 @@ public sealed class RoomBuilderTests
         // Assert: Sound and complete, with light, and the catalog had everything.
         run.AssertSound(what);
         AssertFurnished(room, run, what);
-        Assert.True(run.With("t.lamp").Count == 1, $"{what}: {run.With("t.lamp").Count} lamps.");
+        var (spots, lamps) = (run.With(Lighting.Spotlight).Count, run.With("t.lamp").Count);
+        Assert.True(era == "modern" ? spots >= 2 && lamps == spots : spots == 0 && lamps == 1, $"{what}: {spots} halogens, {lamps} lamps.");
         run.Requests.AssertOnly(GapsOf(room, era));
       }
   }

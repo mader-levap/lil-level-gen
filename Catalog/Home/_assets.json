@@ -1606,6 +1606,22 @@
       "occupancy": "Surface",
       "mount": "Ceiling"
     },
+    "home.lamp.ceiling.halogen": {
+      "kind": "Entity",
+      "description": "Small round halogen spotlight set into the ceiling: a flat chrome ring around frosted glass. Several of them light one room.",
+      "topDown": "ellipse -0.045 -0.045 0.045 0.045",
+      "tags": ["o.home", "t.lamp", "t.lamp.spot", "c.modern"],
+      "box": { "min": [-0.045, -0.045, -0.02], "max": [0.045, 0.045, 0] },
+      "materialSlots": [{ "slot": "ring", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
+        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
+      ],
+      "light": { "kind": "Spot", "color": "#FFE9C8", "intensity": 0.35, "range": 4, "offset": [0, 0, -0.03], "direction": [0, 0, -1], "angle": 100 },
+      "model": "props/home/lamp_halogen",
+      "occupancy": "Surface",
+      "mount": "Ceiling"
+    },
     "home.lamp.ceiling.pendant": {
       "kind": "Entity",
       "description": "Lamp with a wide cloth or metal shade hanging from the ceiling on a cable.",

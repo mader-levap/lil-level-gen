@@ -24,7 +24,7 @@ internal sealed class LargeRooms : IPicture
   {
     var off = new LargeRoomTuning { FilledWeight = 0, SpreadWeight = 0, BunchedWeight = 0, CopiesWeight = 0, VariedWeight = 0, RowsWeight = 0 };
     return new Sheet("Unnaturally large bathrooms and toilets of home, seen from above",
-      "The grid is 1 m. The arrangement and whether there are dividing walls are set by hand; the builder draws both. Lamps and small mirrors are left out.",
+      "The grid is 1 m. The arrangement and whether there are dividing walls are set by hand; the builder draws both. Lamps and small mirrors are left out; so large a room has no halogens.",
       [
         Row("1. Copies: one set of furniture, the same all over the room", off with { FilledWeight = 1, CopiesWeight = 1 }),
         Row("2. Varied: sets of furniture all over the room, each laid out for itself", off with { FilledWeight = 1, VariedWeight = 1 }),

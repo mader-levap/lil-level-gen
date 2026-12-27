@@ -29,7 +29,7 @@ internal sealed class FurnishedRooms : IPicture
     var withWindow = new BathroomBuilder(RoomTuning.Default with { BathroomWindowChance = 1f });
     var withMirror = new BathroomBuilder(RoomTuning.Default with { LargeMirrorChance = ChanceRange.Always(100f), MostLargeMirrorChance = 1f });
     return new Sheet("Bathrooms and toilets of home, seen from above",
-      "The grid is 1 m. Walls, door and window as the library cuts them, furniture where it draws it; lamps and the small mirrors over sinks are left out.",
+      "The grid is 1 m. Walls, door and window as the library cuts them, furniture where it draws it; of lamps only halogens are shown, and no small mirrors over sinks.",
       [
         Row("1. Bathroom, 2 × 2 m: the smallest", bathroom, new LilPoint(2, 2, 3)),
         Row("2. Bathroom, 2 × 3 m: the usual one", bathroom, new LilPoint(2, 3, 3)),
