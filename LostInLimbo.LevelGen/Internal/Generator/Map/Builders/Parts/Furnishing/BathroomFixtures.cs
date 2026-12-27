@@ -146,8 +146,21 @@ internal static class BathroomFixtures
     planner.HangAtFirst(planner.Choose([isShelf ? WallShelf : Cabinet]), planner.ShuffledWallSpots(), isShelf ? ShelfHeight : EyeHeight);
   }
 
+  /// <summary>Hang a second cabinet or shelf anywhere on the walls, the same model as the first; none where there is no first.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <param name="isShelf">Whether it is a shelf.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void HangAnother(PlacementPlanner planner, bool isShelf)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var role = isShelf ? WallShelf : Cabinet;
+    if (planner.Find(role) is not [var (first, _), ..]) return;
+    var same = planner.Candidates([role]).Where(candidate => candidate.Key == planner.KeyOf(first)).ToList();
+    planner.HangAtFirst(same, planner.ShuffledWallSpots(), isShelf ? ShelfHeight : EyeHeight);
+  }
+
   /// <summary>
-  /// Sometimes hang a large mirror on a wall with nothing in front of it. How often depends on how well it suits the area: a theme that
+  /// Sometimes hang a large mirror on a wall with nothing in front of it. How often depends on the size of the area and how well it suits: a theme that
   /// likes luxury four times as much as usual makes it four times as likely.
   /// </summary>
   /// <param name="planner">Planner of the area.</param>
@@ -159,7 +172,8 @@ internal static class BathroomFixtures
     var candidates = planner.Candidates([LargeMirror]);
     if (candidates.Count == 0) return null;
     var liking = candidates.Max(candidate => candidate.Weight) / (float)SelectionWeights.WeightScale;
-    if (!planner.Random.NextBool(MathF.Min(planner.Tuning.LargeMirrorChance * liking, planner.Tuning.MostLargeMirrorChance))) return null;
+    var chance = planner.Tuning.LargeMirrorChance.At(planner.Spaciousness) * liking;
+    if (!planner.Random.NextBool(MathF.Min(chance, planner.Tuning.MostLargeMirrorChance))) return null;
     var spots = planner.ShuffledWideWallSpots();
     foreach (var mirror in planner.FirstDrawn(candidates))
       if (planner.HangAtFirst([mirror], spots, LargeMirrorBottom - mirror.Entry.BoxMin!.Value.Z) is { } id) return id;

@@ -44,17 +44,15 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   {
     BathroomFixtures.HangPaper(planner);
     BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
-    var random = planner.Random;
-    var isLarger = planner.Room.Floor.Count > UsualSize.X * UsualSize.Y;
-    var isShelf = random.NextBool(0.5f);
-    if (random.NextBool(isLarger ? Tuning.ExtraChance : Tuning.SmallToiletExtraChance))
+    var isShelf = planner.Random.NextBool(0.5f);
+    if (planner.Draws(Tuning.ToiletExtraChance))
     {
-      // Over a high cistern there is no room, and in a room of the usual size no other good place.
+      // Over a high cistern there is no room, and sometimes the mirror is in the way.
       var hangs = isShelf ? BathroomFixtures.HangShelf(planner) : BathroomFixtures.HangCabinet(planner);
-      if (!hangs && isLarger) BathroomFixtures.HangAnywhere(planner, isShelf);
+      if (!hangs) BathroomFixtures.HangAnywhere(planner, isShelf);
     }
     // A larger one may have the other of the two as well.
-    if (isLarger && random.NextBool(Tuning.SmallToiletExtraChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
-    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
+    if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
+    if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
   }
 }

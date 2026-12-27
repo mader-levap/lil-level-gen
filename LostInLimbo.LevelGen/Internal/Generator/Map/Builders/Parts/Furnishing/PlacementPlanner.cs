@@ -124,6 +124,11 @@ internal sealed class PlacementPlanner
   /// <summary>Tuning of the area's builder.</summary>
   public RoomTuning Tuning { get; }
 
+  /// <summary>
+  /// How spacious the area is for its kind, from 0 to 1; its builder sets it. A patch isn't spacious: it is furnished like a room of the usual size.
+  /// </summary>
+  public float Spaciousness { get; set; }
+
   /// <summary>Its floor as it is now.</summary>
   public LayoutRoom Room { get; }
 
@@ -143,6 +148,11 @@ internal sealed class PlacementPlanner
   private LilSpace Space => _context.Map.Spaces[SpaceId - 1];
 
   #region Choosing
+
+  /// <summary>Draw whether something comes that is more frequent in spacious rooms.</summary>
+  /// <param name="chance">Its chance.</param>
+  /// <returns>Whether it comes.</returns>
+  public bool Draws(ChanceRange chance) => Random.NextBool(chance.At(Spaciousness));
 
   /// <summary>
   /// The assets for a role that suit the area: one drawn by weight, then the others, the largest first.
@@ -440,8 +450,12 @@ internal sealed class PlacementPlanner
   /// <summary>The asset of an entity.</summary>
   /// <param name="entity">The entity.</param>
   /// <returns>The asset; null when its type names none.</returns>
-  public ThmAsset? AssetOf(LilEntity entity) =>
-    _context.Catalog.Assets.Assets.TryGetValue(_context.Map.Strings[TypeOf(entity).Key], out var asset) ? asset : null;
+  public ThmAsset? AssetOf(LilEntity entity) => _context.Catalog.Assets.Assets.TryGetValue(KeyOf(entity), out var asset) ? asset : null;
+
+  /// <summary>Key of an entity's type, which is that of its asset if it has one.</summary>
+  /// <param name="entity">The entity.</param>
+  /// <returns>The key.</returns>
+  public string KeyOf(LilEntity entity) => _context.Map.Strings[TypeOf(entity).Key];
 
   /// <summary>The wall behind an item that stands or hangs at one.</summary>
   /// <param name="entity">The item; its front is its local +Y.</param>

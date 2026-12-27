@@ -89,8 +89,8 @@ public sealed class BathroomFixturesTests
       for (var seed = 0; seed < Seeds; seed++)
       {
         // Act: A furnished room whose tuning always wants one.
-        var run = RoomRun.Of(new BathroomBuilder(RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f }), size, seed)
-          .AssertSound($"{size}, seed {seed}");
+        var tuning = RoomTuning.Default with { LargeMirrorChance = ChanceRange.Always(100f), MostLargeMirrorChance = 1f };
+        var run = RoomRun.Of(new BathroomBuilder(tuning), size, seed).AssertSound($"{size}, seed {seed}");
         var mirrors = run.With(BathroomFixtures.LargeMirror);
         hung += mirrors.Count;
 

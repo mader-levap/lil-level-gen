@@ -60,24 +60,33 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Complete(PlacementPlanner planner)
   {
     BathroomFixtures.HangPaper(planner);
-    var random = planner.Random;
     Heat(planner);
     BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
-    if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangCabinet(planner);
-    if (random.NextBool(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
-    if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangAnywhere(planner, isShelf: true);
-    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
-    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
+    if (planner.Draws(Tuning.ExtraChance)) BathroomFixtures.HangCabinet(planner);
+    if (planner.Draws(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
+    if (planner.Draws(Tuning.ExtraChance)) BathroomFixtures.HangAnywhere(planner, isShelf: true);
+    // Second pieces, only when every first one has had its turn.
+    if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnother(planner, isShelf: false);
+    if (planner.Draws(Tuning.SecondPieceChance)) PlaceAnother(planner, LaundryBasket);
+    if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnother(planner, isShelf: true);
+    if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
+    if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
   }
 
   /// <summary>Hang a radiator or a towel rail, seldom both. Without a radiator there is always a rail, if a wall has room for it.</summary>
   private void Heat(PlacementPlanner planner)
   {
-    var hasRadiator = planner.Random.NextBool(Tuning.BathRadiatorChance) && Radiators.PlaceBathRadiator(planner) is not null;
-    if (!hasRadiator || planner.Random.NextBool(Tuning.TowelRailBesideRadiatorChance)) Radiators.PlaceTowelRail(planner);
+    var hasRadiator = planner.Draws(Tuning.BathRadiatorChance) && Radiators.PlaceBathRadiator(planner) is not null;
+    if (!hasRadiator || planner.Draws(Tuning.TowelRailBesideRadiatorChance)) Radiators.PlaceTowelRail(planner);
   }
 
   /// <summary>Place one piece of furniture of a role, if it fits.</summary>
   private static void PlaceAtWall(PlacementPlanner planner, string role) =>
     planner.PlaceAtWall(planner.Choose([role]).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry)).ToList());
+
+  /// <summary>Place a second piece of furniture of a role, the same model as the first, if there is a first and it fits.</summary>
+  private static void PlaceAnother(PlacementPlanner planner, string role)
+  {
+    if (planner.Find(role) is [var (first, asset), ..]) planner.PlaceAtWall([LayoutItem.Of(planner.KeyOf(first), asset)]);
+  }
 }

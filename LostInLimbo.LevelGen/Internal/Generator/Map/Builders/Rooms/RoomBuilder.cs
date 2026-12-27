@@ -22,6 +22,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 /// A room far larger than usual is planned as a whole first (<see cref="LargeRoomPlan"/>): it may get dividing walls, and its furniture is
 /// repeated all over it, or stands together somewhere, or spread out.
 /// </para>
+/// <para>
+/// The larger an ordinary room is, the likelier are the things it can do without (<see cref="PlacementPlanner.Draws"/>), so it doesn't look
+/// empty.
+/// </para>
 /// <para>What a room looks like follows from its theme path; no builder asks which theme or subtheme that is.</para>
 /// </remarks>
 internal abstract class RoomBuilder : AMapBuilder
@@ -80,6 +84,7 @@ internal abstract class RoomBuilder : AMapBuilder
     var planner = new PlacementPlanner(context, AreaBriefs.Read(context, area), Tuning);
     var large = LargeRoomPlan.Of(planner.Room.Floor.Count, UsualFloor, area.Seed, Tuning.Large) is { } plan
       ? new LargeRoomFurnishing(plan, PlaceNeeded, NeededKinds) : null;
+    if (large is null) planner.Spaciousness = Tuning.SpaciousnessOf(planner.Room.Floor.Count, UsualFloor);
     if (area.Stage > 0)
     {
       Lighting.Place(planner);

@@ -1,3 +1,4 @@
+using System;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
@@ -35,35 +36,48 @@ internal sealed record RoomTuning
   /// <summary>Height of the middle of a wall lamp above the floor's plane, meters; less in a low room.</summary>
   public float WallLampHeight { get; init; } = 1.7f;
 
-  /// <summary>Chance, from 0 to 1, of each piece a room can do without, such as a wall shelf.</summary>
-  public float ExtraChance { get; init; } = 0.6f;
+  #region Chances of a room's things
 
-  /// <summary>Chance, from 0 to 1, that a separate toilet of its usual size has a cabinet or a shelf, and a larger one both.</summary>
-  public float SmallToiletExtraChance { get; init; } = 0.3f;
+  /// <summary>
+  /// How many times its usual floor a room needs to be as spacious as can be; above 1. Up to its usual floor it isn't spacious at all, and in
+  /// between evenly more.
+  /// </summary>
+  public float SpaciousFloors { get; init; } = 2.5f;
+
+  /// <summary>Chance of each piece a room can do without, such as a wall shelf.</summary>
+  public ChanceRange ExtraChance { get; init; } = new(0.6f, 0.95f);
+
+  /// <summary>Chance of a second such piece where the first one is.</summary>
+  public ChanceRange SecondPieceChance { get; init; } = new(0f, 0.6f);
+
+  /// <summary>Chance that a separate toilet has a cabinet or a shelf; the other of the two is its second piece.</summary>
+  public ChanceRange ToiletExtraChance { get; init; } = new(0.3f, 0.95f);
 
   /// <summary>
   /// Chance of a large mirror on a free wall where the theme neither likes nor dislikes it. It is multiplied by how much the theme does,
   /// up to <see cref="MostLargeMirrorChance"/>.
   /// </summary>
-  public float LargeMirrorChance { get; init; } = 0.25f;
+  public ChanceRange LargeMirrorChance { get; init; } = new(0.25f, 0.6f);
 
   /// <summary>Highest chance, from 0 to 1, of a large mirror, however well it suits.</summary>
   public float MostLargeMirrorChance { get; init; } = 0.8f;
 
-  /// <summary>Chance, from 0 to 1, that a bathroom has a radiator, where the look has one for bathrooms.</summary>
-  public float BathRadiatorChance { get; init; } = 0.35f;
+  /// <summary>Chance that a bathroom has a radiator, where the look has one for bathrooms.</summary>
+  public ChanceRange BathRadiatorChance { get; init; } = new(0.35f, 0.6f);
 
-  /// <summary>Chance, from 0 to 1, that a bathroom with a radiator has a towel rail too; one without a radiator always wants a rail.</summary>
-  public float TowelRailBesideRadiatorChance { get; init; } = 0.25f;
+  /// <summary>Chance that a bathroom with a radiator has a towel rail too; one without a radiator always wants a rail.</summary>
+  public ChanceRange TowelRailBesideRadiatorChance { get; init; } = new(0.25f, 0.4f);
 
-  /// <summary>Chance, from 0 to 1, of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
-  public float MatChance { get; init; } = 0.35f;
+  /// <summary>Chance of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
+  public ChanceRange MatChance { get; init; } = new(0.35f, 0.7f);
 
   /// <summary>Chance, from 0 to 1, that a bathroom that could have a window has one.</summary>
   public float BathroomWindowChance { get; init; } = 0.15f;
 
   /// <summary>Chance, from 0 to 1, that a room generated alone is the one of its home with the washing machine, if it can be.</summary>
   public float WashingChance { get; init; } = 0.3f;
+
+  #endregion
 
   /// <summary>Free height from which ceiling lamps are too far up to light the floor, so lamps hang on the walls too, meters.</summary>
   public float TallHeight { get; init; } = 4f;
@@ -76,4 +90,15 @@ internal sealed record RoomTuning
 
   /// <summary>Largest box, in cells along X and Y, tried when the smallest size of a normal room is worked out.</summary>
   public LilPoint LargestSmallest { get; init; } = new(4, 4, 3);
+
+  /// <summary>How spacious a room is for its kind; the larger it is, the more things it gets.</summary>
+  /// <param name="floorCells">Cells of its floor.</param>
+  /// <param name="usual">Usual size of such a room in cells; null for one without a usual size, which is never spacious.</param>
+  /// <returns>From 0, up to its usual floor, to 1, from <see cref="SpaciousFloors"/> times that on.</returns>
+  public float SpaciousnessOf(int floorCells, LilPoint? usual)
+  {
+    if (usual is not { } size) return 0f;
+    var floors = floorCells / (float)(size.X * size.Y);
+    return Math.Clamp((floors - 1) / (SpaciousFloors - 1), 0f, 1f);
+  }
 }

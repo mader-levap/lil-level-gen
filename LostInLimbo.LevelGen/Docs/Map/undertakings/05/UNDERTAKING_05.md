@@ -1096,11 +1096,17 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - selection follows subtheme and era; no builder's code names a subtheme.
 - Tests of these two: one mirror per sink.
 - Not in this step: cup, soap, bottles, towels and air freshener come with `Clutter` (P2.3), so `m.shared` changes nothing here yet; freestanding tub, double sink and bidet come with the mansion (P10.1).
-- `room.toilet` sometimes has a small cabinet or a shelf over the toilet *(2026-12-27, user)*: 30% in 1 × 2 m, 60% in larger ones, which may also have the other one elsewhere. A high cistern leaves no room for it, so in 1 × 2 m it stays without.
-- Bathrooms and toilets sometimes have small mats *(2026-12-27, user)*, `BathroomMats`: one around the foot of the toilet, and in bathrooms one in front of the bath or shower. Each is drawn for itself, 35%. Nothing but the toilet stands on its mat; where no mat fits, there is none.
-- They sometimes have a large mirror on a free wall *(2026-12-27, user)*. Its chance is 25% times the theme's liking for `c.luxury`, at most 80%: 7.5% in a `block`, 25% in a `house`, 80% in a `mansion`. So the builder needs to know no subtheme, and `wealth` counts too. A wall for one is free in about half of the bathrooms of 2 × 3 and 3 × 3 m, 9 of 10 at 3 × 4 m and nearly all larger ones.
+- `room.toilet` sometimes has a small cabinet or a shelf over the toilet *(2026-12-27, user)*: 30% in 1 × 2 m, 73% in 2 × 2 m and 95% from 5 m² on; larger ones may also have the other one elsewhere. Where a high cistern or the mirror leaves no room over the toilet, it goes on another wall. The space at the door stays free, so in 1 × 2 m that is a side wall beside the toilet and basin.
+- Bathrooms and toilets sometimes have small mats *(2026-12-27, user)*, `BathroomMats`: one around the foot of the toilet, and in bathrooms one in front of the bath or shower. Each is drawn for itself, 35% to 70%. Nothing but the toilet stands on its mat; where no mat fits, there is none.
+- They sometimes have a large mirror on a free wall *(2026-12-27, user)*. Its chance is 25% to 60% times the theme's liking for `c.luxury`, at most 80%: 7.5% to 18% in a `block`, 25% to 60% in a `house`, 80% in a `mansion`. So the builder needs to know no subtheme, and `wealth` counts too. A wall for one is free in about half of the bathrooms of 2 × 3 and 3 × 3 m, 9 of 10 at 3 × 4 m and nearly all larger ones.
 - A laundry basket and a bath keep 35 cm above them free, and a mirror over a sink 30 cm in front of it *(2026-12-27, user)*, with `MapCollisionMin`/`MapCollisionMax`. Before, a paper holder could hang right above a basket, and a shelf in front of a mirror. In 2 × 2 m a basket rarely has a place now, since the only free one is mostly under the paper holder.
-- A modern bathroom sometimes has a radiator *(2026-12-27, user)*: 35%, if a wall has room for it. Then it has a towel rail too in only 25% of cases; without a radiator it always gets the rail. It is an asset of its own, tall and narrow (`home.bath.radiator`), and keeps 30 cm from the wall free of furniture. `soviet` and `old` have none, and neither has `room.toilet`.
+- A modern bathroom sometimes has a radiator *(2026-12-27, user)*: 35% to 60%, if a wall has room for it. Then it has a towel rail too in only 25% to 40% of cases; without a radiator it always gets the rail. It is an asset of its own, tall and narrow (`home.bath.radiator`), and keeps 30 cm from the wall free of furniture. `soviet` and `old` have none, and neither has `room.toilet`.
+- **Larger rooms get more** *(2026-12-27, user)*, so that they don't look empty. A chance is a range (`ChanceRange`): its low end counts up to the usual floor of the room, its high end from 2.5 times that on, evenly in between. That is 6 to 15 m² for a bathroom and 2 to 5 m² for a toilet.
+  - No range ends above 95%. What always comes stays so: fixtures, mirror over the sink, paper holder, radiator or towel rail.
+  - Cabinet, wall shelf and laundry basket: 60% to 95% each. A second one of the same model where the first is: 0% to 60%. A toilet's second piece is the other one of cabinet and shelf.
+  - Windows and the washing machine don't depend on the size.
+  - Unnaturally large rooms have their own rules (P2.1a): each set there is furnished like a room of the usual size.
+  - Every later room does it the same way: `RoomBuilder` works out how spacious the room is, and `PlacementPlanner.Draws` draws.
 - `room.toilet` in its smallest size has no space for a POI and both fixtures: a fixture is left out and counted.
 - A room 1 or 2 cells high has no entrance until P4.1. It is furnished as if one were on the entrance side. In one 1 cell high, toilet and sink don't fit; they are left out and counted.
 - The seed sweep counts fixtures left out, graph fallbacks and portal fallbacks. The picture `furnished-rooms` shows both rooms in several sizes.
@@ -1505,3 +1511,7 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2026-12-27: a large mirror for a free wall added by the user: rare, but often in a mansion.
 - 2026-12-27: assets may have a map collision size larger than their real one (user), for space above or in front of them.
 - 2026-12-27: a radiator for modern bathrooms added by the user: an asset of its own, only sometimes, and seldom together with a towel rail.
+- 2026-12-27: chances grow with the floor of a room (user), since larger ordinary rooms looked empty. Decided with the user:
+  - the upper end is reached at 2.5 times the usual floor, and is at most 95%;
+  - spacious rooms may get a second cabinet, shelf or basket.
+- 2026-12-27: shelves were rare in toilets of 1 × 2 m (1%, cabinets 11%): the shelf was too wide to hang beside the mirror's free space, and no other wall was tried. Decided with the user: a narrow shelf, and other walls when there is no room over the toilet.

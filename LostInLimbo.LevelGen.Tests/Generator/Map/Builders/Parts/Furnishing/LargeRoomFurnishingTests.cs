@@ -36,6 +36,25 @@ public sealed class LargeRoomFurnishingTests
   /// <summary>The furniture that repeats, without what stands on it.</summary>
   private static IReadOnlyList<LilEntity> NeededIn(RoomRun run) => Needed.SelectMany(run.With).Where(entity => entity.Support == 0).ToList();
 
+  [Fact]
+  public void LargeRoom_IsNotSpacious()
+  {
+    // Arrange: A tuning by which only spacious rooms have small things.
+    var never = new ChanceRange(0f, 1f);
+    foreach (var style in Enum.GetValues<EnLargeRoomStyle>())
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        var tuning = Only(style) with { ExtraChance = never, MatChance = never };
+
+        // Act: A large room; it has rules of its own.
+        var run = Build(tuning, new(16, 12, 3), seed);
+
+        // Assert: None of the small things.
+        Assert.All(new[] { "t.wallcabinet", "t.wallshelf", "t.laundrybasket", "t.mat" },
+          role => Assert.True(run.With(role).Count == 0, $"{style}, seed {seed}: {role}."));
+      }
+  }
+
   [Theory]
   [InlineData(EnLargeRoomStyle.Copies)]
   [InlineData(EnLargeRoomStyle.Varied)]

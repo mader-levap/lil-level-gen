@@ -340,6 +340,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.mirror.large` | 1.8 × 0.04 × 1.8 | M: Wall, Surface | `t.mirror.large`, `c.luxury`; on a free wall, never over a sink *(2026-12-27)* |
 | `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
 | `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
+| `home.bath.wallshelf.narrow` | 0.4 × 0.18 × 0.2 | M: Wall | also fits over a toilet next to the mirror of a hand basin *(2026-12-27)* |
 | `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
 | `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | map collision 0.35 m higher, to open the lid |
 | `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |

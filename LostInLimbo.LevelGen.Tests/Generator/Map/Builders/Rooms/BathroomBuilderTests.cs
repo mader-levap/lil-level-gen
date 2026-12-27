@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -78,11 +79,77 @@ public sealed class BathroomBuilderTests
       // Act: A usual bathroom.
       var run = RoomRun.Of(Bathroom, new(3, 3, 3), seed);
       Assert.True(run.With(Radiators.TowelRail).Count + run.With(Radiators.BathRadiator).Count > 0, $"Seed {seed}: not heated.");
-      foreach (var role in extras.Keys.ToList()) extras[role] += run.With(role).Count;
+      foreach (var role in extras.Keys.ToList()) extras[role] += Math.Min(run.With(role).Count, 1);
     }
 
     // Assert: What a bathroom can do without is there in some.
     Assert.All(extras, extra => Assert.True(extra.Value is > Seeds / 5 and < Seeds * 9 / 10, $"{extra.Key}: {extra.Value} of {Seeds}."));
+  }
+
+  [Fact]
+  public void Bathroom_WhenSpacious_HasMoreThings()
+  {
+    const int rooms = 150;
+    string[] roles = ["t.wallcabinet", "t.wallshelf", "t.laundrybasket"];
+    var kinds = roles.Concat(["t.mat.toilet", "t.mat.bath"]).ToList();
+    (Dictionary<string, int> Any, Dictionary<string, int> Second) Count(LilPoint size)
+    {
+      var (any, second) = (kinds.ToDictionary(role => role, _ => 0), roles.ToDictionary(role => role, _ => 0));
+      for (var seed = 0; seed < rooms; seed++)
+      {
+        var run = RoomRun.Of(Bathroom, size, seed).AssertSound($"{size}, seed {seed}");
+        foreach (var kind in kinds) any[kind] += Math.Min(run.With(kind).Count, 1);
+        foreach (var role in roles)
+        {
+          // Assert: Two of a kind at most, and alike.
+          var things = run.With(role);
+          Assert.True(things.Count <= 2 && things.Select(run.KeyOf).Distinct().Count() <= 1, $"{size}, seed {seed}: {role}. {run.Describe()}");
+          if (things.Count == 2) second[role]++;
+        }
+      }
+      return (any, second);
+    }
+
+    // Act: Bathrooms of the usual size and spacious ones.
+    var (usual, spacious) = (Count(new(2, 3, 3)), Count(new(4, 4, 3)));
+
+    // Assert: Nearly always each thing in spacious ones, often two; never two in usual ones.
+    foreach (var kind in kinds)
+      Assert.True(spacious.Any[kind] > usual.Any[kind] + rooms / 10, $"{kind}: {usual.Any[kind]} usual, {spacious.Any[kind]} spacious ones.");
+    foreach (var role in roles)
+    {
+      Assert.True(spacious.Any[role] > rooms * 85 / 100, $"{role}: {spacious.Any[role]} of {rooms}.");
+      Assert.Equal(0, usual.Second[role]);
+      Assert.True(spacious.Second[role] > rooms * 35 / 100 && spacious.Second[role] < rooms * 75 / 100, $"Two of {role}: {spacious.Second[role]} of {rooms}.");
+    }
+  }
+
+  [Fact]
+  public void Bathroom_SecondPieces_AreTheSameModelAsTheFirst()
+  {
+    // Arrange: Home with two models of each piece, and a tuning that always wants two.
+    string[] roles = ["t.wallcabinet", "t.wallshelf", "t.laundrybasket"];
+    var home = HomeCatalog.Shared;
+    var assets = new Dictionary<string, ThmAsset>(home.Assets.Assets);
+    foreach (var (key, asset) in home.Assets.Assets)
+      if (roles.Any(asset.Tags.Contains)) assets.Add($"{key}.other", asset);
+    var catalog = ThmCatalog.Create(home.Assets with { Assets = assets }, home.Degeneration, [home.Themes[HomeCatalog.ThemeKey]]);
+    var builder = new BathroomBuilder(RoomTuning.Default with { ExtraChance = ChanceRange.Always(1f), SecondPieceChance = ChanceRange.Always(1f) });
+    var models = new HashSet<string>();
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A spacious bathroom.
+      var run = RoomRun.Of(builder, new(4, 4, 3), seed, catalog: catalog).AssertSound($"Seed {seed}");
+
+      // Assert: Pairs are alike.
+      foreach (var role in roles)
+      {
+        var keys = run.With(role).Select(run.KeyOf).Distinct().ToList();
+        Assert.True(keys.Count <= 1, $"Seed {seed}: {string.Join(", ", keys)}.");
+        models.UnionWith(keys);
+      }
+    }
+    Assert.True(models.Count >= 2 * roles.Length, $"Only {string.Join(", ", models)}.");
   }
 
   [Fact]
@@ -173,7 +240,7 @@ public sealed class BathroomBuilderTests
   public void Bathroom_SometimesHasARadiator_OnlyInAModernLook()
   {
     const int rooms = 150;
-    int Count(RoomBuilder builder, string era, float chance)
+    int Count(RoomBuilder builder, string era, ChanceRange chance)
     {
       var count = 0;
       for (var seed = 0; seed < rooms; seed++)
@@ -201,8 +268,9 @@ public sealed class BathroomBuilderTests
     }
 
     // Act: Bathrooms of each era, those that always want a radiator, and toilets.
-    var (modern, always) = (Count(Bathroom, "modern", RoomTuning.Default.BathRadiatorChance), Count(Bathroom, "modern", 1f));
-    var others = Count(Bathroom, "soviet", 1f) + Count(Bathroom, "old", 1f) + Count(new ToiletBuilder(RoomTuning.Default), "modern", 1f);
+    var (modern, always) = (Count(Bathroom, "modern", RoomTuning.Default.BathRadiatorChance), Count(Bathroom, "modern", ChanceRange.Always(1f)));
+    var others = new[] { "soviet", "old" }.Sum(era => Count(Bathroom, era, ChanceRange.Always(1f)))
+      + Count(new ToiletBuilder(RoomTuning.Default), "modern", ChanceRange.Always(1f));
 
     // Assert: Some modern ones have it, and nearly always there is a wall for one. Others never do.
     Assert.True(modern is > rooms / 5 and < rooms / 2, $"Modern: {modern} of {rooms}.");
@@ -214,7 +282,7 @@ public sealed class BathroomBuilderTests
   public void Bathroom_WithARadiator_SeldomHasATowelRailToo()
   {
     // Act: Modern bathrooms that want a radiator.
-    var builder = new BathroomBuilder(RoomTuning.Default with { BathRadiatorChance = 1f });
+    var builder = new BathroomBuilder(RoomTuning.Default with { BathRadiatorChance = ChanceRange.Always(1f) });
     var runs = Enumerable.Range(0, 200).Select(seed => RoomRun.Of(builder, new(3, 3, 3), seed, "modern").AssertSound($"Seed {seed}"))
       .Where(run => run.With(Radiators.BathRadiator).Count == 1).ToList();
     var both = runs.Count(run => run.With(Radiators.TowelRail).Count == 1);
@@ -233,13 +301,45 @@ public sealed class BathroomBuilderTests
 
     // Act: Spacious bathrooms of a block, of a subtheme without preferences, and of one that likes luxury as much as a mansion.
     var (block, neutral, luxury) = (Count(null), Count(WithLuxury(1)), Count(WithLuxury(4)));
-    var fits = Count(null, RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f });
+    var fits = Count(null, RoomTuning.Default with { LargeMirrorChance = ChanceRange.Always(100f), MostLargeMirrorChance = 1f });
 
     // Assert: The chances grow with the liking; there is nearly always a wall for one.
     Assert.True(fits > rooms * 95 / 100, $"Fits: {fits} of {rooms}.");
-    Assert.True(block is > 0 and < rooms * 15 / 100, $"Block: {block} of {rooms}.");
-    Assert.True(neutral is > rooms * 15 / 100 and < rooms * 35 / 100, $"Neutral: {neutral} of {rooms}.");
+    Assert.True(block is > 0 and < rooms * 28 / 100, $"Block: {block} of {rooms}.");
+    Assert.True(neutral is > rooms * 45 / 100 and < rooms * 70 / 100, $"Neutral: {neutral} of {rooms}.");
     Assert.True(luxury is > rooms * 7 / 10 and < rooms * 9 / 10, $"Luxury: {luxury} of {rooms}.");
+  }
+
+  [Theory]
+  [InlineData("modern", 100)]
+  [InlineData("soviet", 65)] // a high cistern takes the wall over the toilet, and with the mirror often those beside it
+  [InlineData("old", 45)]
+  public void Toilet_OfTheUsualSize_HasRoomForACabinetOrShelf(string era, int leastPercent)
+  {
+    const int rooms = 100;
+    var builder = new ToiletBuilder(RoomTuning.Default with { ToiletExtraChance = ChanceRange.Always(1f) });
+    var (any, shelves, overToilet) = (0, 0, 0);
+    for (var seed = 0; seed < rooms; seed++)
+    {
+      // Act: A toilet that always wants one of the two.
+      var run = RoomRun.Of(builder, new(1, 2, 3), seed, era).AssertSound($"{era}, seed {seed}");
+      var pieces = run.With("t.wallcabinet").Concat(run.With("t.wallshelf")).ToList();
+
+      // Assert: One at most, and never where one walks in.
+      Assert.True(pieces.Count <= 1, $"{era}, seed {seed}: {run.Describe()}");
+      foreach (var piece in pieces)
+      {
+        Assert.DoesNotContain(piece.Anchor with { Z = 0 }, run.DoorCells);
+        any++;
+        shelves += run.With("t.wallshelf").Count;
+        if (piece.Rotation == run.With("t.toilet")[0].Rotation) overToilet++;
+      }
+    }
+
+    // Assert: Most have one, not only cabinets; most of the modern ones hang over the toilet, the first choice.
+    Assert.True(any * 100 >= rooms * leastPercent, $"{era}: {any} of {rooms}.");
+    Assert.True(shelves > any / 10 && shelves < any * 7 / 10, $"{era}: {shelves} shelves of {any}.");
+    if (era == "modern") Assert.True(overToilet > any / 2 && overToilet < any, $"{overToilet} of {any} over the toilet.");
   }
 
   [Fact]
@@ -247,7 +347,7 @@ public sealed class BathroomBuilderTests
   {
     // Act: Toilets with room for one, whose tuning always wants it.
     const int rooms = 40;
-    var builder = new ToiletBuilder(RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f });
+    var builder = new ToiletBuilder(RoomTuning.Default with { LargeMirrorChance = ChanceRange.Always(100f), MostLargeMirrorChance = 1f });
     var count = Enumerable.Range(0, rooms).Sum(seed => RoomRun.Of(builder, new(3, 3, 3), seed).AssertSound($"Seed {seed}").With("t.mirror.large").Count);
 
     // Assert: Nearly all have it.
