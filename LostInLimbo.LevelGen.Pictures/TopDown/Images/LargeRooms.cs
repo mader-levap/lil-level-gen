@@ -24,7 +24,7 @@ internal sealed class LargeRooms : IPicture
   {
     var off = new LargeRoomTuning { FilledWeight = 0, SpreadWeight = 0, BunchedWeight = 0, CopiesWeight = 0, VariedWeight = 0, RowsWeight = 0 };
     return new Sheet("Unnaturally large bathrooms and toilets of home, seen from above",
-      "The grid is 1 m. The arrangement and whether there are dividing walls are set by hand here; the builder draws both. Lamps and mirrors are left out.",
+      "The grid is 1 m. The arrangement and whether there are dividing walls are set by hand; the builder draws both. Lamps and small mirrors are left out.",
       [
         Row("1. Copies: one set of furniture, the same all over the room", off with { FilledWeight = 1, CopiesWeight = 1 }),
         Row("2. Varied: sets of furniture all over the room, each laid out for itself", off with { FilledWeight = 1, VariedWeight = 1 }),
@@ -57,5 +57,5 @@ internal sealed class LargeRooms : IPicture
 
   /// <summary>One room.</summary>
   private static TopDownFigure Room(string caption, AMapBuilder builder, LilPoint size, long seed) =>
-    new(caption, FurnishedRoom.Boxes(builder, size, seed, RoomFurniture.ColorOf));
+    new(caption, FurnishedRoom.Plan(builder, size, seed, RoomFurniture.ColorOf));
 }

@@ -232,6 +232,20 @@ public sealed class CatalogSerializationTests
     }
 
     [Fact]
+    public void DeserializeAssets_WithAShapeFromAbove_ReadsAndWritesIt()
+    {
+      // Arrange/Act: One asset with a shape, one without.
+      var assets = LevelGenSerializer.DeserializeAssets("""{ "assets": { "a": { "topDown": "rect 0 0 1 1" }, "b": {} } }""");
+
+      // Assert: Read, and written only where there is one.
+      Assert.Equal(["rect 0 0 1 1", null], assets.Assets.Values.Select(asset => asset.TopDown));
+      using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
+      var written = document.RootElement.GetProperty("assets");
+      Assert.Equal("rect 0 0 1 1", written.GetProperty("a").GetProperty("topDown").GetString());
+      Assert.False(written.GetProperty("b").TryGetProperty("topDown", out _), "A missing shape is written.");
+    }
+
+    [Fact]
     public void DeserializeAssets_WithId_ReadsAndWritesItBelowTheVersion()
     {
       // Act: Read a file with an id and one without.

@@ -46,9 +46,11 @@ internal static class StandaloneStart
   /// <param name="builder">The room's builder; it is asked for its <see cref="AMapBuilder.Demand"/>.</param>
   /// <param name="tags">Area tags of such a room, among them what it is for (<c>f.</c>); a function in <see cref="CnfMapStart.Tags"/> replaces it.</param>
   /// <param name="tuning">The builder's tuning.</param>
+  /// <param name="possible">Tags a parent would give only to some such rooms, drawn here; one that the start names is there anyway. Null for none.</param>
   /// <returns>Id of the room; null when the run fails.</returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static int? Room(MapBuildContext context, AMapBuilder builder, IReadOnlyList<string> tags, MapBuilderTuning tuning)
+  /// <exception cref="ArgumentNullException">An argument other than <paramref name="possible"/> is null.</exception>
+  public static int? Room(MapBuildContext context, AMapBuilder builder, IReadOnlyList<string> tags, MapBuilderTuning tuning,
+    IReadOnlyList<PossibleTag>? possible = null)
   {
     if (context is null) throw new ArgumentNullException(nameof(context));
     if (builder is null) throw new ArgumentNullException(nameof(builder));
@@ -63,7 +65,8 @@ internal static class StandaloneStart
       return null;
     }
 
-    var allTags = TagsOf(start, tags);
+    var drawn = (possible ?? []).Where(tag => context.Random.NextBool(tag.Chance)).Select(tag => tag.Tag).ToArray();
+    var allTags = TagsOf(start, [.. tags, .. drawn]);
     if (PathOf(context, start, allTags) is not { } path)
     {
       context.Fail("The style has no theme to start with.");

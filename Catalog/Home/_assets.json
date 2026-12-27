@@ -406,6 +406,26 @@
       "tags": ["o.home"],
       "params": { "color": "#8F8369" }
     },
+    "home.mat.terry.blue": {
+      "description": "Fluffy terry cloth of a bath mat, pale blue, matte, with short loops.",
+      "tags": ["o.home"],
+      "params": { "color": "#9DB9CC" }
+    },
+    "home.mat.terry.grey": {
+      "description": "The same terry cloth, light grey.",
+      "tags": ["o.home"],
+      "params": { "color": "#B4B6B8" }
+    },
+    "home.mat.terry.pink": {
+      "description": "The same terry cloth, dusty pink.",
+      "tags": ["o.home"],
+      "params": { "color": "#D3A5AC" }
+    },
+    "home.mat.terry.worn": {
+      "description": "The same terry cloth, flattened, yellowish grey and stained.",
+      "tags": ["o.home"],
+      "params": { "color": "#A39C86" }
+    },
     "home.mat.blind.white": {
       "description": "Lacquered metal slats of a venetian blind, white, satin.",
       "tags": ["o.home"],
@@ -1167,7 +1187,8 @@
     "home.bath.toilet": {
       "kind": "Entity",
       "description": "Toilet with its bowl on the floor and a low cistern behind it, lid closed. The cistern touches the wall.",
-      "tags": ["o.home", "t.toilet", "t.sanitary"],
+      "topDown": "rect -0.19 -0.35 0.19 -0.17 r0.04; rect -0.18 -0.17 0.18 0.35 r0.03/0.18",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern"],
       "boxMin": [-0.2, -0.35, 0],
       "boxMax": [0.2, 0.35, 0.8],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
@@ -1183,7 +1204,8 @@
     "home.bath.toilet.highcistern": {
       "kind": "Entity",
       "description": "Old toilet: a bowl on the floor and an iron cistern high on the wall, with a pipe between them and a chain to pull.",
-      "tags": ["o.home", "t.toilet", "t.sanitary", "c.old"],
+      "topDown": "rect -0.18 -0.25 0.18 0.35 r0.06/0.18; rect -0.16 -0.35 0.16 -0.15 r0.02",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
       "boxMin": [-0.2, -0.35, 0],
       "boxMax": [0.2, 0.35, 1.9],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
@@ -1196,9 +1218,33 @@
       "mount": "Floor",
       "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
     },
+    "home.bath.toilet.enclosed": {
+      "kind": "Entity",
+      "description": "Modern toilet: a bowl hung on a slim box that hides the cistern, with a flush plate on its front and a ledge on top.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.18 -0.2 0.18 0.35 r0.03/0.18",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "c.modern"],
+      "boxMin": [-0.2, -0.35, 0],
+      "boxMax": [0.2, 0.35, 1],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" },
+        { "slot": "box", "from": "Fixed", "material": "home.mat.furniture.white" },
+        { "slot": "plate", "from": "Fixed", "material": "home.mat.chrome" }
+      ],
+      "variants": [
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn", "box": "home.mat.furniture.white.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken", "box": "home.mat.furniture.white.worn" } }
+      ],
+      "model": "props/home/toilet_enclosed",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1] }],
+      "mount": "Floor",
+      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+    },
     "home.bath.sink": {
       "kind": "Entity",
       "description": "Bathroom sink on a pedestal, with one tap and a flat rim on both sides to put things on.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.21 -0.11 0.21 0.18; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
       "boxMin": [-0.3, -0.225, 0],
       "boxMax": [0.3, 0.225, 0.85],
@@ -1216,6 +1262,7 @@
     "home.bath.sink.cabinet": {
       "kind": "Entity",
       "description": "Bathroom sink set into a low cabinet with two plain doors, with one tap and room beside the basin.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
       "boxMin": [-0.3, -0.225, 0],
       "boxMax": [0.3, 0.225, 0.85],
@@ -1233,6 +1280,7 @@
     "home.bath.handbasin": {
       "kind": "Entity",
       "description": "Very small hand basin for a WC, on a thin pedestal, with one cold tap.",
+      "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.12 -0.07 0.12 0.12; rect -0.02 -0.13 0.02 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
       "boxMin": [-0.18, -0.15, 0],
       "boxMax": [0.18, 0.15, 0.8],
@@ -1249,6 +1297,7 @@
     "home.bath.tub": {
       "kind": "Entity",
       "description": "Built-in bathtub with a tiled or enamelled apron in front; the tap is at one end. Its long side stands against the wall.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
       "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
       "boxMin": [-0.85, -0.375, 0],
       "boxMax": [0.85, 0.375, 0.55],
@@ -1265,6 +1314,7 @@
     "home.bath.shower.tray": {
       "kind": "Entity",
       "description": "Low, square shower tray with a drain in the middle. What goes around it is an asset of its own.",
+      "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
       "boxMin": [-0.4, -0.4, 0],
       "boxMax": [0.4, 0.4, 0.12],
@@ -1314,6 +1364,7 @@
     "home.bath.shower.cabin": {
       "kind": "Entity",
       "description": "Shower cabin in one piece: tray, glass walls, sliding door and roof, with the shower head inside.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "boxMin": [-0.45, -0.45, 0],
       "boxMax": [0.45, 0.45, 2.0],
@@ -1330,6 +1381,7 @@
     "home.bath.washingmachine": {
       "kind": "Entity",
       "description": "Washing machine that is loaded from the front: a round door, a drawer for powder and one dial.",
+      "topDown": "rect -0.3 -0.3 0.3 0.26; rect -0.3 0.17 0.3 0.26; rect -0.17 0.26 0.17 0.3 r0/0.04",
       "tags": ["o.home", "t.washingmachine"],
       "boxMin": [-0.3, -0.3, 0],
       "boxMax": [0.3, 0.3, 0.85],
@@ -1347,6 +1399,7 @@
     "home.bath.laundrybasket": {
       "kind": "Entity",
       "description": "Laundry basket with a lid, half full; an edge of cloth hangs out.",
+      "topDown": "rect -0.2 -0.15 0.2 0.15 r0.08; rect -0.16 -0.11 0.16 0.11 r0.06; rect -0.05 -0.02 0.05 0.02 r0.02",
       "tags": ["o.home", "t.laundrybasket"],
       "boxMin": [-0.2, -0.15, 0],
       "boxMax": [0.2, 0.15, 0.55],
@@ -1362,6 +1415,7 @@
     "home.bath.towelrail": {
       "kind": "Entity",
       "description": "Heated towel rail: a ladder of thin tubes on the wall, with one towel over it.",
+      "topDown": "rect -0.22 0 -0.18 0.06; rect 0.18 0 0.22 0.06; rect -0.25 0.03 0.25 0.07 r0.02; rect -0.13 0 0.13 0.1 r0.03",
       "tags": ["o.home", "t.towelrail"],
       "boxMin": [-0.25, 0, -0.4],
       "boxMax": [0.25, 0.1, 0.4],
@@ -1403,6 +1457,23 @@
         { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
       ],
       "model": "props/home/mirror-narrow",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror.large": {
+      "kind": "Entity",
+      "description": "Large square mirror in a slim frame, as high as a person, for a free wall.",
+      "topDown": "rect -0.9 0 0.9 0.04",
+      "tags": ["o.home", "t.mirror.large", "c.luxury"],
+      "boxMin": [-0.9, 0, -0.9],
+      "boxMax": [0.9, 0.04, 0.9],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.furniture.brown" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
+        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
+      ],
+      "model": "props/home/mirror_large",
       "occupancy": "Surface",
       "mount": "Wall"
     },
@@ -1452,6 +1523,74 @@
       "model": "props/home/paperholder",
       "occupancy": "Surface",
       "mount": "Wall"
+    },
+    "home.bath.mat": {
+      "kind": "Entity",
+      "description": "Fluffy bath mat with rounded corners, to step on after a bath.",
+      "topDown": "rect -0.35 -0.22 0.35 0.22 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "boxMin": [-0.35, -0.22, 0],
+      "boxMax": [0.35, 0.22, 0.01],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+      ],
+      "model": "props/home/bathmat",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.round": {
+      "kind": "Entity",
+      "description": "Small, round, fluffy bath mat.",
+      "topDown": "ellipse -0.25 -0.25 0.25 0.25",
+      "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "boxMin": [-0.25, -0.25, 0],
+      "boxMax": [0.25, 0.25, 0.01],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+      ],
+      "model": "props/home/bathmat_round",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet.",
+      "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet"],
+      "boxMin": [-0.25, -0.25, 0],
+      "boxMax": [0.25, 0.25, 0.01],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+      ],
+      "model": "props/home/toiletmat",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.narrow": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
+      "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet"],
+      "boxMin": [-0.2, -0.25, 0],
+      "boxMax": [0.2, 0.25, 0.01],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
+        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+      ],
+      "model": "props/home/toiletmat_narrow",
+      "occupancy": "Surface",
+      "mount": "Floor"
     },
     "home.lamp.ceiling.flush": {
       "kind": "Entity",

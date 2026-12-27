@@ -491,6 +491,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
     - the theme is drawn by weight within the style (`StylePicker`). The subtheme too, but only among those that allow the room's zone, and without looking at their node ranges: a room alone could otherwise never be a mansion's. When none allows it, the room has no subtheme;
     - a subtheme that `CnfMap.Start` names stays, and a default zone it doesn't allow is left out;
     - a function tag in `CnfMap.Start.Tags` replaces the builder's own, and the default zone follows it: `room.utility` with `f.boiler` is a boiler room;
+    - tags a parent gives to only some rooms are drawn *(2026-12-27)*: a builder names them with their chances (`PossibleTag`). A bathroom alone has `m.washing` in 30%; in a home, the unit builder still gives it to exactly one room;
     - size: `Start.Size`, otherwise the preferred box, otherwise the smallest, otherwise 4 × 4 × 3. The room starts at cell (0, 0, 0);
     - the facade's side is drawn among those at least 2 cells long, if there are any. The ceiling is a roof slab, since nothing is above;
     - where no door fits, not even a low one (P4.1), the entrance is left out. Nobody could pass it anyway.
@@ -1095,6 +1096,9 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - selection follows subtheme and era; no builder's code names a subtheme.
 - Tests of these two: one mirror per sink.
 - Not in this step: cup, soap, bottles, towels and air freshener come with `Clutter` (P2.3), so `m.shared` changes nothing here yet; freestanding tub, double sink and bidet come with the mansion (P10.1).
+- `room.toilet` sometimes has a small cabinet or a shelf over the toilet *(2026-12-27, user)*: 30% in 1 × 2 m, 60% in larger ones, which may also have the other one elsewhere. A high cistern leaves no room for it, so in 1 × 2 m it stays without.
+- Bathrooms and toilets sometimes have small mats *(2026-12-27, user)*, `BathroomMats`: one around the foot of the toilet, and in bathrooms one in front of the bath or shower. Each is drawn for itself, 35%. Nothing but the toilet stands on its mat; where no mat fits, there is none.
+- They sometimes have a large mirror on a free wall *(2026-12-27, user)*. Its chance is 25% times the theme's liking for `c.luxury`, at most 80%: 7.5% in a `block`, 25% in a `house`, 80% in a `mansion`. So the builder needs to know no subtheme, and `wealth` counts too. A wall for one is free in about half of the bathrooms of 2 × 3 and 3 × 3 m, 9 of 10 at 3 × 4 m and nearly all larger ones.
 - `room.toilet` in its smallest size has no space for a POI and both fixtures: a fixture is left out and counted.
 - A room 1 or 2 cells high has no entrance until P4.1. It is furnished as if one were on the entrance side. In one 1 cell high, toilet and sink don't fit; they are left out and counted.
 - The seed sweep counts fixtures left out, graph fallbacks and portal fallbacks. The picture `furnished-rooms` shows both rooms in several sizes.
@@ -1492,3 +1496,8 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - hung things and the free space of openings too, so that a shelf fits above a door;
   - two steps, with a stop after each. P2.1b-1 built.
 - 2026-12-27: P2.1b-2 built. Free space of furniture stays whole cells: its boxes in the catalog claim cells and aren't to scale.
+- 2026-12-27: decided by the user: a separate toilet sometimes has a cabinet or a shelf. A modern home has toilets with an enclosed cistern; visible cisterns are only for `old` and `soviet`.
+- 2026-12-27: assets may say how they look from above (`topDown`, user), so that room plans tell them apart. Toilets, sinks, baths, showers, mats, washing machine, towel rail, laundry basket and the large mirror have it so far; other things are plain boxes.
+- 2026-12-27: small mats in bathrooms and toilets added by the user.
+- 2026-12-27: a bathroom generated alone sometimes has the washing machine (user), so that single rooms and pictures show it.
+- 2026-12-27: a large mirror for a free wall added by the user: rare, but often in a mansion.

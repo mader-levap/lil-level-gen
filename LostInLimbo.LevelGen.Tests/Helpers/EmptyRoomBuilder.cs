@@ -8,7 +8,9 @@ namespace LostInLimbo.LevelGen.Tests.Helpers;
 /// <param name="tags">Tags of the room.</param>
 /// <param name="demand">What it asks for.</param>
 /// <param name="tuning">Tuning; none: that of real levels.</param>
-internal sealed class EmptyRoomBuilder(IReadOnlyList<string> tags, RoomDemand demand, MapBuilderTuning? tuning = null) : AMapBuilder
+/// <param name="possible">Tags it has by chance.</param>
+internal sealed class EmptyRoomBuilder(IReadOnlyList<string> tags, RoomDemand demand, MapBuilderTuning? tuning = null,
+  IReadOnlyList<PossibleTag>? possible = null) : AMapBuilder
 {
   /// <summary>A living room, whose windows are large and dressed.</summary>
   public static EmptyRoomBuilder Living { get; } =
@@ -32,7 +34,7 @@ internal sealed class EmptyRoomBuilder(IReadOnlyList<string> tags, RoomDemand de
   }
 
   /// <inheritdoc/>
-  public override void BuildRoot(MapBuildContext context) => StandaloneStart.Room(context, this, tags, tuning ?? MapBuilderTuning.Default);
+  public override void BuildRoot(MapBuildContext context) => StandaloneStart.Room(context, this, tags, tuning ?? MapBuilderTuning.Default, possible);
 
   /// <inheritdoc/>
   public override void ExpandArea(MapBuildContext context, LilMapArea area) => context.Editor.FinalizeArea(area.Id);

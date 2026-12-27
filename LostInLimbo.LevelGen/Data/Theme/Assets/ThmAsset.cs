@@ -27,6 +27,19 @@ public sealed record ThmAsset
   /// </summary>
   public string? Description { get; init; }
 
+  /// <summary>
+  /// How the asset looks from above, for drawn plans; null for a plain box. Generation never reads it, and the validator doesn't
+  /// check it.
+  /// </summary>
+  /// <remarks>
+  /// <para>Shapes separated by <c>;</c>, later ones over earlier ones, each in one of these forms:</para>
+  /// <para><c>rect minX minY maxX maxY</c>, perhaps with rounded corners: <c>r0.04</c> for all, or <c>r0.03/0.18</c> for the back
+  /// (toward -Y) and the front ones (toward +Y).</para>
+  /// <para><c>ellipse minX minY maxX maxY</c></para>
+  /// <para>Numbers are meters in the local frame, as in <see cref="BoxMin"/>, and stay within the box.</para>
+  /// </remarks>
+  public string? TopDown { get; init; }
+
   /// <summary>Tags with a namespace, e.g. <c>t.furniture</c>, <c>c.cheap</c>; not null. Never structural ones (<c>s.</c>).</summary>
   public IReadOnlyList<string> Tags { get; init; } = [];
 

@@ -21,12 +21,6 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <summary>Role of a laundry basket.</summary>
   private const string LaundryBasket = "t.laundrybasket";
 
-  /// <summary>Role of a small shelf on a wall.</summary>
-  private const string WallShelf = "t.wallshelf";
-
-  /// <summary>Height of the middle of a wall shelf above the floor's plane, meters.</summary>
-  private const float ShelfHeight = 1.5f;
-
   /// <summary>Usual size in cells.</summary>
   private static readonly LilPoint UsualSize = new(2, 3, 3);
 
@@ -35,6 +29,9 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
 
   /// <inheritdoc/>
   protected override IReadOnlyList<string> Tags { get; } = ["f.bathroom", "s.room"];
+
+  /// <inheritdoc/>
+  protected override IReadOnlyList<PossibleTag> PossibleTags => [new(WashingTag, Tuning.WashingChance)];
 
   /// <inheritdoc/>
   public override RoomDemand Demand(MapBuildContext context, DemandRequest request) => new()
@@ -64,10 +61,13 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Complete(PlacementPlanner planner)
   {
     BathroomFixtures.HangPaper(planner);
+    BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
     var random = planner.Random;
     if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangCabinet(planner);
     if (random.NextBool(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
-    if (random.NextBool(Tuning.ExtraChance)) planner.HangAtFirst(planner.Choose([WallShelf]), planner.ShuffledWallSpots(), ShelfHeight);
+    if (random.NextBool(Tuning.ExtraChance)) BathroomFixtures.HangAnywhere(planner, isShelf: true);
+    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
+    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
   }
 
   /// <summary>Place one piece of furniture of a role, if it fits.</summary>

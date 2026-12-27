@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Pictures.Drawing;
 internal static class BoxPainter
 {
   /// <summary>Width of outlines, pixels.</summary>
-  private const float OutlineWidth = 1.2f;
+  public const float OutlineWidth = 1.2f;
 
   /// <summary>Width of the edge in a side's own color, pixels; it hides the seam to the next side.</summary>
   private const float SeamWidth = 0.7f;

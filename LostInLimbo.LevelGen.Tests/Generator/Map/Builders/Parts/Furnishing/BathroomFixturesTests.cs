@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
@@ -9,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts.Furnishing;
@@ -77,6 +79,39 @@ public sealed class BathroomFixturesTests
       // Assert: The sink is never under it.
       Assert.Single(run.With("t.mirror"));
     }
+  }
+
+  [Fact]
+  public void HangLargeMirror_HangsItOnAFreeWall()
+  {
+    var hung = 0;
+    foreach (var size in new LilPoint[] { new(1, 1, 3), new(2, 2, 3), new(3, 3, 3), new(4, 4, 2) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A furnished room whose tuning always wants one.
+        var run = RoomRun.Of(new BathroomBuilder(RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f }), size, seed)
+          .AssertSound($"{size}, seed {seed}");
+        var mirrors = run.With(BathroomFixtures.LargeMirror);
+        hung += mirrors.Count;
+
+        // Assert: At most one, and none in a room too narrow or too low for it.
+        Assert.True(mirrors.Count <= (size.X == 1 || size.Z == 2 ? 0 : 1), $"{size}, seed {seed}: {mirrors.Count}.");
+        foreach (var mirror in mirrors)
+        {
+          Assert.True(mirror.Position.Z is > 1.14f and < 1.16f, $"{size}, seed {seed}: it hangs at {mirror.Position}.");
+          var (min, max) = EntityFootprint.WorldBox(mirror, run.Map.EntityTypes[mirror.Type]);
+
+          // Assert: Nothing stands or hangs right in front of it.
+          foreach (var other in run.Entities.Where(other => other.Id != mirror.Id && other.Kind != EnEntityKind.Reserve))
+          {
+            var (otherMin, otherMax) = EntityFootprint.WorldBox(other, run.Map.EntityTypes[other.Type]);
+            var isInFront = otherMin.X < max.X - 0.01f && otherMax.X > min.X + 0.01f && otherMin.Y < max.Y - 0.01f && otherMax.Y > min.Y + 0.01f
+              && otherMin.Z < max.Z - 0.01f && otherMax.Z > min.Z + 0.01f;
+            Assert.False(isInFront, $"{size}, seed {seed}: {run.KeyOf(other)} is in front of the mirror. {run.Describe()}");
+          }
+        }
+      }
+    Assert.True(hung > Seeds / 4, $"Only {hung}.");
   }
 
   [Fact]

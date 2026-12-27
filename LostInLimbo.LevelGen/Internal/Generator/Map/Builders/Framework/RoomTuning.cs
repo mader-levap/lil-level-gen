@@ -38,8 +38,26 @@ internal sealed record RoomTuning
   /// <summary>Chance, from 0 to 1, of each piece a room can do without, such as a wall shelf.</summary>
   public float ExtraChance { get; init; } = 0.6f;
 
+  /// <summary>Chance, from 0 to 1, that a separate toilet of its usual size has a cabinet or a shelf, and a larger one both.</summary>
+  public float SmallToiletExtraChance { get; init; } = 0.3f;
+
+  /// <summary>
+  /// Chance of a large mirror on a free wall where the theme neither likes nor dislikes it. It is multiplied by how much the theme does,
+  /// up to <see cref="MostLargeMirrorChance"/>.
+  /// </summary>
+  public float LargeMirrorChance { get; init; } = 0.25f;
+
+  /// <summary>Highest chance, from 0 to 1, of a large mirror, however well it suits.</summary>
+  public float MostLargeMirrorChance { get; init; } = 0.8f;
+
+  /// <summary>Chance, from 0 to 1, of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
+  public float MatChance { get; init; } = 0.35f;
+
   /// <summary>Chance, from 0 to 1, that a bathroom that could have a window has one.</summary>
   public float BathroomWindowChance { get; init; } = 0.15f;
+
+  /// <summary>Chance, from 0 to 1, that a room generated alone is the one of its home with the washing machine, if it can be.</summary>
+  public float WashingChance { get; init; } = 0.3f;
 
   /// <summary>Free height from which ceiling lamps are too far up to light the floor, so lamps hang on the walls too, meters.</summary>
   public float TallHeight { get; init; } = 4f;

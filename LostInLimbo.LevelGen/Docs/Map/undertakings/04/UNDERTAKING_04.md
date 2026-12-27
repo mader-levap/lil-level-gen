@@ -230,6 +230,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 |---|---|---|
 | `Kind` | `EnThmAssetKind` | `Entity`, `Panel`, `HalfPanel`, `Opening`, `Filler`, `Seam`, `Feature`, `Dressing` (*(decided 2026-12-20, 05's feedback F7)*: look-only things that belong to an opening, such as curtains, blinds, shutters and number plates; see Realization), `OpeningPart` (*(decided 2026-12-24, question 21)*: a piece an `Opening` asset is made of besides its own model; see `Components`) |
 | `Description` | string? | *(2026-12-25)* for whoever makes the model; may name references (links or paths). Missing or empty is allowed. Generation never reads it |
+| `TopDown` | string? | *(2026-12-27)* how it looks from above, for drawn plans: rectangles and ellipses in meters (format in the README, Pictures). Null: a plain box. Generation never reads it |
 | `Tags` | string[] | namespaced (Glossary, Tags): what it is (`t.`), its character (`c.`), where it belongs (`f.`, `m.`), its condition (`w.`), game conventions (`g.`), its theme (`o.`); never `s.` |
 | `BoxMin`, `BoxMax` | Vector3? | local box in metres, D8 frame (Z up, +Y forward), relative to the pivot. Required for `Entity`, where it becomes the entity type box, and for `Feature`, whose fit reads it (see `Fits`); optional for other kinds (previews and error boxes). Always the model's size at scale 1. Selection reads it for `Entity` only |
 | `Occupancy` | `EnOccupancy` | `Entity` only; copied into the entity type (D10) |

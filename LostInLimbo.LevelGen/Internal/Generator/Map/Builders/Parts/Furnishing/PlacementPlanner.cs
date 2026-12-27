@@ -317,6 +317,26 @@ internal sealed class PlacementPlanner
     return spots;
   }
 
+  /// <summary>
+  /// The places for something wider than a cell, in random order: the middle of every wall face over a floor cell, and between every two
+  /// such faces side by side.
+  /// </summary>
+  /// <returns>The spots.</returns>
+  public IReadOnlyList<WallSpot> ShuffledWideWallSpots()
+  {
+    var spots = new List<WallSpot>();
+    foreach (var cell in Room.Floor)
+      foreach (var wall in WallFrame.Walls)
+      {
+        if (Room.WallDepth(cell, wall) is null) continue;
+        var (axis, next) = (WallFrame.Along(wall), cell.Move(WallFrame.Along(wall), 1));
+        spots.Add(new WallSpot(wall, cell, DrawnFit.Get(cell, axis) + 0.5f));
+        if (Room.IsFloor(next) && Room.WallDepth(next, wall) is not null) spots.Add(new WallSpot(wall, cell, DrawnFit.Get(next, axis)));
+      }
+    Random.Shuffle(spots);
+    return spots;
+  }
+
   /// <summary>Whether the wall over the middle of an item has room for something: wall all behind it, and no opening there.</summary>
   /// <param name="place">Where the item stands.</param>
   /// <param name="choice">What is to hang there; one that fits is enough.</param>

@@ -122,6 +122,7 @@ internal static partial class TestCatalogs
   {
     Kind = EnThmAssetKind.Opening,
     Description = "An old door.",
+    TopDown = "rect 0 0 1 1",
     Tags = List("t.door", "c.old"),
     BoxMin = new Vector3(-0.5f, 0.1f, 0.2f),
     BoxMax = new Vector3(0.5f, 0.4f, 2.1f),

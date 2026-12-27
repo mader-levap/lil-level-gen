@@ -318,12 +318,13 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 ### Bathroom, WC
 
-*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
+*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Toilets with a visible cistern have the tag `t.cistern`, which `era = modern` excludes: only old and soviet homes have them *(2026-12-27, user)*. Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
-| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front |
-| `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old` |
+| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern` |
+| `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old`, `t.cistern` |
+| `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.0 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, with a ledge on top *(2026-12-27)* |
 | `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall) |
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
@@ -335,10 +336,13 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |
 | `home.bath.mirror` | 0.4 × 0.01 × 0.6 | M: Wall, Surface | over a sink |
 | `home.bath.mirror.narrow` | 0.3 × 0.01 × 0.5 | M: Wall, Surface | where the other one doesn't fit |
+| `home.bath.mirror.large` | 1.8 × 0.04 × 1.8 | M: Wall, Surface | `t.mirror.large`, `c.luxury`; on a free wall, never over a sink *(2026-12-27)* |
 | `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
 | `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
 | `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
 | `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | |
+| `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |
+| `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
 | `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |
 | tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | P2.3 |
 

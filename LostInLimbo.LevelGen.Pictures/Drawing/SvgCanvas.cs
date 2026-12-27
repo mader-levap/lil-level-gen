@@ -27,6 +27,9 @@ internal sealed class SvgCanvas
   /// <summary>The elements so far, one per line.</summary>
   private readonly StringBuilder _body = new();
 
+  /// <summary>Number of <see cref="Clipped"/> parts so far; it makes their ids unique.</summary>
+  private int _clippedParts;
+
   /// <summary>A polygon.</summary>
   /// <param name="points">Its corners in order.</param>
   /// <param name="fill">Color inside, or <c>none</c>.</param>
@@ -56,6 +59,19 @@ internal sealed class SvgCanvas
   public void Group(string id, Action draw)
   {
     Line($"<g id=\"{id}\">");
+    draw();
+    Line("</g>");
+  }
+
+  /// <summary>Draw something, but show only what lies in a rectangle.</summary>
+  /// <param name="position">Top left corner of the rectangle.</param>
+  /// <param name="size">Its size.</param>
+  /// <param name="draw">Draws it.</param>
+  public void Clipped(Vector2 position, Vector2 size, Action draw)
+  {
+    var id = $"part{_clippedParts++}";
+    Line($"<clipPath id=\"{id}\"><rect {Box(position, size)}/></clipPath>");
+    Line($"<g clip-path=\"url(#{id})\">");
     draw();
     Line("</g>");
   }

@@ -202,7 +202,15 @@ Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` 
 
 **New isometric picture:** add a class to `Isometric/Images/` that implements `IScenePicture` and list it in `PictureCatalog`. `SmallAnnex` is a short example. `Scenes()` builds the scenes from `Faces` helpers with `Add`, `Remove`, `Cut` (with an asset from `SceneCatalog` when the debug theme's default won't do) and `Paint` (a color for one side of some faces); with `ShowsSeams` its boxes include seams and thresholds; `Layout()` gives rows of figures with captions and, as needed, marks, labels, close-ups or quarter turns. The renderer picks the scale and places everything. A picture that also shows the boxes of an older library version returns true from `ShowsBefore`.
 
-**New top-down picture:** add a class to `TopDown/Images/` that implements `IPicture` and list it in `PictureCatalog`. `FurnishedRooms` is a short example. `FurnishedRoom.Boxes` generates a room from a builder, a size and a seed; each room is a `TopDownFigure`. New kinds of furniture need a name and a colour in `RoomFurniture`; what isn't listed there isn't drawn.
+**New top-down picture:** add a class to `TopDown/Images/` that implements `IPicture` and list it in `PictureCatalog`. `FurnishedRooms` is a short example. `FurnishedRoom.Plan` generates a room from a builder, a size and a seed; each room is a `TopDownFigure`. New kinds of furniture need a name and a colour in `RoomFurniture`; what isn't listed there isn't drawn.
+
+**Shape from above:** a thing is a plain box unless its asset in `_assets.json` has the optional text `topDown`, for example `"rect -0.2 -0.35 0.2 -0.2; rect -0.18 -0.2 0.18 0.35 r0.03/0.18"`:
+
+- Shapes are separated by `;`, and later ones cover earlier ones.
+- `rect minX minY maxX maxY` is a rectangle. `r0.04` after it rounds all corners, `r0.03/0.18` the back ones and the front ones.
+- `ellipse minX minY maxX maxY` is an ellipse that fills this rectangle.
+- Numbers are meters in the asset's own frame, like `boxMin`: the back is toward -Y, the front toward +Y. They must stay within the asset's box.
+- The colour still comes from `RoomFurniture`.
 
 **Before and after** (isometric only): the tool can be built against another version of the library, for example in a git worktree, to save its boxes:
 
@@ -211,7 +219,7 @@ dotnet run --project LostInLimbo.LevelGen.Pictures -p:LibraryDir=<absolute path 
 dotnet run --project LostInLimbo.LevelGen.Pictures -- draw filler-direction-effects --before before.boxes.txt
 ```
 
-The other version must have the project `LostInLimbo.LevelGen.Support` (since 2026-12-26). For an older one, run the picture tool of that version.
+The other version must have the project `LostInLimbo.LevelGen.Support` (since 2026-12-26) and the field `ThmAsset.TopDown` (since 2026-12-27). For an older one, run the picture tool of that version.
 
 Of the current pictures only `filler-direction-effects` shows an older version; the others refuse `--before`.
 

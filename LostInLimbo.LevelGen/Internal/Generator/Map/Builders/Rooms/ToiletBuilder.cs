@@ -5,7 +5,8 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 
-/// <summary>A separate toilet: toilet and a small sink. See <see cref="RoomBuilder"/>.</summary>
+/// <summary>A separate toilet: toilet and a small sink, sometimes with a cabinet or a shelf, more often when it is larger than
+/// usual, and sometimes with a mat. See <see cref="RoomBuilder"/>.</summary>
 internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
 {
   /// <summary>Its registered name.</summary>
@@ -39,5 +40,21 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   protected override void Furnish(PlacementPlanner planner) => BathroomFixtures.HangMirrors(planner);
 
   /// <inheritdoc/>
-  protected override void Complete(PlacementPlanner planner) => BathroomFixtures.HangPaper(planner);
+  protected override void Complete(PlacementPlanner planner)
+  {
+    BathroomFixtures.HangPaper(planner);
+    BathroomFixtures.HangLargeMirror(planner); // before small things take the walls
+    var random = planner.Random;
+    var isLarger = planner.Room.Floor.Count > UsualSize.X * UsualSize.Y;
+    var isShelf = random.NextBool(0.5f);
+    if (random.NextBool(isLarger ? Tuning.ExtraChance : Tuning.SmallToiletExtraChance))
+    {
+      // Over a high cistern there is no room, and in a room of the usual size no other good place.
+      var hangs = isShelf ? BathroomFixtures.HangShelf(planner) : BathroomFixtures.HangCabinet(planner);
+      if (!hangs && isLarger) BathroomFixtures.HangAnywhere(planner, isShelf);
+    }
+    // A larger one may have the other of the two as well.
+    if (isLarger && random.NextBool(Tuning.SmallToiletExtraChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
+    if (random.NextBool(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
+  }
 }

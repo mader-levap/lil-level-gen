@@ -1,8 +1,11 @@
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
+using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Rooms;
@@ -22,17 +25,30 @@ public sealed class BathroomBuilderTests
   [Fact]
   public void Bathroom_WithTheTag_HasAWashingMachine()
   {
+    var never = new BathroomBuilder(RoomTuning.Default with { WashingChance = 0f });
     for (var seed = 0; seed < Seeds; seed++)
     {
       // Act: Two bathrooms, one of them the room for the washing.
-      var with = RoomRun.Of(Bathroom, new(3, 3, 3), seed, tags: [BathroomBuilder.WashingTag]).AssertSound($"Seed {seed}");
-      var without = RoomRun.Of(Bathroom, new(3, 3, 3), seed);
+      var with = RoomRun.Of(never, new(3, 3, 3), seed, tags: [BathroomBuilder.WashingTag]).AssertSound($"Seed {seed}");
+      var without = RoomRun.Of(never, new(3, 3, 3), seed);
 
       // Assert: One machine, only there, and nothing left out for it.
       Assert.Single(with.With("t.washingmachine"));
       Assert.Equal(0, with.World.Stats.FixturesLeftOut);
       Assert.Empty(without.With("t.washingmachine"));
     }
+  }
+
+  [Fact]
+  public void Bathroom_GeneratedAlone_SometimesHasAWashingMachine()
+  {
+    const int rooms = 300;
+
+    // Act: Bathrooms that nobody gave the tag.
+    var count = Enumerable.Range(0, rooms).Count(seed => RoomRun.Of(Bathroom, new(3, 3, 3), seed).With("t.washingmachine").Count == 1);
+
+    // Assert: About as many as the chance says.
+    Assert.True(MathF.Abs(count / (float)rooms - RoomTuning.Default.WashingChance) < 0.08f, $"{count} of {rooms}.");
   }
 
   [Fact]
@@ -63,6 +79,94 @@ public sealed class BathroomBuilderTests
 
     // Assert: What a bathroom can do without is there in some.
     Assert.All(extras, extra => Assert.True(extra.Value is > Seeds / 5 and < Seeds * 9 / 10, $"{extra.Key}: {extra.Value} of {Seeds}."));
+  }
+
+  [Fact]
+  public void Toilet_SometimesHasACabinetOrShelf_MoreOftenWhenLarger()
+  {
+    const int rooms = 200;
+    (int Any, int Both, int Shelves) Count(LilPoint size)
+    {
+      var (any, both, shelves) = (0, 0, 0);
+      for (var seed = 0; seed < rooms; seed++)
+      {
+        var run = RoomRun.Of(new ToiletBuilder(RoomTuning.Default), size, seed).AssertSound($"{size}, seed {seed}");
+        var (cabinet, shelf) = (run.With("t.wallcabinet").Count, run.With("t.wallshelf").Count);
+        Assert.True(cabinet <= 1 && shelf <= 1, $"{size}, seed {seed}: {run.Describe()}");
+        if (cabinet + shelf > 0) any++;
+        if (cabinet + shelf == 2) both++;
+        shelves += shelf;
+      }
+      return (any, both, shelves);
+    }
+
+    // Act: Toilets of the usual size and larger ones.
+    var (usual, larger) = (Count(new(1, 2, 3)), Count(new(2, 2, 3)));
+
+    // Assert: Either kind in some of the usual ones, never both; most of the larger ones have something, some both.
+    Assert.True(usual.Any is > rooms / 10 and < rooms * 4 / 10 && usual.Both == 0, $"Usual: {usual}.");
+    Assert.True(usual.Shelves > 0 && usual.Shelves < usual.Any, $"Usual: {usual}.");
+    Assert.True(larger.Any is > rooms / 2 and < rooms * 9 / 10 && larger.Both > 0, $"Larger: {larger}.");
+  }
+
+  /// <summary>Home with a much more frequent subtheme that likes luxury by a factor.</summary>
+  private static ThmCatalog WithLuxury(float factor)
+  {
+    var home = HomeCatalog.Shared;
+    var theme = home.Themes[HomeCatalog.ThemeKey];
+    var subtheme = new ThmSubtheme { Weight = 100_000f, Context = new ThmContext { Prefer = new Dictionary<string, float> { ["c.luxury"] = factor } } };
+    var subthemes = new Dictionary<string, ThmSubtheme>(theme.Subthemes) { ["villa"] = subtheme };
+    return ThmCatalog.Create(home.Assets, home.Degeneration, [theme with { Subthemes = subthemes }]);
+  }
+
+  [Fact]
+  public void Bathroom_RarelyHasALargeMirror_OftenWhereLuxuryIsLiked()
+  {
+    const int rooms = 200;
+    int Count(ThmCatalog? catalog, RoomTuning? tuning = null) => Enumerable.Range(0, rooms).Sum(seed =>
+      RoomRun.Of(new BathroomBuilder(tuning ?? RoomTuning.Default), new(4, 4, 3), seed, catalog: catalog)
+        .AssertSound($"Seed {seed}").With("t.mirror.large").Count);
+
+    // Act: Spacious bathrooms of a block, of a subtheme without preferences, and of one that likes luxury as much as a mansion.
+    var (block, neutral, luxury) = (Count(null), Count(WithLuxury(1)), Count(WithLuxury(4)));
+    var fits = Count(null, RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f });
+
+    // Assert: The chances grow with the liking; there is nearly always a wall for one.
+    Assert.True(fits > rooms * 95 / 100, $"Fits: {fits} of {rooms}.");
+    Assert.True(block is > 0 and < rooms * 15 / 100, $"Block: {block} of {rooms}.");
+    Assert.True(neutral is > rooms * 15 / 100 and < rooms * 35 / 100, $"Neutral: {neutral} of {rooms}.");
+    Assert.True(luxury is > rooms * 7 / 10 and < rooms * 9 / 10, $"Luxury: {luxury} of {rooms}.");
+  }
+
+  [Fact]
+  public void Toilet_MayHaveALargeMirror()
+  {
+    // Act: Toilets with room for one, whose tuning always wants it.
+    const int rooms = 40;
+    var builder = new ToiletBuilder(RoomTuning.Default with { LargeMirrorChance = 100f, MostLargeMirrorChance = 1f });
+    var count = Enumerable.Range(0, rooms).Sum(seed => RoomRun.Of(builder, new(3, 3, 3), seed).AssertSound($"Seed {seed}").With("t.mirror.large").Count);
+
+    // Assert: Nearly all have it.
+    Assert.True(count > rooms * 9 / 10, $"{count} of {rooms}.");
+  }
+
+  [Fact]
+  public void Rooms_SometimesHaveMats()
+  {
+    const int rooms = 200;
+    int Count(RoomBuilder builder, LilPoint size, string role) =>
+      Enumerable.Range(0, rooms).Count(seed => RoomRun.Of(builder, size, seed).AssertSound($"{size}, seed {seed}").With(role).Count > 0);
+    var toilet = new ToiletBuilder(RoomTuning.Default);
+
+    // Act/Assert: Either kind in some bathrooms, the one for the toilet also in some toilets; never a bath mat without a bath.
+    foreach (var (builder, size) in new (RoomBuilder, LilPoint)[] { (Bathroom, new(2, 2, 3)), (Bathroom, new(2, 3, 3)), (toilet, new(1, 2, 3)) })
+    {
+      var count = Count(builder, size, "t.mat.toilet");
+      Assert.True(count is > rooms / 5 and < rooms / 2, $"{builder.Name} {size}: {count} of {rooms} have a mat at the toilet.");
+    }
+    var atBath = Count(Bathroom, new(2, 3, 3), "t.mat.bath");
+    Assert.True(atBath is > rooms / 5 and < rooms / 2, $"{atBath} of {rooms} have a mat at the bath.");
+    Assert.Equal(0, Count(toilet, new(2, 2, 3), "t.mat.bath"));
   }
 
   [Fact]

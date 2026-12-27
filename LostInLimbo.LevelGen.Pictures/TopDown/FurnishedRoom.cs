@@ -16,8 +16,8 @@ using LostInLimbo.LevelGen.Support.Catalogs;
 namespace LostInLimbo.LevelGen.Pictures.TopDown;
 
 /// <summary>
-/// A room of home, generated alone by its builder, as boxes to be seen from above: floor, walls, door, windows, and everything in it where
-/// the library draws it. No ceiling and no lamps under it. Deterministic.
+/// A room of home, generated alone by its builder, to be seen from above: floor, walls, door, windows, and everything in it where the
+/// library draws it, by its own shape if its asset has one, else as a box. No ceiling and no lamps under it. Deterministic.
 /// </summary>
 internal static class FurnishedRoom
 {
@@ -30,44 +30,62 @@ internal static class FurnishedRoom
   /// <summary>Thickness of the drawn floor, meters.</summary>
   private const float FloorThickness = 0.1f;
 
-  /// <summary>Generate a room and collect its boxes.</summary>
+  /// <summary>Generate a room and collect what it shows.</summary>
   /// <param name="builder">Its builder, perhaps with tuning of its own.</param>
   /// <param name="size">Its size in cells.</param>
   /// <param name="seed">Seed of the world.</param>
   /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
-  /// <returns>The boxes; they may overlap. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
+  /// <param name="tags">Further tags of the room; null for none.</param>
+  /// <returns>What it shows. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
   /// <exception cref="InvalidOperationException">The room can't be built.</exception>
-  public static IReadOnlyList<SceneBox> Boxes(AMapBuilder builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf) =>
-    Boxes(Generate(builder, size, seed), size, colorOf);
+  /// <exception cref="FormatException">The shape of an asset can't be read.</exception>
+  public static RoomPlan Plan(AMapBuilder builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf,
+    IReadOnlyList<string>? tags = null) =>
+    Plan(Generate(builder, size, seed, tags ?? []), size, colorOf);
 
-  /// <summary>Collect the boxes of a room on a map.</summary>
+  /// <summary>Collect what a room on a map shows.</summary>
   /// <param name="map">The map; the room is in its only space, from the origin on.</param>
   /// <param name="size">Size of the room in cells.</param>
   /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
-  /// <returns>The boxes; they may overlap. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
-  public static IReadOnlyList<SceneBox> Boxes(LilMap map, LilPoint size, Func<IReadOnlyList<string>, string?> colorOf)
+  /// <returns>What it shows. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
+  public static RoomPlan Plan(LilMap map, LilPoint size, Func<IReadOnlyList<string>, string?> colorOf)
   {
     var boxes = new List<SceneBox> { Box(new Vector3(0, 0, -FloorThickness), new Vector3(size.X, size.Y, 0), SceneFinish.Floor) };
+    var shapes = new List<ShapedThing>();
     AddWalls(map, size, boxes);
     AddOpenings(map, size, boxes);
     foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Prop))
     {
       var type = map.EntityTypes[entity.Type];
-      if (colorOf(HomeCatalog.Shared.Assets.Assets[map.Strings[type.Key]].Tags) is not { } color) continue;
+      var asset = HomeCatalog.Shared.Assets.Assets[map.Strings[type.Key]];
+      if (colorOf(asset.Tags) is not { } color) continue;
       var shift = entity.Support == 0 ? DrawnFit.Of(map, entity).Shift : DrawnFit.Of(map, map.Entities[entity.Support - 1]).Shift;
       var (min, max) = EntityFootprint.WorldBox(entity, type);
-      boxes.Add(Box(min + shift, max + shift, SceneFinish.Custom(color)));
+      if (asset.TopDown is { } text) shapes.Add(new ShapedThing(Placed(TopDownShapes.Parse(text), entity, shift), max.Z + shift.Z, color));
+      else boxes.Add(Box(min + shift, max + shift, SceneFinish.Custom(color)));
     }
-    return boxes;
+    return new RoomPlan(boxes, shapes);
+  }
+
+  /// <summary>Shapes of an entity's asset, turned and moved to where the entity is drawn.</summary>
+  private static IReadOnlyList<IReadOnlyList<Vector2>> Placed(IReadOnlyList<IReadOnlyList<Vector2>> shapes, LilEntity entity, Vector3 shift)
+  {
+    Vector2 Place(Vector2 point)
+    {
+      var position = Vector3.Transform(new Vector3(point, 0), entity.Rotation) + entity.Position + shift;
+      return new Vector2(position.X, position.Y);
+    }
+    return shapes.Select(shape => (IReadOnlyList<Vector2>)shape.Select(Place).ToList()).ToList();
   }
 
   /// <summary>Run the map generator with one room as its root.</summary>
-  private static LilMap Generate(AMapBuilder builder, LilPoint size, long seed)
+  private static LilMap Generate(AMapBuilder builder, LilPoint size, long seed, IReadOnlyList<string> tags)
   {
     var defaults = CnfLevelGeneration.Default;
     var config = defaults with
     {
-      General = defaults.General with { Seed = seed }, Map = defaults.Map with { Start = new CnfMapStart { Builder = builder.Name, Size = size } },
+      General = defaults.General with { Seed = seed },
+      Map = defaults.Map with { Start = new CnfMapStart { Builder = builder.Name, Size = size, Tags = tags } },
     };
     var world = new LilWorld { Meta = new LilWorldMeta { Catalog = HomeCatalog.Shared }, Graph = new LilGraph() };
     var generator = new MapGenerator(config, world, builder, name => name == builder.Name ? builder : null);

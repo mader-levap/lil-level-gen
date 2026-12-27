@@ -135,6 +135,29 @@ public sealed class StandaloneStartTests
     Assert.Equal(["f.bathroom", "m.old", "s.room"], TagsOf(old));
   }
 
+  [Fact]
+  public void PossibleTags_AreDrawn_UnlessTheStartNamesThem()
+  {
+    // Arrange: A room that always, never and sometimes has a tag.
+    var builder = new EmptyRoomBuilder(["f.bathroom"], RoomDemand.Any, possible: [new("m.always", 1f), new("m.never", 0f), new("m.some", 0.5f)]);
+    var some = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Start it twice as it is, and with the tags it might not get.
+      var (drawn, again) = (Run(builder, seed: seed), Run(builder, seed: seed));
+      Assert.Equal(TagsOf(drawn), builder.Asked!.Tags.Order(StringComparer.Ordinal));
+      var named = Run(builder, new CnfMapStart { Tags = ["m.never", "m.some"] }, seed);
+
+      // Assert: By chance, the same for the same seed; what the start names is there, once.
+      Assert.Contains("m.always", TagsOf(drawn));
+      Assert.DoesNotContain("m.never", TagsOf(drawn));
+      Assert.Equal(TagsOf(drawn), TagsOf(again));
+      Assert.Equal(["f.bathroom", "m.always", "m.never", "m.some"], TagsOf(named));
+      if (TagsOf(drawn).Contains("m.some")) some++;
+    }
+    Assert.True(some is > 0 and < Seeds, $"{some} of {Seeds}.");
+  }
+
   #endregion
 
   #region Size and demand

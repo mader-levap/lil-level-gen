@@ -32,8 +32,14 @@ internal static class BathroomFixtures
   /// <summary>Role of a mirror.</summary>
   public const string Mirror = "t.mirror";
 
+  /// <summary>Role of a mirror as large as a person, for a free wall; it has no tag <see cref="Mirror"/>, so it never hangs over a sink.</summary>
+  public const string LargeMirror = "t.mirror.large";
+
   /// <summary>Role of a small cabinet on a wall.</summary>
   public const string Cabinet = "t.wallcabinet";
+
+  /// <summary>Role of a small shelf on a wall.</summary>
+  public const string WallShelf = "t.wallshelf";
 
   /// <summary>Role of a holder for toilet paper.</summary>
   public const string PaperHolder = "t.paperholder";
@@ -41,8 +47,14 @@ internal static class BathroomFixtures
   /// <summary>Height of the middle of a mirror or cabinet above the floor's plane, meters.</summary>
   public const float EyeHeight = 1.6f;
 
+  /// <summary>Height of the middle of a wall shelf above the floor's plane, meters.</summary>
+  private const float ShelfHeight = 1.5f;
+
   /// <summary>Height of the middle of a paper holder above the floor's plane, meters.</summary>
   private const float PaperHeight = 0.75f;
+
+  /// <summary>Height of the lower edge of a large mirror above the floor's plane, meters.</summary>
+  private const float LargeMirrorBottom = 0.25f;
 
   /// <summary>Space between a toilet and the paper beside it, meters.</summary>
   private const float PaperGap = 0.05f;
@@ -110,12 +122,49 @@ internal static class BathroomFixtures
   /// <summary>Hang a mirror over each sink, all alike; none where a window is in the way.</summary>
   /// <param name="planner">Planner of the area.</param>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
-  public static void HangMirrors(PlacementPlanner planner) => HangOver(planner, Sink, Mirror);
+  public static void HangMirrors(PlacementPlanner planner) => HangOver(planner, Sink, Mirror, EyeHeight);
 
   /// <summary>Hang a cabinet over the toilet.</summary>
   /// <param name="planner">Planner of the area.</param>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
-  public static void HangCabinet(PlacementPlanner planner) => HangOver(planner, Toilet, Cabinet);
+  /// <returns>True when at least one hangs there.</returns>
+  public static bool HangCabinet(PlacementPlanner planner) => HangOver(planner, Toilet, Cabinet, EyeHeight);
+
+  /// <summary>Hang a shelf over the toilet.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <returns>True when at least one hangs there.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static bool HangShelf(PlacementPlanner planner) => HangOver(planner, Toilet, WallShelf, ShelfHeight);
+
+  /// <summary>Hang a cabinet or a shelf anywhere on the walls.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <param name="isShelf">Whether it is a shelf.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void HangAnywhere(PlacementPlanner planner, bool isShelf)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    planner.HangAtFirst(planner.Choose([isShelf ? WallShelf : Cabinet]), planner.ShuffledWallSpots(), isShelf ? ShelfHeight : EyeHeight);
+  }
+
+  /// <summary>
+  /// Sometimes hang a large mirror on a wall with nothing in front of it. How often depends on how well it suits the area: a theme that
+  /// likes luxury four times as much as usual makes it four times as likely.
+  /// </summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <returns>Id of the mirror; null when none was drawn, or none fits.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static int? HangLargeMirror(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var candidates = planner.Candidates([LargeMirror]);
+    if (candidates.Count == 0) return null;
+    var liking = candidates.Max(candidate => candidate.Weight) / (float)SelectionWeights.WeightScale;
+    if (!planner.Random.NextBool(MathF.Min(planner.Tuning.LargeMirrorChance * liking, planner.Tuning.MostLargeMirrorChance))) return null;
+    var spots = planner.ShuffledWideWallSpots();
+    foreach (var mirror in planner.FirstDrawn(candidates))
+      if (planner.HangAtFirst([mirror], spots, LargeMirrorBottom - mirror.Entry.BoxMin!.Value.Z) is { } id) return id;
+    return null;
+  }
 
   /// <summary>Hang a paper holder at each toilet: beside it, otherwise on a side wall in front of it.</summary>
   /// <param name="planner">Planner of the area.</param>
@@ -139,19 +188,21 @@ internal static class BathroomFixtures
     }
   }
 
-  /// <summary>Hang something in the middle of the wall over each piece of furniture of a role.</summary>
-  private static void HangOver(PlacementPlanner planner, string role, string what)
+  /// <summary>Hang something in the middle of the wall over each piece of furniture of a role; whether any hangs.</summary>
+  private static bool HangOver(PlacementPlanner planner, string role, string what, float height)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var below = planner.Find(role);
-    if (below.Count == 0) return;
+    if (below.Count == 0) return false;
     var choice = planner.Choose([what]);
+    var hangs = false;
     foreach (var (entity, _) in below)
     {
       if (planner.WallBehind(entity) is not { } wall) continue;
       var middle = DrawnFit.Get(DrawnFit.Of(planner.Context.Map, entity).Shift + entity.Position, WallFrame.Along(wall));
-      planner.HangAtFirst(choice, [new WallSpot(wall, entity.Anchor, middle)], EyeHeight);
+      hangs |= planner.HangAtFirst(choice, [new WallSpot(wall, entity.Anchor, middle)], height) is not null;
     }
+    return hangs;
   }
 
   #endregion

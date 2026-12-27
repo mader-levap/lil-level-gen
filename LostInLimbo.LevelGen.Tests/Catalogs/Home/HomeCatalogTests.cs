@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Pictures.TopDown;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -93,6 +94,25 @@ public sealed class HomeCatalogTests
     // Assert: Nothing.
     Assert.Empty(silent);
     Assert.False(string.IsNullOrWhiteSpace(assets.Description), "The style isn't described.");
+  }
+
+  [Fact]
+  public void EveryShapeFromAbove_CanBeReadAndLiesWithinItsAssetsBox()
+  {
+    const float tolerance = 1e-4f;
+    var shaped = HomeCatalog.Shared.Assets.Assets.Where(pair => pair.Value.TopDown is not null).ToList();
+    Assert.NotEmpty(shaped);
+    foreach (var (key, asset) in shaped)
+    {
+      // Act: Read its shapes; this throws for a text that is wrong.
+      var points = TopDownShapes.Parse(asset.TopDown!).SelectMany(shape => shape).ToList();
+
+      // Assert: They don't reach out of the box.
+      Assert.True(asset.BoxMin is not null && asset.BoxMax is not null, $"{key} has a shape but no box.");
+      var (min, max) = (asset.BoxMin.Value, asset.BoxMax.Value);
+      Assert.True(points.All(point => point.X >= min.X - tolerance && point.X <= max.X + tolerance && point.Y >= min.Y - tolerance
+        && point.Y <= max.Y + tolerance), $"The shape of {key} reaches out of its box.");
+    }
   }
 
   [Fact]
@@ -213,6 +233,27 @@ public sealed class HomeCatalogTests
 
         // Assert: Only those rooms have it.
         Assert.True(found.Count > 0 == isThere, $"{tag} in {zone} ({HomeLooks.Text(knobs)}, {degeneration}): {found.Count} finishes.");
+      }
+  }
+
+  [Theory]
+  [InlineData("modern", "home.bath.toilet.enclosed")]
+  [InlineData("old", "home.bath.toilet", "home.bath.toilet.highcistern")]
+  [InlineData("soviet", "home.bath.toilet", "home.bath.toilet.highcistern")]
+  public void Toilets_ShowTheirCistern_OnlyInTheOlderEras(string era, params string[] expected)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs.Where(knobs => knobs[HomeLooks.Era] == era))
+      foreach (var zone in new[] { "bathroom", "toilet" })
+      {
+        // Act: What a builder may choose from.
+        var found = new ThemeSelector(HomeLooks.ResolverOf(knobs)).Candidates(new ThmQuery
+        {
+          Kind = EnThmAssetKind.Entity, Path = HomeLooks.InBlock(zone), Require = ["t.toilet"],
+        });
+
+        // Assert: A modern one has its cistern enclosed; the others are old or soviet.
+        Assert.True(found.Select(candidate => candidate.Key).Order(StringComparer.Ordinal).SequenceEqual(expected),
+          $"{zone} ({HomeLooks.Text(knobs)}): {string.Join(", ", found.Select(candidate => candidate.Key))}");
       }
   }
 

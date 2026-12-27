@@ -40,6 +40,9 @@ internal abstract class RoomBuilder : AMapBuilder
   /// <summary>Tags of such a room when it is generated alone.</summary>
   protected abstract IReadOnlyList<string> Tags { get; }
 
+  /// <summary>Further tags that a parent gives to only some of these rooms; one generated alone has them by chance.</summary>
+  protected virtual IReadOnlyList<PossibleTag> PossibleTags => [];
+
   /// <summary>
   /// Usual size of such a room in cells. One many times larger gets several sets of furniture or is left empty on purpose. Null for rooms that
   /// may be of any size, such as corridors.
@@ -64,7 +67,7 @@ internal abstract class RoomBuilder : AMapBuilder
   protected abstract void Complete(PlacementPlanner planner);
 
   /// <inheritdoc/>
-  public sealed override void BuildRoot(MapBuildContext context) => StandaloneStart.Room(context, this, Tags, Tuning.Shared);
+  public sealed override void BuildRoot(MapBuildContext context) => StandaloneStart.Room(context, this, Tags, Tuning.Shared, PossibleTags);
 
   /// <inheritdoc/>
   public sealed override int AreaSteps(MapBuildContext context, LilMapArea area) => Steps;
