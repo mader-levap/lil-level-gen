@@ -38,6 +38,9 @@ internal sealed record RoomTuning
   /// <summary>Chance, from 0 to 1, of each piece a room can do without, such as a wall shelf.</summary>
   public float ExtraChance { get; init; } = 0.6f;
 
+  /// <summary>Chance, from 0 to 1, that a bathroom that could have a window has one.</summary>
+  public float BathroomWindowChance { get; init; } = 0.15f;
+
   /// <summary>Free height from which ceiling lamps are too far up to light the floor, so lamps hang on the walls too, meters.</summary>
   public float TallHeight { get; init; } = 4f;
 

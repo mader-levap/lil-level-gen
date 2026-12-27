@@ -77,7 +77,7 @@ public sealed class RadiatorsTests
 
         // Act: Heat the room.
         Radiators.Place(planner);
-      }, new(2, 3, 3), seed, EnWindowWish.Small);
+      }, new(2, 3, 3), seed, EnWindowWish.High);
 
       // Assert: Still heated, and the radiator isn't in front of the mirror (the map is sound).
       Assert.Single(run.With(Radiators.Radiator));

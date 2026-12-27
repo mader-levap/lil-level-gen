@@ -15,7 +15,7 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 
 - **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.window`.
   - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
-  - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.curtains`, `t.blinds` (also the roller blind); `t.door.low` for the doors of low walls *(P4.1)*.
+  - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.window.high` *(2026-12-27)*, `t.curtains`, `t.blinds` (also the roller blind); `t.door.low` for the doors of low walls *(P4.1)*.
   - **Materials** *(P1.2)*: which surface a finish is for: `t.wall`, `t.floor`, `t.ceiling`, `t.facade`, `t.roof`, `t.underside`, `t.mass`, `t.railing`. Without them, a builder that asks for a wall finish could get a floor. Beside it what it is: `t.paint`, `t.wallpaper`, `t.tile`, `t.dado`, `t.wood`, `t.panelling`, `t.brick`, `t.concrete`, `t.lino`, `t.carpet`, `t.terrazzo`, `t.planks`, `t.plaster`, `t.render`, `t.earth`, `t.metal`. Materials that only models use have none of these.
 - **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`, `c.unfinished` (left bare where others lay a floor covering; only `era = soviet` admits it).
 - **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`, `f.corridor`, `f.lobby`, `f.landing`, `f.conservatory`. An asset may carry several. The area tag `f.shaft` (an empty elevator shaft) has no assets of its own: it only says that the shaft is circulation.
@@ -126,7 +126,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 
     The last four occur only at the end of a room or corridor 1 cell wide. The layout avoids a door there; otherwise the wall gets a hole, counted as a fallback (`UNDERTAKING_05.md`, Cutting openings).
   - Real entrance doors are wider, about 0.8–0.9 m clear. A wider twin can be added later as catalog data alone, used where there is room.
-  - **Openings centred in more cells than they need** fit between any two walls: the large window (1.7 m in 2 cells, where at least 1.7 m are free) and the elevator doors (1.6 m).
+  - **Openings centred in more cells than they need** fit between any two walls: the large window (1.7 m in 2 cells, where at least 1.7 m are free), the high window (1.32 m) and the elevator doors (1.6 m).
   - `home.arch.1x3` (0.9 m) fits beside a partition or party wall; the two wider arches fit even between two party walls (1.8 m in 2 m, 2.7 m in 3 m);
   - `home.vent.grille` (0.56 m) fits anywhere. It was 0.4 × 0.4 until 2026-12-26, but something that is crawled through must be at least 0.5 m wide and high (`CnfValidMapOpt.MinCrawlSize`), which the map check enforces.
 
@@ -157,7 +157,8 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.arch.3x3` | Arch | 3 × 3 | 2.6 × 2.3 | 0.05 | 0.6 / 0.6 | living to dining |
 | `home.window.1x2` | Window | 1 × 2, or 2 × 2 in a 2-cell bay | 0.7 × 1.4 | 0.07 | 0 / 0 | narrow window; default for `ExteriorWall`; joinable (parts) |
 | `home.window.2x2` | Window | 2 × 2 or 3 × 2, by its bay | 1.5 × 1.4 | 0.1 | 0 / 0 | large window: living rooms |
-| `home.window.small` | Window | 1 × 1, or 2 × 1 in a 2-cell bay | 0.6 × 0.6 | 0.08 | 0 / 0 | bathrooms |
+| `home.window.high` | Window | 2 × 1 or 3 × 1, by its bay | 1.2 × 0.35 | 0.06 | 0 / 0 | bathrooms; right under the ceiling *(2026-12-27)* |
+| `home.window.small` | Window | 1 × 1, or 2 × 1 in a 2-cell bay | 0.6 × 0.6 | 0.08 | 0 / 0 | where no larger window fits; until 2026-12-27 also in bathrooms |
 | `home.window.stair` | Window | 2 × 2 | 0.7 × 1.2 | 0.08 | 0 / 0 | stairwell, at the half landing, across the line between two storeys |
 | `home.hatch.attic` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.05 | 0.6 / 0.6 | in `slab.floor`, with a pull-down ladder |
 | `home.hatch.floor` | Hatch | 1 × 1 | 0.7 × 0.7 | 0.03 | 0.6 / 0.6 | plain trapdoor, not secret: ladders and drops |
@@ -190,7 +191,7 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.arch.*` | Front, 0.02 | 0.02 | back face, lining | 0.12 | no | builder: by the width of the slot |
 | `home.window.1x2`, its parts | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | default, `ExteriorWall` |
 | `home.window.2x2` | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | builder: living rooms |
-| `home.window.small`, `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: bathrooms; landings |
+| `home.window.high`, `home.window.small`, `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: bathrooms; where nothing larger fits; landings |
 | `home.hatch.attic` | Front, 0.02 | 0.02 | back face, lining, leaf 0.03 | 0.25 | no | default, `FloorSlab` |
 | `home.hatch.floor` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.25 | no | builder: ladders and drops between storeys |
 | `home.secret.hatch` | Front, 0.04: the floor and rug on the leaf | 0 | back face, lining, leaf 0.04 | 0.25 | no | secret default, `FloorSlab` |
@@ -426,7 +427,7 @@ Other POI assets:
 | Step | Adds |
 |---|---|
 | P1.2 *(built)* | structure pieces, materials, graph markers, interior and bathroom doors, three windows with curtains and blinds |
-| P2.1 *(built)* | towel rails, radiators, lamps, contents of bathroom and WC |
+| P2.1 *(built)* | towel rails, radiators, lamps, contents of bathroom and WC, the bathroom's window under the ceiling |
 | P2.3 | contents of kitchen and bedroom, decor and clutter |
 | P2.4 | contents of living room and hall, doormats, the one-piece kitchenette of a bedsit |
 | P3 | contents of the other rooms of a block, also of the lobby and public corridors |

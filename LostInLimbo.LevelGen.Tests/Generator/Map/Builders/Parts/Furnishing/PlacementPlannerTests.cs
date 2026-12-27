@@ -325,7 +325,7 @@ public sealed class PlacementPlannerTests
       LilFacade? facade = null;
 
       // Act: A room with an outer wall; one cell high it has no door.
-      var run = Furnish(planner => (entries, facade) = (planner.Room.Entries, planner.Brief.Facades[0]), new(3, 4, height), seed, windows: EnWindowWish.Small);
+      var run = Furnish(planner => (entries, facade) = (planner.Room.Entries, planner.Brief.Facades[0]), new(3, 4, height), seed, windows: EnWindowWish.High);
 
       // Assert: One cell, at the wall across from the facade.
       var entry = Assert.Single(entries);

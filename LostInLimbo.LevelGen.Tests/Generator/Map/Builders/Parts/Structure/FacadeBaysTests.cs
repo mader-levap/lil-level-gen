@@ -126,6 +126,8 @@ public sealed class FacadeBaysTests
   [InlineData(3, "Narrow", "11+1 4+2")]
   [InlineData(2, "Small", "10+2 5+1")]
   [InlineData(3, "Small", "11+1 5+1")]
+  [InlineData(2, "High", "10+2 5+1")]
+  [InlineData(3, "High", "10+3 5+1")]
   public void Window_TakesTheMiddleOfItsBay(int width, string shape, string expected)
   {
     // Arrange: A room of three rows behind the whole bay.
@@ -144,14 +146,14 @@ public sealed class FacadeBaysTests
   [InlineData(2, 3, 4)]
   [InlineData(3, 4, 5)]
   [InlineData(8, 4, 5)]
-  public void Window_InALowRoom_StartsLower(int height, int? narrowRow, int smallRow)
+  public void Window_InALowRoom_StartsLower(int height, int? narrowRow, int highRow)
   {
     // Arrange: A room of a height, in a facade that goes on above it.
     var bay = Assert.Single(FacadeBays.InFrontOf(Facade(10, 3), Cells([.. Rect(10, 3, 3, height)])));
 
     // Act/Assert: Its first row, none when it needs more rows than there are.
     Assert.Equal(narrowRow, FacadeBays.Window(bay, EnWindowShape.Narrow).Select(rect => (int?)rect.MinV).SingleOrDefault());
-    Assert.Equal(smallRow, FacadeBays.Window(bay, EnWindowShape.Small).Single().MinV);
+    foreach (var shape in new[] { EnWindowShape.Small, EnWindowShape.High }) Assert.Equal(highRow, FacadeBays.Window(bay, shape).Single().MinV);
   }
 
   [Fact]
@@ -163,7 +165,7 @@ public sealed class FacadeBaysTests
 
     // Act/Assert: The middle cell of the wide one is still there; nothing fits the other.
     Assert.Equal(11, Assert.Single(FacadeBays.Window(bays[0], EnWindowShape.Narrow)).MinU);
-    foreach (var shape in new[] { EnWindowShape.Large, EnWindowShape.Row }) Assert.Empty(FacadeBays.Window(bays[0], shape));
+    foreach (var shape in new[] { EnWindowShape.Large, EnWindowShape.Row, EnWindowShape.High }) Assert.Empty(FacadeBays.Window(bays[0], shape));
     foreach (var shape in Enum.GetValues<EnWindowShape>()) Assert.Empty(FacadeBays.Window(bays[1], shape));
   }
 

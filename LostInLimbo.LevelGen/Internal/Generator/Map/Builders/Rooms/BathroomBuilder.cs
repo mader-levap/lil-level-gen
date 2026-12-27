@@ -39,7 +39,8 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <inheritdoc/>
   public override RoomDemand Demand(MapBuildContext context, DemandRequest request) => new()
   {
-    Smallest = BathroomFixtures.SmallestSize(context, request, true, Tuning), Preferred = UsualSize, Windows = EnWindowWish.Small,
+    Smallest = BathroomFixtures.SmallestSize(context, request, true, Tuning), Preferred = UsualSize,
+    Windows = EnWindowWish.High, WindowChance = Tuning.BathroomWindowChance,
   };
 
   /// <inheritdoc/>

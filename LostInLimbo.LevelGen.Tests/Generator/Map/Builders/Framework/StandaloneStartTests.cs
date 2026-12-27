@@ -15,6 +15,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Catalogs.Home;
@@ -234,6 +235,50 @@ public sealed class StandaloneStartTests
 
     // Assert: Every side comes up.
     Assert.Equal(4, doors.Count);
+  }
+
+  [Fact]
+  public void WindowChance_DecidesWhetherThereIsAFacade()
+  {
+    // Arrange: A room that wants windows, with a chance.
+    int CountFacades(float chance) => Enumerable.Range(0, Seeds).Count(seed =>
+    {
+      var demand = new RoomDemand { Preferred = new(4, 4, 3), Windows = EnWindowWish.Large, WindowChance = chance };
+      var run = Run(new EmptyRoomBuilder(["f.living"], demand), seed: seed);
+      var hasFacade = RoomOf(run).Facades.Count > 0;
+
+      // Assert: Never an outer wall without a window, nor the other way round.
+      Assert.Equal(hasFacade, run.World.Map.Openings.Any(opening => opening.Kind == EnOpeningKind.Window));
+      Assert.Equal(hasFacade, run.World.Map.Strings.Contains("wall.exterior"));
+      return hasFacade;
+    });
+
+    // Act/Assert: None, all, or some.
+    Assert.Equal(0, CountFacades(0f));
+    Assert.Equal(Seeds, CountFacades(1f));
+    Assert.InRange(CountFacades(0.5f), 1, Seeds - 1);
+  }
+
+  [Fact]
+  public void DrawWindows_DrawsOnlyWhenThereIsAChoice()
+  {
+    // Arrange: Windows for certain, none wanted, and an even chance.
+    var sure = new RoomDemand { Windows = EnWindowWish.Large };
+    var none = new RoomDemand { WindowChance = 0.5f };
+    var maybe = sure with { WindowChance = 0.5f };
+
+    // Act: Draw each, then a number, which shows whether the sequence has moved.
+    (RoomDemand Drawn, int Next) Draw(RoomDemand demand)
+    {
+      var random = new SeededRandom(5);
+      return (demand.DrawWindows(random), random.NextInt(1_000_000));
+    }
+    var untouched = new SeededRandom(5).NextInt(1_000_000);
+
+    // Assert: Other rooms are the same as without a chance.
+    Assert.Equal((sure, untouched), Draw(sure));
+    Assert.Equal((none, untouched), Draw(none));
+    Assert.NotEqual(untouched, Draw(maybe).Next);
   }
 
   [Fact]

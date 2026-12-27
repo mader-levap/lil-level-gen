@@ -31,29 +31,25 @@ internal static class FurnishedRoom
   private const float FloorThickness = 0.1f;
 
   /// <summary>Generate a room and collect its boxes.</summary>
-  /// <param name="builder">Registered name of its builder.</param>
-  /// <param name="size">Its size in cells.</param>
-  /// <param name="seed">Seed of the world.</param>
-  /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
-  /// <returns>The boxes; they may overlap.</returns>
-  /// <exception cref="ArgumentException">No builder has that name.</exception>
-  /// <exception cref="InvalidOperationException">The room can't be built.</exception>
-  public static IReadOnlyList<SceneBox> Boxes(string builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf) =>
-    MapBuilderRegistry.TryGet(builder, out var found) ? Boxes(found!, size, seed, colorOf)
-      : throw new ArgumentException($"No builder is called '{builder}'.", nameof(builder));
-
-  /// <summary>Generate a room and collect its boxes.</summary>
   /// <param name="builder">Its builder, perhaps with tuning of its own.</param>
   /// <param name="size">Its size in cells.</param>
   /// <param name="seed">Seed of the world.</param>
   /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
   /// <returns>The boxes; they may overlap. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
   /// <exception cref="InvalidOperationException">The room can't be built.</exception>
-  public static IReadOnlyList<SceneBox> Boxes(AMapBuilder builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf)
+  public static IReadOnlyList<SceneBox> Boxes(AMapBuilder builder, LilPoint size, long seed, Func<IReadOnlyList<string>, string?> colorOf) =>
+    Boxes(Generate(builder, size, seed), size, colorOf);
+
+  /// <summary>Collect the boxes of a room on a map.</summary>
+  /// <param name="map">The map; the room is in its only space, from the origin on.</param>
+  /// <param name="size">Size of the room in cells.</param>
+  /// <param name="colorOf">Color <c>#rrggbb</c> of a thing by the tags of its asset; null leaves it out.</param>
+  /// <returns>The boxes; they may overlap. Walls inside the room that don't reach its ceiling have a color of their own.</returns>
+  public static IReadOnlyList<SceneBox> Boxes(LilMap map, LilPoint size, Func<IReadOnlyList<string>, string?> colorOf)
   {
-    var map = Generate(builder, size, seed);
     var boxes = new List<SceneBox> { Box(new Vector3(0, 0, -FloorThickness), new Vector3(size.X, size.Y, 0), SceneFinish.Floor) };
     AddWalls(map, size, boxes);
+    AddOpenings(map, size, boxes);
     foreach (var entity in map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Prop))
     {
       var type = map.EntityTypes[entity.Type];
@@ -84,7 +80,7 @@ internal static class FurnishedRoom
     return world.Map;
   }
 
-  /// <summary>Add the walls, thickness and all, with doors and windows in their colors.</summary>
+  /// <summary>Add the walls, thickness and all, as if they had no doors and windows.</summary>
   private static void AddWalls(LilMap map, LilPoint size, List<SceneBox> boxes)
   {
     var space = map.Spaces[SpaceId - 1];
@@ -99,12 +95,28 @@ internal static class FurnishedRoom
         var min = new Vector3(place.Cell.X, place.Cell.Y, place.Cell.Z);
         var max = min + new Vector3(isX ? 0 : 1, isX ? 1 : 0, 1);
         var across = isX ? new Vector3(half, 0, 0) : new Vector3(0, half, 0);
-        // Seen from above, an opening shows through the wall over it.
         var isLow = cell.Z + 1 < size.Z && space.GetFace(FaceAddressing.FaceOf(cell with { Z = size.Z - 1 }, side).Face).BoundaryType == 0;
-        var finish = face.Opening == 0 ? isLow ? SceneFinish.Custom(LowWallColor) : SceneFinish.Wall
-          : map.Openings[face.Opening - 1].Kind == EnOpeningKind.Window ? "window" : "door";
-        boxes.Add(Box(min - across, max + across + (face.Opening == 0 ? Vector3.Zero : new Vector3(0, 0, size.Z)), finish));
+        boxes.Add(Box(min - across, max + across, isLow ? SceneFinish.Custom(LowWallColor) : SceneFinish.Wall));
       }
+  }
+
+  /// <summary>
+  /// Add the doors and windows in walls, as wide as their holes. A hole is often narrower than the cells it is cut in; the rest is wall.
+  /// </summary>
+  private static void AddOpenings(LilMap map, LilPoint size, List<SceneBox> boxes)
+  {
+    foreach (var opening in map.Openings.Where(opening => !opening.Removed && opening.Rect.Axis != EnDimension.Z))
+    {
+      var (rect, inset) = (opening.Rect, opening.Inset);
+      var half = map.BoundaryTypes[map.Spaces[SpaceId - 1].GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType].Thickness / 2;
+      var (minU, maxU) = (rect.MinU + inset.MinU, rect.MaxU - inset.MaxU);
+      // Above all walls: seen from above, an opening shows through the wall over it.
+      var (minZ, maxZ) = (size.Z, size.Z + rect.MaxV);
+      var (min, max) = rect.Axis == EnDimension.X
+        ? (new Vector3(rect.Plane - half, minU, minZ), new Vector3(rect.Plane + half, maxU, maxZ))
+        : (new Vector3(minU, rect.Plane - half, minZ), new Vector3(maxU, rect.Plane + half, maxZ));
+      boxes.Add(Box(min, max, opening.Kind == EnOpeningKind.Window ? "window" : "door"));
+    }
   }
 
   /// <summary>A box of one finish.</summary>

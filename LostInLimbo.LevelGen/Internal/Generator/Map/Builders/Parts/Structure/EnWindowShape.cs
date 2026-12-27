@@ -14,4 +14,7 @@ internal enum EnWindowShape : byte
 
   /// <summary>One window in the same cells as a narrow one, but only one row high, in the room's third row.</summary>
   Small = 3,
+
+  /// <summary>One window in all cells of the bay, but only one row high, in the room's third row.</summary>
+  High = 4,
 }

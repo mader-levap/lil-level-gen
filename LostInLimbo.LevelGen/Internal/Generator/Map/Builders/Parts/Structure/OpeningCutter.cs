@@ -48,6 +48,9 @@ internal static class OpeningCutter
   /// <summary>Tag of windows smaller than a cell.</summary>
   private const string SmallWindowTag = "t.window.small";
 
+  /// <summary>Tag of low, wide windows for the place right under a ceiling.</summary>
+  private const string HighWindowTag = "t.window.high";
+
   #region Doors
 
   /// <summary>
@@ -218,7 +221,7 @@ internal static class OpeningCutter
   #region Windows
 
   /// <summary>
-  /// Cut the windows an area wants into the bays of the facades in front of it, one per bay, or only one when it wants small ones.
+  /// Cut the windows an area wants into the bays of the facades in front of it, one per bay, or only one when it wants a high one.
   /// They look the same as far as they fit: where one doesn't, a smaller one takes its place, or none.
   /// </summary>
   /// <remarks>
@@ -241,8 +244,8 @@ internal static class OpeningCutter
 
     var bays = area.Facades.SelectMany(facade => FacadeBays.InFrontOf(facade, area.Cells)).ToList();
     if (bays.Count == 0) return [];
-    var isSmall = demand.Windows == EnWindowWish.Small;
-    if (isSmall) context.Random.Shuffle(bays);
+    var isOnlyOne = demand.Windows == EnWindowWish.High;
+    if (isOnlyOne) context.Random.Shuffle(bays);
 
     var windows = new List<IReadOnlyList<LilOpeningSpec>>();
     var kinds = KindsFor(demand.Windows, context.Random, tuning);
@@ -250,7 +253,7 @@ internal static class OpeningCutter
     {
       if (kinds.Select(kind => kind.At(context, area.Area.SpaceId, bay)).FirstOrDefault(row => row is not null) is not { } row) continue;
       windows.Add(row);
-      if (isSmall) break;
+      if (isOnlyOne) break;
     }
     if (windows.Count == 0) return [];
 
@@ -269,10 +272,12 @@ internal static class OpeningCutter
   /// <summary>The windows to try for a wish, the wanted ones first.</summary>
   private static IReadOnlyList<WindowKind> KindsFor(EnWindowWish wish, SeededRandom random, MapBuilderTuning tuning)
   {
-    var small = new WindowKind(EnWindowShape.Small, SmallWindowTag);
-    if (wish == EnWindowWish.Small) return [small, new WindowKind(EnWindowShape.Small, null)];
+    if (wish == EnWindowWish.High) return [new WindowKind(EnWindowShape.High, HighWindowTag), new WindowKind(EnWindowShape.High, null)];
 
-    var kinds = new List<WindowKind> { new(EnWindowShape.Narrow, NarrowWindowTag), small, new(EnWindowShape.Narrow, null) };
+    var kinds = new List<WindowKind>
+    {
+      new(EnWindowShape.Narrow, NarrowWindowTag), new(EnWindowShape.Small, SmallWindowTag), new(EnWindowShape.Narrow, null),
+    };
     if (wish == EnWindowWish.Large)
     {
       kinds.Insert(0, new WindowKind(EnWindowShape.Row, NarrowWindowTag));
@@ -314,12 +319,13 @@ internal static class OpeningCutter
       {
         if (rects.Count > 1 && context.Catalog.Assets.Assets[assetKey].Parts is null) return null;
         var row = new List<LilOpeningSpec>(rects.Count);
+        EnOpeningAlign? alignV = shape == EnWindowShape.High ? EnOpeningAlign.Max : null; // right under the ceiling
         for (var index = 0; index < rects.Count; index++)
         {
           var joined = JoinedAt(index, rects.Count);
           var align = OpeningPlacing.AlignToward(joined);
-          if (OpeningPlacing.Fit(map, context.Catalog, spaceId, rects[index], EnOpeningKind.Window, assetKey, front, joined, align)
-            is not { } window) return null;
+          if (OpeningPlacing.Fit(map, context.Catalog, spaceId, rects[index], EnOpeningKind.Window, assetKey, front, joined, align,
+            alignV: alignV) is not { } window) return null;
           row.Add(window);
         }
         return row;

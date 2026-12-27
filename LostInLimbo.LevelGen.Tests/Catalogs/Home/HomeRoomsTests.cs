@@ -26,7 +26,7 @@ public sealed class HomeRoomsTests
   #region The flat
 
   /// <summary>Ids of the openings, in the order they are cut. The first four take the default asset of their place.</summary>
-  private const int LivingDoor = 1, BathDoor = 2, RowMin = 3, RowMax = 4, LargeWindow = 5, SmallWindow = 6;
+  private const int LivingDoor = 1, BathDoor = 2, RowMin = 3, RowMax = 4, LargeWindow = 5, HighWindow = 6;
 
   /// <summary>Height of the storey and size of the rooms along Y, cells.</summary>
   private const int Height = 3, Depth = 4;
@@ -36,7 +36,7 @@ public sealed class HomeRoomsTests
 
   /// <summary>
   /// A storey with a living room, a hall and a bathroom side by side: outer walls around, partitions between them, a door in each partition
-  /// (the bathroom's with a lock marker), two joined windows with curtains, a large and a small window, and the start's marker.
+  /// (the bathroom's with a lock marker), two joined windows with curtains, a large window and one under the ceiling, and the start's marker.
   /// </summary>
   private static LevelMapEditor Flat()
   {
@@ -64,7 +64,7 @@ public sealed class HomeRoomsTests
     AddWindow(editor, 2, 1, 2, "home.window.1x2", new JoinedSides(Min: true, Max: false), "home.dress.curtains");
     OpeningPlacing.Join(editor, RowMin, RowMax);
     AddWindow(editor, 4, 1, 2, "home.window.2x2", default, "home.dress.blinds", sizeU: 2);
-    AddWindow(editor, 7, 2, 1, "home.window.small", default, null);
+    AddWindow(editor, 6, 2, 1, "home.window.high", default, null, sizeU: 3);
 
     editor.AddEntity(new LilEntitySpec
     {
@@ -159,7 +159,7 @@ public sealed class HomeRoomsTests
     AssertHas(RowMin, "home.window.1x2.right", "home.window.1x2.sill", "home.dress.curtains");
     AssertHas(RowMax, "home.window.1x2.left", "home.window.1x2.sill", "home.dress.curtains");
     AssertHas(LargeWindow, "home.window.2x2", "home.window.2x2.sill", "home.dress.blinds");
-    AssertHas(SmallWindow, "home.window.small");
+    AssertHas(HighWindow, "home.window.high");
   }
 
   [Fact]

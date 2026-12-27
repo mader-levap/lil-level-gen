@@ -21,7 +21,8 @@ Builders turn this into tuning records (`UNDERTAKING_05.md`, Framework, Tuning).
 | Bay | 2 or 3 cells of a facade | holds one window or a balcony, or stays plain wall |
 | Narrow window | rows 1–2 | 0.84 m wide with its frame, centred in its bay; sill about 0.9–1.0 m |
 | Large window | rows 1–2 | 1.7 m wide with its frame, centred in its bay |
-| Small window (bathroom) | 1 × 1 face, row 2 | |
+| High window (bathroom) | row 2, all cells of its bay | 1.32 × 0.47 m with its frame, centred in its bay, right under the ceiling *(2026-12-27)* |
+| Small window | 1 × 1 face, row 2 | only where no larger window fits |
 | Stair rise per storey | 3 m | 17 risers × ~0.18 m, treads ~0.28 m |
 
 ## Buildings
@@ -117,7 +118,7 @@ These are normal rules (`UNDERTAKING_05.md`, decision 16): they describe a sane 
 
 ## Windows
 
-Windows are cut by the builder that creates the area behind them, into the building's bays (`UNDERTAKING_05.md`, decision 9). Which ones a room wants is the answer of its builder (`Demand`: none, small, narrow or large).
+Windows are cut by the builder that creates the area behind them, into the building's bays (`UNDERTAKING_05.md`, decision 9). Which ones a room wants is the answer of its builder (`Demand`: none, high, narrow or large) and how likely.
 
 Dressing (`UNDERTAKING_05.md`, Opening dressing): curtains or blinds in living rooms and bedrooms, blinds in kitchens, none in bathrooms, external roller shutters on soviet and modern blocks.
 
@@ -126,7 +127,7 @@ Dressing (`UNDERTAKING_05.md`, Opening dressing): curtains or blinds in living r
 | Living room, salon, dining room, conservatory | large, or two or more narrow ones |
 | Bedroom, study, library | narrow, at least one |
 | Kitchen | one narrow; an internal kitchen in a small block flat gets a vent instead, which nobody can pass |
-| Bathroom | none, or one small (row 2) on an exterior wall |
+| Bathroom | usually none, even at an outer wall; in 15% one high window *(2026-12-27)*. The layout doesn't look for an outer wall for it |
 | WC, hall, storage, utility, cellar | none. Cellar windows may come with outdoor spaces: now there is no ground outside, so no light wells |
 | Stairwell | one per flight on the facade, at the half landing: rows 2–3 of the storey the flight starts from |
 | Attic | gable windows; skylights later (`Window` in a roof slab) |

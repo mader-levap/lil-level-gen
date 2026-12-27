@@ -11,14 +11,14 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Structure;
 /// <summary>Divides facades into bays, and finds the cells a window takes in one. Deterministic.</summary>
 internal static class FacadeBays
 {
-  /// <summary>Rows of a window, except for a small one.</summary>
+  /// <summary>Rows of a window, except for a small or a high one.</summary>
   private const int WindowRows = 2;
 
   /// <summary>Row above the floor in which a window starts when the room is high enough.</summary>
   private const int WindowRow = 1;
 
-  /// <summary>The same for a small window.</summary>
-  private const int SmallWindowRow = 2;
+  /// <summary>The same for a small or a high window.</summary>
+  private const int HighWindowRow = 2;
 
   /// <summary>Divide a wall into bays at random.</summary>
   /// <param name="length">Length of the wall in cells; at least 1.</param>
@@ -73,7 +73,7 @@ internal static class FacadeBays
 
   /// <summary>
   /// The faces of a window in a bay, so that it stands in the middle of the bay. A window starts one row above the area's floor, a
-  /// small one two rows; both lower where the area isn't high enough.
+  /// small or a high one two rows; all lower where the area isn't high enough.
   /// </summary>
   /// <param name="bay">The bay.</param>
   /// <param name="shape">What it takes of the bay.</param>
@@ -87,8 +87,9 @@ internal static class FacadeBays
     if (bay is null) throw new ArgumentNullException(nameof(bay));
 
     // The middle of 3 cells is one cell; that of 2 lies between them, so a window there needs both.
-    var (first, count) = shape is EnWindowShape.Large or EnWindowShape.Row || bay.Columns.Count % 2 == 0 ? (0, bay.Columns.Count) : (bay.Columns.Count / 2, 1);
-    var (rows, row) = shape == EnWindowShape.Small ? (1, SmallWindowRow) : (WindowRows, WindowRow);
+    var isWholeBay = shape is EnWindowShape.Large or EnWindowShape.Row or EnWindowShape.High || bay.Columns.Count % 2 == 0;
+    var (first, count) = isWholeBay ? (0, bay.Columns.Count) : (bay.Columns.Count / 2, 1);
+    var (rows, row) = shape is EnWindowShape.Small or EnWindowShape.High ? (1, HighWindowRow) : (WindowRows, WindowRow);
     var columns = bay.Columns.Skip(first).Take(count).ToList();
     var (floor, height) = (columns[0].Floor, columns.Min(column => column.Height));
     if (height < rows || columns.Any(column => column.Floor != floor)) return [];

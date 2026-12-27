@@ -1,3 +1,4 @@
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
@@ -58,6 +59,39 @@ public sealed class BathroomBuilderTests
 
     // Assert: What a bathroom can do without is there in some.
     Assert.All(extras, extra => Assert.True(extra.Value is > Seeds / 5 and < Seeds * 9 / 10, $"{extra.Key}: {extra.Value} of {Seeds}."));
+  }
+
+  [Fact]
+  public void Bathroom_RarelyHasAWindow_ToiletNever()
+  {
+    const int rooms = 400;
+    int CountWindows(RoomBuilder builder) => Enumerable.Range(0, rooms).Count(seed =>
+      RoomRun.Of(builder, new(2, 3, 3), seed, steps: 1).Map.Openings.Any(opening => opening.Kind == EnOpeningKind.Window));
+
+    // Act/Assert: About as many as the chance says.
+    var share = CountWindows(Bathroom) / (float)rooms;
+    Assert.True(MathF.Abs(share - RoomTuning.Default.BathroomWindowChance) < 0.05f, $"{share:P0} of the bathrooms have a window.");
+    Assert.Equal(0, CountWindows(new ToiletBuilder(RoomTuning.Default)));
+  }
+
+  [Fact]
+  public void Bathroom_WithAWindow_HasAllItNeeds()
+  {
+    // Arrange: Bathrooms that always get one.
+    var builder = new BathroomBuilder(RoomTuning.Default with { BathroomWindowChance = 1f });
+    foreach (var size in new LilPoint[] { new(2, 2, 3), new(2, 3, 3), new(3, 4, 3) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: Build it.
+        var what = $"{size}, seed {seed}";
+        var run = RoomRun.Of(builder, size, seed).AssertSound(what);
+
+        // Assert: One window under the ceiling, a full set of fixtures, and nothing in the way of the mirror.
+        var window = Assert.Single(run.Map.Openings, opening => opening.Kind == EnOpeningKind.Window);
+        Assert.Equal("home.window.high", run.Map.Strings[window.Asset]);
+        Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} left out.");
+        Assert.True(run.With("t.mirror").Count == 1, $"{what}: {run.Describe()}");
+      }
   }
 
   [Fact]

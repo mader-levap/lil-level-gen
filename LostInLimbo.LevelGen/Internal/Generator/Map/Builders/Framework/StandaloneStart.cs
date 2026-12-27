@@ -34,8 +34,8 @@ internal static class StandaloneStart
   /// </summary>
   /// <remarks>
   /// <para>
-  /// A room that wants windows has an outer wall on one side and its entrance on the opposite one. All its other walls are inner
-  /// walls, as between two rooms. The outer wall is a facade of the area, with bays.
+  /// A room that gets windows (<see cref="RoomDemand.WindowChance"/>) has an outer wall on one side and its entrance on
+  /// the opposite one. All its other walls are inner walls, as between two rooms. The outer wall is a facade of the area, with bays.
   /// </para>
   /// <para>
   /// The room ignores the level graph unless <see cref="CnfMapStart.UseGraph"/> says otherwise. It can hold one node, so with more
@@ -69,7 +69,8 @@ internal static class StandaloneStart
       context.Fail("The style has no theme to start with.");
       return null;
     }
-    var demand = builder.Demand(context, new DemandRequest { NodeIds = nodes.Select(node => node.Id).ToArray(), Path = path, Tags = allTags });
+    var request = new DemandRequest { NodeIds = nodes.Select(node => node.Id).ToArray(), Path = path, Tags = allTags };
+    var demand = builder.Demand(context, request).DrawWindows(context.Random);
     var box = new LilBox(default, start.Size ?? demand.Preferred ?? demand.Smallest ?? tuning.FallbackRoomSize);
     var id = AddRoot(context, builder, path, allTags, nodes, box);
 

@@ -21,7 +21,7 @@ public static class OpeningCutterTests
 {
   /// <summary>Keys of home's openings.</summary>
   private const string InteriorDoor = "home.door.interior", BathroomDoor = "home.door.bathroom",
-    Large = "home.window.2x2", Narrow = "home.window.1x2", Small = "home.window.small";
+    Large = "home.window.2x2", Narrow = "home.window.1x2", High = "home.window.high";
 
   /// <summary>Seeds of tests that draw.</summary>
   private const int Seeds = 30;
@@ -523,17 +523,36 @@ public static class OpeningCutterTests
     }
 
     [Fact]
-    public void SmallWindow_ComesOnce_InAnyBay()
+    public void HighWindow_ComesOnce_InAnyBay()
     {
       // Act: Cut the window of a bathroom with three bays, with many seeds.
       var texts = Enumerable.Range(0, Seeds).Select(seed =>
       {
         var scene = Room(7, seed: seed);
-        return Text(scene, Cut(scene, EnWindowWish.Small, [2, 3, 2]));
+        return Text(scene, Cut(scene, EnWindowWish.High, [2, 3, 2]));
       }).ToHashSet();
 
-      // Assert: One small window in the third row, in the middle of a bay; each bay comes up.
-      Assert.Equal(["small 0+2 2+1", "small 3+1 2+1", "small 5+2 2+1"], texts.Order(StringComparer.Ordinal));
+      // Assert: One window in the third row, over a whole bay; each bay comes up.
+      Assert.Equal(["high 0+2 2+1", "high 2+3 2+1", "high 5+2 2+1"], texts.Order(StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void HighWindow_IsRightUnderTheCeiling(int height)
+    {
+      // Arrange: A room up to one storey high.
+      var scene = Room(3, height);
+
+      // Act: Cut its window.
+      var window = Assert.Single(Cut(scene, EnWindowWish.High, [3]));
+
+      // Assert: Its frame touches the slab, and the wall is all below it.
+      var frame = scene.Catalog.Assets.Assets[High].Frame!.Value.MaxV;
+      var slab = scene.Catalog.Assets.BoundaryTypes["slab.roof"].Thickness / 2;
+      Assert.True(MathF.Abs(window.Inset.MaxV - frame - slab) < 0.001f, $"The window ends {window.Inset.MaxV} m below the plane of the ceiling.");
+      Assert.Equal(height, window.Rect.MaxV);
     }
 
     [Fact]
@@ -602,7 +621,7 @@ public static class OpeningCutterTests
     [MemberData(nameof(WallPairs))]
     public void Windows_FitBetweenAnyWalls(string atMin, string atMax)
     {
-      foreach (var wish in new[] { EnWindowWish.Small, EnWindowWish.Narrow, EnWindowWish.Large })
+      foreach (var wish in new[] { EnWindowWish.High, EnWindowWish.Narrow, EnWindowWish.Large })
         foreach (var rowChance in new[] { 0f, 1f })
           foreach (var bay in new[] { 2, 3 })
           {
@@ -613,7 +632,7 @@ public static class OpeningCutterTests
             var windows = Cut(scene, wish, [bay], rowChance);
 
             // Assert: It has what it wants.
-            var expected = wish == EnWindowWish.Small ? Small : wish == EnWindowWish.Large && rowChance == 0f ? Large : Narrow;
+            var expected = wish == EnWindowWish.High ? High : wish == EnWindowWish.Large && rowChance == 0f ? Large : Narrow;
             Assert.True(windows.Count > 0, $"No window for {wish} in a bay of {bay}.");
             Assert.All(windows, window => Assert.Equal(expected, scene.Key(window.Asset)));
             scene.AssertValid();
@@ -621,13 +640,13 @@ public static class OpeningCutterTests
     }
 
     [Theory]
-    [InlineData(1, 0f, "", "", "")]
-    [InlineData(2, 0f, "2x2 0+2 0+2", "1x2 0+2 0+2", "small 0+2 1+1")]
-    [InlineData(2, 1f, "1x2 0+1 0+2, 1x2 1+1 0+2", "1x2 0+2 0+2", "small 0+2 1+1")]
-    [InlineData(8, 0f, "2x2 0+2 1+2", "1x2 0+2 1+2", "small 0+2 2+1")]
-    public void Windows_InRoomsOfAnyHeight_StandLowerOrAreLeftOut(int height, float rowChance, string large, string narrow, string small)
+    [InlineData(1, 0f, "", "", "high 0+2 0+1")]
+    [InlineData(2, 0f, "2x2 0+2 0+2", "1x2 0+2 0+2", "high 0+2 1+1")]
+    [InlineData(2, 1f, "1x2 0+1 0+2, 1x2 1+1 0+2", "1x2 0+2 0+2", "high 0+2 1+1")]
+    [InlineData(8, 0f, "2x2 0+2 1+2", "1x2 0+2 1+2", "high 0+2 2+1")]
+    public void Windows_InRoomsOfAnyHeight_StandLowerOrAreLeftOut(int height, float rowChance, string large, string narrow, string high)
     {
-      foreach (var (wish, expected) in new[] { (EnWindowWish.Large, large), (EnWindowWish.Narrow, narrow), (EnWindowWish.Small, small) })
+      foreach (var (wish, expected) in new[] { (EnWindowWish.Large, large), (EnWindowWish.Narrow, narrow), (EnWindowWish.High, high) })
       {
         // Act: Cut the window of a room with one bay.
         var scene = Room(2, height);

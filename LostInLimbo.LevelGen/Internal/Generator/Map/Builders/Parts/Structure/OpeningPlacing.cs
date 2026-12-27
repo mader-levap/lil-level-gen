@@ -32,17 +32,19 @@ internal static class OpeningPlacing
   /// <param name="joined">Sides on which it is joined to others.</param>
   /// <param name="alignU">Where it stands along U.</param>
   /// <param name="isMirrored">Whether the asset's mirrored twin is used.</param>
+  /// <param name="alignV">Where it stands along V; null for the usual place of its kind.</param>
   /// <returns>The opening; null when the asset doesn't fit.</returns>
   /// <exception cref="ArgumentException">The catalog has no such opening asset.</exception>
   public static LilOpeningSpec? Fit(LilMap map, ThmCatalog catalog, int spaceId, LilFaceRect rect, EnOpeningKind kind, string assetKey, EnFaceSide front,
-    JoinedSides joined = default, EnOpeningAlign alignU = EnOpeningAlign.Middle, bool isMirrored = false)
+    JoinedSides joined = default, EnOpeningAlign alignU = EnOpeningAlign.Middle, bool isMirrored = false,
+    EnOpeningAlign? alignV = null)
   {
     var (space, assets) = (map.Spaces[spaceId - 1], catalog.Assets.Assets);
     var isTurned = PanelFrame.IsTurned(rect.Axis, front);
     var asset = CatalogEntries.Find(catalog, OpeningParts.Standing(assets, assetKey, joined, isTurned, isMirrored), EnThmAssetKind.Opening);
     var boundary = map.BoundaryTypes[space.GetFace(rect.GetFace(rect.MinU, rect.MinV)).BoundaryType];
     var slot = new OpeningSlot(kind, boundary.Kind, boundary.Thickness, rect.SizeU, rect.SizeV, OpeningMargins.Of(map, space, rect, kind));
-    if (OpeningFit.Place(assets, asset, slot, alignU, turned: isTurned) is not { } inset) return null;
+    if (OpeningFit.Place(assets, asset, slot, alignU, alignV, isTurned) is not { } inset) return null;
     return new LilOpeningSpec
     {
       SpaceId = spaceId, Rect = rect, Kind = kind, Inset = inset, FrameProtrusion = asset.FrameProtrusion, PassableFrom = EnOpeningPass.Both,

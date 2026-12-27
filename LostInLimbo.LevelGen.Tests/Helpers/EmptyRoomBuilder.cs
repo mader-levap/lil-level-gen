@@ -14,9 +14,9 @@ internal sealed class EmptyRoomBuilder(IReadOnlyList<string> tags, RoomDemand de
   public static EmptyRoomBuilder Living { get; } =
     new(["f.living", "s.room"], new RoomDemand { Preferred = new(4, 5, 3), Windows = EnWindowWish.Large, WindowDressing = ["t.curtains", "t.blinds"] });
 
-  /// <summary>A bathroom with a small, bare window.</summary>
+  /// <summary>A bathroom with a bare window under the ceiling.</summary>
   public static EmptyRoomBuilder Bathroom { get; } =
-    new(["f.bathroom", "s.room"], new RoomDemand { Smallest = new(2, 2, 3), Preferred = new(2, 3, 3), Windows = EnWindowWish.Small });
+    new(["f.bathroom", "s.room"], new RoomDemand { Smallest = new(2, 2, 3), Preferred = new(2, 3, 3), Windows = EnWindowWish.High });
 
   /// <summary>The last question it was asked.</summary>
   public DemandRequest? Asked { get; private set; }

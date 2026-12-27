@@ -15,8 +15,8 @@ public sealed class HomeOpeningSlotsTests
   /// <summary>Keys of the walls, none for an open side.</summary>
   private const string None = "", Partition = "wall.partition", Party = "wall.party", Exterior = "wall.exterior";
 
-  /// <summary>Height of a storey, cells; rows of a tall window; row of the small one.</summary>
-  private const int StoreyHeight = 3, TallWindowHeight = 2, SmallWindowHeight = 1;
+  /// <summary>Height of a storey, cells; rows of a tall window; row of the small and the high one.</summary>
+  private const int StoreyHeight = 3, TallWindowHeight = 2, LowWindowHeight = 1;
 
   /// <summary>Every pair of walls beside an opening, and whether a door and a narrow window have room between them in one cell.</summary>
   public static TheoryData<string, string, bool> WallPairs => new()
@@ -66,10 +66,11 @@ public sealed class HomeOpeningSlotsTests
     // Arrange: The two upper rows of a storey, under a roof.
     bool FitsUnderRoof(string key, int width, int height) => Fits(key, EnOpeningKind.Window, Exterior, width, height, left, right, 0f, HalfOf("slab.roof"));
 
-    // Act/Assert: The large one fits between any two walls, the others in one cell only where a door does.
+    // Act/Assert: The large and the high one fit between any two walls, the others in one cell only where a door does.
     Assert.True(FitsUnderRoof("home.window.2x2", 2, TallWindowHeight), "The large window doesn't fit.");
+    Assert.True(FitsUnderRoof("home.window.high", 2, LowWindowHeight), "The window under the ceiling doesn't fit.");
     Assert.Equal(hasRoom, FitsUnderRoof("home.window.1x2", 1, TallWindowHeight));
-    if (hasRoom) Assert.True(FitsUnderRoof("home.window.small", 1, SmallWindowHeight), "The small window doesn't fit.");
+    if (hasRoom) Assert.True(FitsUnderRoof("home.window.small", 1, LowWindowHeight), "The small window doesn't fit.");
   }
 
   [Theory]

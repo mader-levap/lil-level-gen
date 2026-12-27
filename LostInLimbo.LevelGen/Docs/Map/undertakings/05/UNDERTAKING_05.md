@@ -225,7 +225,7 @@ Resources:
    - Storeys are 3 cells high (mansion ground storeys 4).
    - Slabs and walls are centred on their planes (D1); thicknesses are in `pages/home-assets.md`.
    - Doorways are 1 × 3 faces (double doors 2 × 3), as 04 predicted.
-   - Windows sit in rows 1–2 (a 1 × 1 bathroom window in row 2).
+   - Windows sit in rows 1–2 (a bathroom's low, wide one only in row 2, right under the ceiling).
    - **The building stores its facades** *(2026-12-26)*: a list on its `LilMapArea`, one entry per straight outer wall: position, direction, bay pattern.
      - An entry (`LilFacade`, built 2026-12-27) holds the faces of the wall (`Rect`, so its height too), the outer side (`Front`) and the bay widths along U (`Bays`).
      - Together the entries describe the building's outline, also one with wings or an attached garage. A lower part is an entry of its own. Entries of one area don't overlap.
@@ -240,13 +240,14 @@ Resources:
    - **Windows are centred in their bay** by being narrower than their cells:
      - the large window (1.7 m with its frame) takes all cells of its bay, 2 or 3;
      - the narrow window (0.84 m) takes both cells of a 2-cell bay, or the middle cell of a 3-cell bay;
-     - joined narrow windows fill a whole bay.
+     - joined narrow windows fill a whole bay;
+     - the high window of a bathroom (1.32 m) takes all cells of its bay.
    - A window is allowed when the cells it takes lie in one room. A room of 3 cells or more can then always have one; a room of 2 cells can at most positions, and the layout avoids the others for rooms that need a window.
    - **Windows are cut by the builder that creates the area behind them**, in the same step, into the building's bays (W3) *(decided 2026-12-14, open question 6)*:
      - flats and house storeys, for their rooms;
      - the block storey builder, for public corridors and the lobby;
      - `core.stairs`, for the half landings;
-     - the room's builder says which windows it wants (`Demand`: none, small, narrow or large; `pages/home-program.md`, Windows);
+     - the room's builder says which windows it wants (`Demand`: none, high, narrow or large, and how likely; `pages/home-program.md`, Windows);
      - a partition prefers bay boundaries.
    - **Sealed space gets closed windows.** The builder that seals an area cuts windows into its bays with closed dressing (tag `g.sealed`: a lowered roller shutter on the front, or drawn curtains on the back; see Opening dressing), so facades seen from balconies look lived-in and nothing inside shows.
    - Why not the building cutting every window up front:
@@ -443,10 +444,10 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - **Joined windows:** the cutter first decides which neighbours join, since a joined window is another part, with another clear size and inset. A row shares its asset, `Front`, `Mirrored` and dressings, and is linked with `Joined`.
   - **Clearances** are linked to the opening with `Bound`, so they go when it goes. There is none on a side that is void.
   - **Windows** *(built 2026-12-27)*. `FacadeBays` says which faces a window takes in a bay, the cutter which asset:
-    - every bay with the room behind it gets a window; a room that wants a small one gets only one, in a bay drawn by seed;
+    - every bay with the room behind it gets a window; a room that wants a high one gets only one, in a bay drawn by seed;
     - large windows or rows of joined narrow ones: drawn once per room, so its windows match (chance of a row: `MapBuilderTuning.WindowRowChance`, first value 0.3). Their asset and dressing are the same in the whole room too;
-    - what doesn't fit becomes smaller: large, joined row, narrow, small, none. So low rooms and bays cut off by a partition work too;
-    - a window starts 1 row above the room's own floor, a small one 2 rows; less in low rooms;
+    - what doesn't fit becomes smaller: large, joined row, narrow, small, none. A high one that doesn't fit is left out. So low rooms and bays cut off by a partition work too;
+    - a window starts 1 row above the room's own floor, a small or a high one 2 rows; less in low rooms. A high one touches the ceiling of a normal storey; in a higher room it stays in the same row, in line with the other windows of the facade *(2026-12-27)*;
     - a wall with something solid or an enclosed area in front of it gets no window;
     - a catalog without a window of the wanted tag gives the default window of the place.
   - *(Built 2026-12-27)* A **secret passage** is refused until its doors come (P4.3).
@@ -466,7 +467,9 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - Besides passages, a feature that already stands in the area pins its cells. They come in two lists, each of which lies in exactly one slot *(2026-12-27)*: the foot (the feature's box and the cells it is climbed from, for a ladder the one in front of it) and the arrival cells. An area over two storeys may give them to two slots.
 - **Demand** *(built 2026-12-27)*. `AMapBuilder.Demand(context, request)` is a sizing query:
   - input: nodes, a path and tags;
-  - output: the smallest and the preferred box of a normal result, and which windows a room wants (none, small, narrow or large), with tags of what may hang on them (`t.curtains`, `t.blinds`; *2026-12-27*). One of them is drawn per room; without tags the windows stay bare.
+  - output: the smallest and the preferred box of a normal result, and which windows a room wants (none, high, narrow or large), with tags of what may hang on them (`t.curtains`, `t.blinds`; *2026-12-27*). One of them is drawn per room; without tags the windows stay bare.
+
+  - **`WindowChance`** *(2026-12-27)*: how likely the room gets its windows at all, 1 unless said otherwise. `Demand` draws nothing itself, since parents may ask it several times. Whoever creates the room draws once (`RoomDemand.DrawWindows`). A bathroom has 0.15 (`RoomTuning.BathroomWindowChance`), so a flat's layout doesn't look for an outer wall for it; when it lies at one anyway, the chance decides.
 
   Parents size their slots with it and cut the windows it asks for, and `BuildRoot` sizes a standalone start with it. The smallest box is no limit: decision 17. The default is "any box, no windows".
 - **Standalone start.** `StandaloneStart` is the shared part of every `BuildRoot`:
@@ -476,7 +479,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 
     | Start | Walls |
     |---|---|
-    | room | a facade opposite the entrance if it wants a window; the others are partitions |
+    | room | a facade opposite the entrance if it gets a window; the others are partitions |
     | flat | a facade opposite the entrance, by seed also a second one (a corner flat); the others are party walls |
     | storey, core | facades on all sides |
     | building | writes its own (W1) |
@@ -1459,3 +1462,6 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - repeating furniture comes in three ways, drawn per room;
   - dividing walls mostly in filled rooms;
   - large means 5 times the usual area, and at least 26 m².
+- 2026-12-27: windows of bathrooms changed by the user, after looking at the picture `furnished-rooms`:
+  - rare: 15% of bathrooms, where every one at an outer wall had one before;
+  - a kind of their own: low, wide and right under the ceiling (`home.window.high`). The small square one stays for rooms where no larger one fits.
