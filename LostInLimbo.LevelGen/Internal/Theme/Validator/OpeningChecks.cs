@@ -9,8 +9,8 @@ using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
+using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
-using LostInLimbo.LevelGen.Internal.Serialization;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
 using static System.FormattableString;
 
@@ -52,6 +52,8 @@ internal static class OpeningChecks
         case EnThmAssetKind.Dressing:
           if (asset.Fits is { Dresses.Count: 0 }) checks.Error(EnIssueCode.CatalogAssetFitsInvalid, path, "Fits names no opening kind to dress.");
           if (asset.Anchor is { } anchor && !IsFraction(anchor)) ReportAnchor(checks, path, "Anchor", anchor);
+          if (OpeningParts.DressingDepth(asset) is var depth && depth >= MapRules.MaxDressingDepth)
+            ReportSize(checks, path, Text($"it stands out {depth} m of the wall, but a dressing must stay below {MapRules.MaxDressingDepth} m"));
           CheckParts(checks, path, asset);
           CheckMirror(checks, path, key, asset);
           break;

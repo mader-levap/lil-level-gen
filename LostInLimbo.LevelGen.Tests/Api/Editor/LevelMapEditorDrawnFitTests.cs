@@ -244,6 +244,45 @@ public sealed class LevelMapEditorDrawnFitTests
     }
 
     [Theory]
+    [InlineData(EnFaceSide.A, 0.1f, 0f, true)]   // the dressing 0.075 m from the post
+    [InlineData(EnFaceSide.A, 0.05f, 0f, false)] // 0.125 m from it
+    [InlineData(EnFaceSide.A, 0.01f, 0f, false)] // less than the frame, which counts then
+    [InlineData(EnFaceSide.A, 0f, 0.4f, false)]  // on the other side of the wall
+    [InlineData(EnFaceSide.B, 0f, 0.1f, true)]   // the window turned round
+    [InlineData(EnFaceSide.B, 0.4f, 0f, false)]
+    public void BodyInFrontOfADressing_BlocksTheWindow_WhenItIsDrawnNearIt(EnFaceSide front, float frontDepth, float backDepth, bool blocks)
+    {
+      // Arrange: A 0.5 m post on side A of the wall, 0.25 m from its plane, so 0.175 m from the wall's surface; the window with dressings
+      // of some depth.
+      var editor = WithWindow();
+      var post = AddBox(editor, 0.5f, 1.8f);
+      var window = editor.Map.Openings[0];
+      (window.Front, window.DressingFrontDepth, window.DressingBackDepth) = (front, frontDepth, backDepth);
+      window.DressingFront = window.DressingBack = editor.Intern("test.dressing");
+
+      // Act: Ask about the post.
+      var issues = editor.FindEntityConflicts(Grid(post, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Assert: Refused only when it stands against the dressing.
+      Assert.True(blocks ? IsCoveredWindow(issues) : issues.Count == 0, $"Front {front}, depths {frontDepth} and {backDepth}: {Describe(issues)}.");
+    }
+
+    [Fact]
+    public void BodyBesideADeepDressing_IsAllowed()
+    {
+      // Arrange: The window with a deep dressing in the next column.
+      var editor = WithWindow(column: 0);
+      var post = AddBox(editor, 0.5f, 1.8f);
+      (editor.Map.Openings[0].DressingFront, editor.Map.Openings[0].DressingFrontDepth) = (editor.Intern("test.dressing"), 0.4f);
+
+      // Act: Ask about the post.
+      var issues = editor.FindEntityConflicts(Grid(post, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor));
+
+      // Assert: It isn't in front of the window.
+      Assert.True(issues.Count == 0, Describe(issues));
+    }
+
+    [Theory]
     [InlineData(2.8f, true)]
     [InlineData(2.7f, false)]
     public void TallItemOnATable_BlocksTheWindow_WhenItStandsNearIt(float x, bool blocks)

@@ -803,6 +803,8 @@ public sealed class PlaceholderRoomTests
           var hasCurtain = window.DressingBack != 0;
           Assert.True(window.DressingFront == 0, $"Seed {seed}: window {window.Rect} is dressed outside.");
           Assert.True(!hasCurtain || map.Strings[window.DressingBack] == DebugKeys.Curtain, $"Seed {seed}: window {window.Rect} has {map.Strings[window.DressingBack]}.");
+          Assert.True((window.DressingFrontDepth, window.DressingBackDepth) == (0f, hasCurtain ? DebugOpenings.DressingDepth : 0f),
+            $"Seed {seed}: dressings of window {window.Rect} are {window.DressingFrontDepth} and {window.DressingBackDepth} m deep.");
 
           var sides = joined.GetValueOrDefault(window.Id);
           if (sides.Min)
@@ -841,6 +843,8 @@ public sealed class PlaceholderRoomTests
           // Assert: Nothing in the room, where the leaf lies deep in the wall; outside (the front) a padlock or nothing.
           Assert.True(door.DressingBack == 0, $"Seed {seed}: door {door.Rect} is dressed in the room.");
           Assert.True(door.DressingFront == 0 || map.Strings[door.DressingFront] == DebugKeys.Lock, $"Seed {seed}: door {door.Rect} has {map.Strings[door.DressingFront]}.");
+          Assert.True((door.DressingFrontDepth, door.DressingBackDepth) == (door.DressingFront != 0 ? DebugOpenings.DressingDepth : 0f, 0f),
+            $"Seed {seed}: dressings of door {door.Rect} are {door.DressingFrontDepth} and {door.DressingBackDepth} m deep.");
 
           // Assert: Only a look: no condition that nothing could meet.
           Assert.True(door.Locks.Count == 0, $"Seed {seed}: door {door.Rect} has {door.Locks.Count} locks.");

@@ -433,7 +433,7 @@ public sealed class RunAnalyzerTests
     {
       // Arrange: A real run with the library's test builder, which finishes with an empty map.
       var config = LevelGenConfig.Execute(new RunSpec(0, 5, false, "sweep-0").ToProps(), DebugThemeCatalog.Shared);
-      config = config with { Map = config.Map with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } } };
+      config = config with { Map = config.Map with { Start = new CnfMapStart { Builder = "test" } } };
       var outcome = SweepRunner.Generate(config, TimeSpan.FromSeconds(SweepOptions.DefaultTimeoutSeconds));
       Assert.True(outcome is { Status.Result: EnGenResult.Finished, World: not null }, $"The run ended {outcome.Status.Result}.");
       var record = new RunRecord();

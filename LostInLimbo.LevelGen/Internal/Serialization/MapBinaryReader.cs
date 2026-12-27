@@ -163,12 +163,22 @@ internal static class MapBinaryReader
       Seed = reader.ReadInt64(),
       Tags = ReadIntList(reader, "area tag"),
       GraphNodeIds = ReadGuidList(reader, "area graph node"),
+      PoiIds = ReadGuidList(reader, "area POI"),
+      Facades = ReadList(reader, "area facade", MinFacadeSize, ReadFacade),
       ChildIds = ReadIntList(reader, "area child"),
       State = ReadEnum<EnAreaState>(reader, "area state"),
       Stage = reader.ReadInt32(),
       Degeneration = ReadFlag(reader, "area degeneration presence") ? reader.ReadSingle() : null,
     };
   }
+
+  /// <summary>Reads a facade: rect, front, bays.</summary>
+  private static LilFacade ReadFacade(BinaryReader reader) => new()
+  {
+    Rect = ReadFaceRect(reader),
+    Front = ReadEnum<EnFaceSide>(reader, "facade front"),
+    Bays = ReadIntList(reader, "facade bay"),
+  };
 
   /// <summary>Reads an opening.</summary>
   private static LilOpening ReadOpening(BinaryReader reader, int id, bool removed)
@@ -193,6 +203,8 @@ internal static class MapBinaryReader
     opening.Mirrored = ReadFlag(reader, "opening mirrored");
     opening.DressingFront = reader.ReadInt32();
     opening.DressingBack = reader.ReadInt32();
+    opening.DressingFrontDepth = reader.ReadSingle();
+    opening.DressingBackDepth = reader.ReadSingle();
     return opening;
   }
 

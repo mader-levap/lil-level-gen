@@ -2,11 +2,13 @@ using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using System.Diagnostics;
 using LostInLimbo.LevelGen.Api;
+using LostInLimbo.LevelGen.Api.Editor;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
 using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Prop;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
@@ -42,7 +44,7 @@ public sealed class LevelGenSessionMapTests
     General = CnfLevelGeneration.Default.General with { Seed = seed },
     Map = CnfLevelGeneration.Default.Map with
     {
-      DebugOpts = new CnfMapDebug { ForcedBuilder = "placeholder" },
+      Start = new CnfMapStart { Builder = "placeholder" },
       ValidatorOpts = CnfValidMapOpt.DefEnabled,
     },
   };
@@ -157,6 +159,29 @@ public sealed class LevelGenSessionMapTests
       Assert.Contains(failed.ValidationIssues, issue => issue.Code == EnIssueCode.MapOpeningTooSmall);
       Assert.True(finished.Result == EnGenResult.Finished && finishedWorld.Phase == EnPhase.Completed, $"{finished.Result}, phase {finishedWorld.Phase}.");
       Assert.Empty(finished.ValidationIssues);
+    }
+
+    [Fact]
+    public void Resume_WithARequiredPassageNeverBuilt_FailsTheFinalValidation()
+    {
+      // Arrange: A world paused before its finalization, whose map gets a required passage nobody builds anymore.
+      var config = PlaceholderConfig(Seeds[0]);
+      var world = RunAll(config with { Debug = new CnfDebug { EndAtPhase = EnPhase.Map } }).World;
+      Assert.True(world.Phase == EnPhase.Finalization, $"Paused in {world.Phase}.");
+      world.Meta.Config = config;
+      var leaves = world.Map.Areas.Where(area => area is { Removed: false, State: EnAreaState.Finalized }).ToList();
+      var passage = new LevelMapEditor(world.Map, Seeds[0]).AddPassage(
+        new LilPassageSpec { AreaA = leaves[0].Id, AreaB = leaves[1].Id, Kind = EnPassageKind.Door, Required = true });
+
+      // Act: Restore it and finish the run.
+      var session = new LevelGenSession();
+      Assert.True(session.Restore(world) && session.Resume(EnRunKind.All), "The world was refused.");
+      var status = WaitForTerminal(session);
+
+      // Assert: The run fails for that passage alone.
+      Assert.True(status.Result == EnGenResult.ValidationError, $"{status.Result} ({status.Error?.Message}).");
+      var issue = Assert.Single(status.ValidationIssues);
+      Assert.Equal((EnIssueCode.MapPassageRequiredNotRealized, LilIssueSubject.Passage(passage)), (issue.Code, issue.Subjects[0]));
     }
 
     [Fact]

@@ -26,7 +26,6 @@ public sealed class ThemeChecksTests
     // Arrange: Values that are only just allowed.
     var parts = new TestCatalogs.Valid();
     parts.Flat(subtheme => subtheme with { Graph = new ThmSubthemeGraph { NodesMin = 2, NodesMax = 2 } });
-    parts.Bath(zone => zone with { Graph = new ThmZoneGraph { RelSizeMin = 1f, RelSizeMax = 1f, Hub = 1f, DeadEnd = 0f } });
     parts.Home = parts.Home with { Assets = [.. parts.Home.Assets, new ThmInclude { Keys = ["vase"], MinDegeneration = 10f, MaxDegeneration = 10f }] };
 
     // Act/Assert: Nothing to report.

@@ -122,7 +122,7 @@ public sealed class SweepRunnerTests
   private static CnfLevelGeneration SlowConfig(CnfLevelGeneration config) => config with
   {
     Debug = new CnfDebug { TestBuilderSleep = 500, TestBuilderSteps = 1 },
-    Map = config.Map with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } },
+    Map = config.Map with { Start = new CnfMapStart { Builder = "test" } },
   };
 
   /// <summary>Session with a slow run in flight.</summary>

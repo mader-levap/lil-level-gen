@@ -184,11 +184,21 @@ internal static class MapBinaryWriter
     writer.Write(area.Seed);
     WriteIntList(writer, Require(area.Tags, "LilMapArea.Tags"));
     WriteGuidList(writer, Require(area.GraphNodeIds, "LilMapArea.GraphNodeIds"));
+    WriteGuidList(writer, Require(area.PoiIds, "LilMapArea.PoiIds"));
+    WriteList(writer, Require(area.Facades, "LilMapArea.Facades"), WriteFacade);
     WriteIntList(writer, Require(area.ChildIds, "LilMapArea.ChildIds"));
     WriteEnum(writer, area.State, "LilMapArea.State");
     writer.Write(area.Stage);
     WriteFlag(writer, area.Degeneration.HasValue);
     if (area.Degeneration is { } degeneration) writer.Write(degeneration);
+  }
+
+  /// <summary>Writes a facade: rect, front, bays.</summary>
+  private static void WriteFacade(BinaryWriter writer, LilFacade facade)
+  {
+    WriteFaceRect(writer, Require(facade, "LilMapArea.Facades item").Rect);
+    WriteEnum(writer, facade.Front, "LilFacade.Front");
+    WriteIntList(writer, Require(facade.Bays, "LilFacade.Bays"));
   }
 
   /// <summary>Writes an opening's fields after <c>Removed</c>.</summary>
@@ -208,6 +218,8 @@ internal static class MapBinaryWriter
     WriteFlag(writer, opening.Mirrored);
     writer.Write(opening.DressingFront);
     writer.Write(opening.DressingBack);
+    writer.Write(opening.DressingFrontDepth);
+    writer.Write(opening.DressingBackDepth);
   }
 
   /// <summary>Writes a feature's fields after <c>Removed</c>.</summary>

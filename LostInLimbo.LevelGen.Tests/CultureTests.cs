@@ -58,6 +58,7 @@ public sealed class CultureTests
     ["entity type inner box"] = map => map.EntityTypes[1].InnerMin = new Vector3(-5.5f, 0f, 0f),
     ["inset"] = map => map.Openings.First(opening => !opening.Removed).Inset = new LilInset(-0.5f, 0f, 0f, 0f),
     ["frame protrusion"] = map => map.Openings.First(opening => !opening.Removed).FrameProtrusion = 5.5f,
+    ["dressing depth"] = map => map.Openings.First(opening => !opening.Removed && opening.DressingFront != 0).DressingFrontDepth = 5.5f,
     ["position"] = map => map.Entities[0].Position -= new Vector3(3.25f, 0f, 0f),
     ["rotation"] = map => map.Entities[0].Rotation = new Quaternion(-0.5f, 0f, 0f, 0.25f),
     ["infinite rotation"] = map => map.Entities[0].Rotation = new Quaternion(float.PositiveInfinity, -0.5f, 0f, 0f),

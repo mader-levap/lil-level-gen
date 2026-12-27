@@ -35,7 +35,8 @@ public sealed partial class LevelMapEditor
   /// lies under the passage's <c>AreaA</c>. One-way portal passages are judged when the portal is added.
   /// On a passage already <see cref="EnPassageState.Realized"/>, the opening must fit the passage's kind (see
   /// <see cref="MarkPassageRealized"/>); a planned passage takes any.
-  /// The new id is appended to the passage's <c>OpeningIds</c> and stored as the opening's <c>PassageId</c>.
+  /// The new id is appended to the passage's <c>OpeningIds</c> and stored as the opening's <c>PassageId</c>. An opening nobody
+  /// can pass (<see cref="EnOpeningPass.None"/>) belongs to no passage.
   /// </para>
   /// </remarks>
   /// <param name="spec">The opening's caller-set fields.</param>
@@ -45,7 +46,9 @@ public sealed partial class LevelMapEditor
   /// The space or passage is unknown or removed; the rect is invalid or outside the coordinate limits; the
   /// kind or <c>PassableFrom</c> is undefined; the inset is invalid for the rect; the frame protrusion is
   /// not finite, negative or 0.5 m or more; the lock list is null or holds a null, undefined, empty or repeated condition;
-  /// the front side is undefined; an asset key has broken Unicode; a secret opening has a dressing.
+  /// the front side is undefined; an asset key has broken Unicode; a secret opening has a dressing; a dressing's depth is not
+  /// finite, negative or 0.5 m or more, or set without a dressing; an arch is locked, secret or not passable from both sides; an
+  /// opening nobody can pass has locks.
   /// </exception>
   /// <exception cref="InvalidOperationException">A placement or passage rule above is broken.</exception>
   public int AddOpening(LilOpeningSpec spec)
@@ -61,12 +64,16 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException(
         Invariant($"FrameProtrusion {spec.FrameProtrusion} must be finite, at least 0 and below {MapRules.MaxFrameProtrusion} m."), nameof(spec));
     var locks = SortedLocks(spec.Locks, nameof(spec));
+    if (MapRules.FindPassProblem(spec.Kind, spec.PassableFrom, locks.Count > 0, spec.Secret) is { } passProblem)
+      throw new ArgumentException(passProblem, nameof(spec));
     CheckDefined(spec.Front, "Front", nameof(spec));
     CheckText(spec.Asset, "Asset", nameof(spec));
     CheckText(spec.DressingFront, "DressingFront", nameof(spec));
     CheckText(spec.DressingBack, "DressingBack", nameof(spec));
     if (spec.Secret && !(string.IsNullOrEmpty(spec.DressingFront) && string.IsNullOrEmpty(spec.DressingBack)))
       throw new ArgumentException("A secret opening can't have a dressing; its disguise is the opening asset.", nameof(spec));
+    CheckDressingDepth(spec.DressingFront, spec.DressingFrontDepth, "DressingFrontDepth", nameof(spec));
+    CheckDressingDepth(spec.DressingBack, spec.DressingBackDepth, "DressingBackDepth", nameof(spec));
     var passage = GetLinkedPassage(spec.PassageId, nameof(spec));
 
     CheckOpeningPlacement(space, spec);
@@ -85,6 +92,8 @@ public sealed partial class LevelMapEditor
       PassableFrom = spec.PassableFrom,
       Front = spec.Front,
       Mirrored = spec.Mirrored,
+      DressingFrontDepth = spec.DressingFrontDepth,
+      DressingBackDepth = spec.DressingBackDepth,
     };
     if (passage is not null) CheckOpeningForPassage(space, opening, passage);
 
@@ -97,6 +106,14 @@ public sealed partial class LevelMapEditor
     Map.Openings.Add(opening);
     passage?.OpeningIds.Add(opening.Id);
     return opening.Id;
+  }
+
+  /// <summary>Reject a dressing's depth outside its range, or one without a dressing.</summary>
+  private static void CheckDressingDepth(string? dressing, float depth, string what, string paramName)
+  {
+    if (!MapRules.IsValidDressingDepth(depth, hasDressing: !string.IsNullOrEmpty(dressing)))
+      throw new ArgumentException(
+        Invariant($"{what} {depth} must be finite, at least 0 and below {MapRules.MaxDressingDepth} m, and 0 without a dressing."), paramName);
   }
 
   /// <summary>Kind and axis, bounds, and the faces: blocking, one boundary type, none cut.</summary>

@@ -100,6 +100,49 @@ public sealed class LevelMapEditorOpeningTests
       Assert.Equal("test.curtain", editor.Map.Strings[opening.DressingBack]);
     }
 
+    [Fact]
+    public void AddOpening_StoresTheDepthOfEachDressing_ZeroByDefault()
+    {
+      // Arrange: A door with a dressing on each side.
+      var (given, plain) = (NewEditor(), NewEditor());
+      var dressed = Door with { DressingFront = "test.lock", DressingBack = "test.curtain" };
+
+      // Act: Add it with a depth for each, and without any.
+      given.AddOpening(dressed with { DressingFrontDepth = 0.1f, DressingBackDepth = 0.499f });
+      plain.AddOpening(dressed);
+
+      // Assert: Neither is lost or swapped; without one it is 0.
+      Assert.Equal((0.1f, 0.499f), (given.Map.Openings[0].DressingFrontDepth, given.Map.Openings[0].DressingBackDepth));
+      Assert.Equal((0f, 0f), (plain.Map.Openings[0].DressingFrontDepth, plain.Map.Openings[0].DressingBackDepth));
+    }
+
+    [Theory]
+    [InlineData(-0.01f)]
+    [InlineData(0.5f)]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void AddOpening_WithAnInvalidDressingDepth_Throws(float depth)
+    {
+      // Arrange: Editor with the wall, and a door dressed on both sides.
+      var editor = NewEditor();
+      var dressed = Door with { DressingFront = "test.lock", DressingBack = "test.curtain" };
+
+      // Act/Assert: Rejected on either side, nothing changed.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(dressed with { DressingFrontDepth = depth }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(dressed with { DressingBackDepth = depth }));
+    }
+
+    [Fact]
+    public void AddOpening_WithADepthButNoDressing_Throws()
+    {
+      // Arrange: Editor with the wall.
+      var editor = NewEditor();
+
+      // Act/Assert: The dressing of the other side doesn't count.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { DressingFrontDepth = 0.1f, DressingBack = "test.curtain" }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { DressingBackDepth = 0.1f, DressingFront = "test.lock" }));
+    }
+
     [Theory]
     [InlineData("test.lock", null)]
     [InlineData(null, "test.curtain")]
@@ -392,6 +435,58 @@ public sealed class LevelMapEditorOpeningTests
 
       // Act/Assert: Rejected.
       EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(Door with { PassageId = passage }));
+    }
+  }
+
+  /// <summary>Openings nobody can pass, and arches, which nothing can close.</summary>
+  public sealed class ClosedOpeningTests
+  {
+    /// <summary>A lock.</summary>
+    private static readonly LilCondition Lock = new() { Type = EnConditionType.ReqSolution, RequiresPoi = GraphTestCreate.Id(1) };
+
+    [Fact]
+    public void AddOpening_NobodyCanPass_IsAcceptedWithoutLocks()
+    {
+      // Arrange: Editor with the wall.
+      var editor = NewEditor();
+      var closed = Door with { PassableFrom = EnOpeningPass.None };
+
+      // Act/Assert: No key would help, so a lock is refused; without one the door is added.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(closed with { Locks = [Lock] }));
+      editor.AddOpening(closed);
+      Assert.Equal(EnOpeningPass.None, Assert.Single(editor.Map.Openings).PassableFrom);
+    }
+
+    [Theory]
+    [InlineData(EnPassageKind.Door, EnPassageDirection.Bidirectional)]
+    [InlineData(EnPassageKind.Door, EnPassageDirection.OneWay)]
+    [InlineData(EnPassageKind.Portal, EnPassageDirection.Bidirectional)]
+    [InlineData(EnPassageKind.Portal, EnPassageDirection.OneWay)]
+    public void AddOpening_NobodyCanPass_IsRefusedForEveryPassage(EnPassageKind kind, EnPassageDirection direction)
+    {
+      // Arrange: A planned passage.
+      var editor = NewEditor();
+      var passage = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Garden, Kind = kind, Direction = direction });
+
+      // Act/Assert: Such an opening leads nowhere.
+      var exception = EditorAssert.Rejected<InvalidOperationException>(editor,
+        () => editor.AddOpening(Door with { PassageId = passage, PassableFrom = EnOpeningPass.None }));
+      Assert.Contains("nobody can pass", exception.Message);
+    }
+
+    [Fact]
+    public void AddOpening_Arch_IsOpenFromBothSides()
+    {
+      // Arrange: An arch that is anything else.
+      var editor = NewEditor();
+      var arch = Door with { Kind = EnOpeningKind.Arch };
+
+      // Act/Assert: Refused; a plain arch is fine.
+      foreach (var pass in new[] { EnOpeningPass.FromSideA, EnOpeningPass.FromSideB, EnOpeningPass.None })
+        EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(arch with { PassableFrom = pass }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(arch with { Locks = [Lock] }));
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.AddOpening(arch with { Secret = true }));
+      editor.AddOpening(arch);
     }
   }
 

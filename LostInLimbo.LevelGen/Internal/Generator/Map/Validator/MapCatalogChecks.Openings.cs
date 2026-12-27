@@ -21,7 +21,7 @@ internal sealed partial class MapCatalogChecks
   /// <summary>
   /// Every opening's asset exists, fits its kind and wall, leaves its frame clear of the walls and slabs around it, and has the clear
   /// size and frame the map gives the opening. Problems of the theme's default are warnings, because nobody chose it for this
-  /// opening. Every dressing exists and fits.
+  /// opening. Every dressing exists, fits, and has the depth the map gives it.
   /// </summary>
   private void CheckOpenings()
   {
@@ -33,8 +33,9 @@ internal sealed partial class MapCatalogChecks
       var faces = space.CreateAccessor();
       LilIssueSubject[] subjects = [LilIssueSubject.Opening(opening.Id), LilIssueSubject.Faces(space.Id, opening.Rect)];
       CheckDominantOf(opening, ref faces, subjects);
-      CheckDressing(opening, opening.DressingFront, "DressingFront", subjects);
-      CheckDressing(opening, opening.DressingBack, "DressingBack", subjects);
+      var sides = joined.TryGetValue(opening.Id, out var found) ? found : default;
+      CheckDressing(opening, isBack: false, sides, subjects);
+      CheckDressing(opening, isBack: true, sides, subjects);
       if (OpeningTrims.IsHole(opening)) continue;
 
       if (opening.Asset != 0) CheckAsset(opening, space, _map.Strings[opening.Asset], EnIssueSeverity.Error, joined, subjects);
@@ -133,9 +134,12 @@ internal sealed partial class MapCatalogChecks
     }
   }
 
-  /// <summary>Check a dressing.</summary>
-  private void CheckDressing(LilOpening opening, int keyId, string field, LilIssueSubject[] subjects)
+  /// <summary>Check the dressing on one side.</summary>
+  private void CheckDressing(LilOpening opening, bool isBack, JoinedSides joined, LilIssueSubject[] subjects)
   {
+    var (keyId, depth, field) = isBack
+      ? (opening.DressingBack, opening.DressingBackDepth, "DressingBack")
+      : (opening.DressingFront, opening.DressingFrontDepth, "DressingFront");
     if (keyId == 0) return;
     var key = _map.Strings[keyId];
     if (AssetOf(key, EnThmAssetKind.Dressing) is not { } dressing)
@@ -143,6 +147,14 @@ internal sealed partial class MapCatalogChecks
         Invariant($"Opening {opening.Id}: its {field} \"{key}\" is no dressing asset of the catalog."), subjects);
     else if (!AssetRules.FitsDressing(dressing, opening.Kind))
       _issues.Error(EnIssueCode.MapOpeningDressingUnfit, Invariant($"Opening {opening.Id}: its {field} \"{key}\" can't dress a {opening.Kind}."), subjects);
+    else
+    {
+      var isTurned = PanelFrame.IsTurned(opening.Rect.Axis, opening.Front);
+      var drawn = OpeningParts.DressingDepth(_catalog.Assets.Assets, key, joined, isTurned, isBack, opening.Mirrored);
+      if (!IsNear(drawn, depth))
+        _issues.Warn(EnIssueCode.MapOpeningDressingDepthDiffers,
+          Invariant($"Opening {opening.Id}: its {field}Depth is {depth} m, but \"{key}\" stands out {drawn} m there."), subjects);
+    }
   }
 
   /// <summary>The faces of an opening name one dominant side: only that of the first one counts for its asset.</summary>

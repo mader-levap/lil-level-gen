@@ -36,10 +36,11 @@ internal static partial class MapObjectChecks
   /// <summary>Runs every object check.</summary>
   /// <param name="map">Map that passed stages 1 and 2 without errors.</param>
   /// <param name="options">Validator options (the minimum opening and stairs sizes).</param>
+  /// <param name="isFinished">Whether nothing is built anymore, so every required passage must be there.</param>
   /// <param name="issues">Collector receiving the issues.</param>
   /// <param name="cancellationToken">Token checked between checks, once per chunk and once per object in scans.</param>
   /// <exception cref="OperationCanceledException">The token was canceled.</exception>
-  public static void Check(LilMap map, CnfValidMapOpt options, IssueCollector issues, CancellationToken cancellationToken)
+  public static void Check(LilMap map, CnfValidMapOpt options, bool isFinished, IssueCollector issues, CancellationToken cancellationToken)
   {
     MapChecks.RunChecks(
       map,
@@ -52,7 +53,7 @@ internal static partial class MapObjectChecks
       CheckOpeningFaceReferences,
       CheckFeatures,
       (m, i, c) => CheckFeatureFits(m, options, i, c),
-      CheckPassages,
+      (m, i, c) => CheckPassages(m, isFinished, i, c),
       CheckPassageLinks,
       CheckPassageOpeningPlaces,
       CheckPortals,
@@ -71,14 +72,14 @@ internal static partial class MapObjectChecks
 
   #region Openings
 
-  /// <summary>Enums, kind vs axis, locks, inset, frame and dressing of every live opening.</summary>
+  /// <summary>Enums, kind vs axis, who may pass, locks, inset, frame and dressings of every live opening.</summary>
   private static void CheckOpeningValues(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var opening in MapObjects.Live(map.Openings))
     {
       var subject = LilIssueSubject.Opening(opening.Id);
       var kindDefined = CheckEnum(opening.Kind, new FieldName("Opening", opening.Id, "Kind"), subject, issues);
-      CheckEnum(opening.PassableFrom, new FieldName("Opening", opening.Id, "PassableFrom"), subject, issues);
+      var passDefined = CheckEnum(opening.PassableFrom, new FieldName("Opening", opening.Id, "PassableFrom"), subject, issues);
       CheckEnum(opening.Front, new FieldName("Opening", opening.Id, "Front"), subject, issues);
 
       if (kindDefined && opening.Rect.IsWithinLimits && !opening.Kind.FitsAxis(opening.Rect.Axis))
@@ -86,8 +87,11 @@ internal static partial class MapObjectChecks
           Invariant($"Opening {opening.Id} is a {opening.Kind} on {opening.Rect.Axis} faces."), subject, LilIssueSubject.Faces(opening.SpaceId, opening.Rect));
 
       CheckLocks(opening, subject, issues);
+      if (kindDefined && passDefined
+          && MapRules.FindPassProblem(opening.Kind, opening.PassableFrom, opening.Locks.Count > 0, opening.Secret) is { } passProblem)
+        issues.Error(EnIssueCode.MapOpeningPassInvalid, Invariant($"Opening {opening.Id}: {passProblem}"), subject);
 
-      // A non-finite inset or frame protrusion is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
+      // A non-finite inset, frame protrusion or dressing depth is reported as MapFloatNotFinite; a rect outside the limits as MapGeometryOutOfLimits.
       var inset = opening.Inset;
       var finite = FloatChecks.IsFinite(inset);
       if (finite && opening.Rect.IsValid && !inset.IsValidFor(opening.Rect))
@@ -99,7 +103,17 @@ internal static partial class MapObjectChecks
       if (opening.Secret && (opening.DressingFront != 0 || opening.DressingBack != 0))
         issues.Error(EnIssueCode.MapOpeningDressingInvalid,
           Invariant($"Opening {opening.Id} is secret, but has a dressing; its disguise is the opening asset."), subject);
+      CheckDressingDepth(opening, opening.DressingFront, opening.DressingFrontDepth, "DressingFrontDepth", subject, issues);
+      CheckDressingDepth(opening, opening.DressingBack, opening.DressingBackDepth, "DressingBackDepth", subject, issues);
     }
+  }
+
+  /// <summary>The depth of a dressing lies in its range, and is 0 without one (a non-finite one is reported by the geometry checks).</summary>
+  private static void CheckDressingDepth(LilOpening opening, int dressing, float depth, string field, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (!float.IsFinite(depth) || MapRules.IsValidDressingDepth(depth, hasDressing: dressing != 0)) return;
+    issues.Error(EnIssueCode.MapOpeningDressingInvalid,
+      Invariant($"Opening {opening.Id} {field} {depth} must be at least 0 and below {MapRules.MaxDressingDepth} m, and 0 without a dressing."), subject);
   }
 
   /// <summary>Lock types defined; locks strictly ascending by type, then POI (sorted, no duplicates).</summary>
@@ -398,8 +412,11 @@ internal static partial class MapObjectChecks
 
   #region Passages
 
-  /// <summary>Enums, direction, secrecy, opening sides and realization of every live passage.</summary>
-  private static void CheckPassages(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  /// <summary>
+  /// Enums, direction, secrecy, opening sides and realization of every live passage; in a finished map, a required one must be
+  /// realized.
+  /// </summary>
+  private static void CheckPassages(LilMap map, bool isFinished, IssueCollector issues, CancellationToken cancellationToken)
   {
     foreach (var passage in MapObjects.Live(map.Passages))
     {
@@ -429,6 +446,10 @@ internal static partial class MapObjectChecks
       if (kindDefined && passage.State == EnPassageState.Realized && passage.Region is not { IsWithinLimits: false }
           && PassageRealization.FindProblem(map, passage) is { } problem)
         issues.Error(EnIssueCode.MapPassageRealizationMismatch, Invariant($"Passage {passage.Id} ({passage.Kind}) is Realized, but: {problem}"), subject);
+      if (isFinished && passage.Required && passage.State == EnPassageState.Planned)
+        issues.Error(EnIssueCode.MapPassageRequiredNotRealized,
+          Invariant($"Passage {passage.Id} ({passage.Kind}) between areas {passage.AreaA} and {passage.AreaB} is required, but was never built."),
+          subject, LilIssueSubject.Area(passage.AreaA), LilIssueSubject.Area(passage.AreaB));
     }
   }
 

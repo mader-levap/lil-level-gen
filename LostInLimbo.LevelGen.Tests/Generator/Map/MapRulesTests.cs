@@ -30,6 +30,50 @@ public sealed class MapRulesTests
     }
   }
 
+  /// <summary>Outer walls of an area.</summary>
+  public sealed class FacadeTests
+  {
+    /// <summary>A wall on plane Y = 0 from x = 1, with bays or without.</summary>
+    private static LilFacade Wall(int length, params int[] bays) => new() { Rect = new LilFaceRect(EnDimension.Y, 0, 1, 0, length, 3), Bays = [.. bays] };
+
+    /// <summary>Facades of one area, by name, and what the problem says (null = none).</summary>
+    private static readonly Dictionary<string, (LilFacade[] Facades, string? Problem)> Cases = new()
+    {
+      ["none"] = ([], null),
+      ["without bays"] = ([Wall(1)], null),
+      ["bays of 2 and 3"] = ([Wall(8, 3, 2, 3)], null),
+      ["facing the other way"] = ([Wall(4, 2, 2) with { Front = EnFaceSide.B }], null),
+      ["side by side and above"] = ([Wall(4, 2, 2), Wall(4) with { Rect = new LilFaceRect(EnDimension.Y, 0, 5, 0, 4, 3) },
+        Wall(4) with { Rect = new LilFaceRect(EnDimension.Y, 0, 1, 3, 4, 3) }, Wall(4) with { Rect = new LilFaceRect(EnDimension.Y, 6, 1, 0, 4, 3) },
+        Wall(4) with { Rect = new LilFaceRect(EnDimension.X, 0, 1, 0, 4, 3) }], null),
+      ["a floor"] = ([Wall(4) with { Rect = new LilFaceRect(EnDimension.Z, 0, 1, 0, 4, 3) }], "Facade 0 lies on Z faces"),
+      ["nothing"] = ([Wall(4), new LilFacade()], "Facade 1 has rect"),
+      ["beyond the limits"] = ([Wall(4) with { Rect = new LilFaceRect(EnDimension.Y, 0, CoordinateLimits.MaxCell, 0, 4, 3) }], "outside the coordinate limits"),
+      ["undefined front"] = ([Wall(4) with { Front = (EnFaceSide)2 }], "undefined front 2"),
+      ["bay of 1"] = ([Wall(4, 3, 1)], "a bay is 1 cells wide"),
+      ["bay of 4"] = ([Wall(4, 4)], "a bay is 4 cells wide"),
+      ["bays too long"] = ([Wall(4, 2, 3)], "its bays add up to 5 cells, but it is 4 long"),
+      ["bays too short"] = ([Wall(4, 3)], "its bays add up to 3 cells, but it is 4 long"),
+      ["overlap in one corner"] = ([Wall(4), Wall(1) with { Rect = new LilFaceRect(EnDimension.Y, 0, 4, 2, 4, 3) }], "Facades 0 and 1 overlap"),
+    };
+
+    /// <summary>Names of <see cref="Cases"/>.</summary>
+    public static TheoryData<string> Names => new(Cases.Keys);
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void FindFacadeProblem_NamesTheFirstProblem(string name)
+    {
+      // Act: Check them.
+      var (facades, expected) = Cases[name];
+      var problem = MapRules.FindFacadeProblem(facades);
+
+      // Assert: None, or one that says what is wrong.
+      if (expected is null) Assert.True(problem is null, problem);
+      else Assert.Contains(expected, problem);
+    }
+  }
+
   /// <summary>Sizes of the two ends of a portal.</summary>
   public sealed class PortalSizeTests
   {

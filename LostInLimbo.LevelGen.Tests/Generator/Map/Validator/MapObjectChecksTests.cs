@@ -195,6 +195,73 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapOpeningTooSmall, LilIssueSubject.Opening(1), LilIssueSubject.Faces(1, DoorRect));
     }
 
+    [Theory]
+    [InlineData(-0.01f, true, false)]
+    [InlineData(0.5f, true, false)]
+    [InlineData(0f, true, true)]
+    [InlineData(0.499f, true, true)]
+    [InlineData(0.1f, false, false)]
+    [InlineData(0f, false, true)]
+    public void DressingDepth_OutsideItsRangeOrWithoutADressing_IsReported(float depth, bool isDressed, bool valid)
+    {
+      foreach (var isBack in new[] { false, true })
+      {
+        // Arrange: The depth on one side of the doorway; the side without a dressing isn't helped by one on the other.
+        var map = Annexed.Create();
+        map.Strings.Add("test.dressing");
+        var (dressed, bare) = (map.Strings.Count - 1, 0);
+        var (own, other) = isDressed ? (dressed, bare) : (bare, dressed);
+        var opening = map.Openings[0];
+        if (isBack) (opening.DressingBackDepth, opening.DressingBack, opening.DressingFront) = (depth, own, other);
+        else (opening.DressingFrontDepth, opening.DressingFront, opening.DressingBack) = (depth, own, other);
+
+        // Act: Validate the map.
+        var result = Validate(map);
+
+        // Assert: Clean within [0, 0.5) m and with a dressing; otherwise one issue naming the opening.
+        if (valid) IssueAssert.Clean(result);
+        else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningDressingInvalid, LilIssueSubject.Opening(1));
+      }
+    }
+
+    /// <summary>Doorways and arches that can be passed, locked or hidden in different ways, by name, and whether they are valid.</summary>
+    private static readonly Dictionary<string, (Action<LilOpening> Change, bool Valid)> Passes = new()
+    {
+      ["arch"] = (opening => opening.Kind = EnOpeningKind.Arch, true),
+      ["one-way arch"] = (opening => (opening.Kind, opening.PassableFrom) = (EnOpeningKind.Arch, EnOpeningPass.FromSideA), false),
+      ["arch nobody can pass"] = (opening => (opening.Kind, opening.PassableFrom) = (EnOpeningKind.Arch, EnOpeningPass.None), false),
+      ["locked arch"] = (opening => (opening.Kind, opening.Locks) = (EnOpeningKind.Arch, [Lock()]), false),
+      ["secret arch"] = (opening => (opening.Kind, opening.Secret) = (EnOpeningKind.Arch, true), false),
+      ["doorway nobody can pass"] = (opening => opening.PassableFrom = EnOpeningPass.None, true),
+      ["locked doorway nobody can pass"] = (opening => (opening.PassableFrom, opening.Locks) = (EnOpeningPass.None, [Lock()]), false),
+      ["locked one-way doorway"] = (opening => (opening.PassableFrom, opening.Locks) = (EnOpeningPass.FromSideB, [Lock()]), true),
+    };
+
+    /// <summary>A lock.</summary>
+    private static LilCondition Lock() => new() { Type = EnConditionType.ReqSolution, RequiresPoi = GraphTestCreate.Id(1) };
+
+    /// <summary>Names of <see cref="Passes"/>.</summary>
+    public static TheoryData<string> PassNames => new(Passes.Keys);
+
+    [Theory]
+    [MemberData(nameof(PassNames))]
+    public void PassLocksAndSecrecy_ThatDontGoTogether_AreReported(string name)
+    {
+      // Arrange: The doorway between hall and room, now without a passage.
+      var (change, valid) = Passes[name];
+      var map = Passages.Create();
+      map.Passages[0].Removed = true;
+      map.Openings[0].PassageId = 0;
+      change(map.Openings[0]);
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: At most one issue, on the opening.
+      if (valid) IssueAssert.Clean(result);
+      else IssueAssert.SingleIssue(result, EnIssueCode.MapOpeningPassInvalid, LilIssueSubject.Opening(1));
+    }
+
     [Fact]
     public void RemovedOpening_IsNotChecked()
     {
@@ -942,6 +1009,45 @@ public sealed class MapObjectChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapPassageRealizationMismatch, LilIssueSubject.Passage(1));
     }
 
+    [Theory]
+    [InlineData(0, EnPassageDirection.Bidirectional)]
+    [InlineData(0, EnPassageDirection.OneWay)]
+    [InlineData(1, EnPassageDirection.Bidirectional)]
+    [InlineData(1, EnPassageDirection.OneWay)]
+    public void OpeningNobodyCanPass_InAPassage_IsReported(int index, EnPassageDirection direction)
+    {
+      // Arrange: The door passage or the portal passage, with a doorway nobody can pass.
+      var map = Passages.Create();
+      map.Passages[index].Direction = direction;
+      map.Openings[index].PassableFrom = EnOpeningPass.None;
+      if (index == 1) map.Portals[0].Direction = direction;
+
+      // Act/Assert: The passage and the opening are named.
+      IssueAssert.Contains(Validate(map), EnIssueCode.MapPassageOpeningWrongSide, LilIssueSubject.Passage(index + 1), LilIssueSubject.Opening(index + 1));
+    }
+
+    [Theory]
+    [InlineData(true, true, EnPassageState.Planned, false, true)]
+    [InlineData(false, true, EnPassageState.Planned, false, false)]  // still being built
+    [InlineData(true, false, EnPassageState.Planned, false, false)]  // optional
+    [InlineData(true, true, EnPassageState.Realized, false, false)]
+    [InlineData(true, true, EnPassageState.Planned, true, false)]    // removed
+    public void RequiredPassageNeverBuilt_IsReportedOnceTheMapIsFinished(bool isFinished, bool required, EnPassageState state, bool removed, bool reported)
+    {
+      // Arrange: The door passage.
+      var map = Passages.Create();
+      (map.Passages[0].Required, map.Passages[0].State, map.Passages[0].Removed) = (required, state, removed);
+      if (removed) map.Openings[0].PassageId = 0;
+
+      // Act: Validate the map.
+      var result = new MapValidator(map, CnfValidMapOpt.Default, isFinished: isFinished).Validate();
+
+      // Assert: The passage and both of its areas are named.
+      if (reported)
+        IssueAssert.SingleIssue(result, EnIssueCode.MapPassageRequiredNotRealized, LilIssueSubject.Passage(1), LilIssueSubject.Area(1), LilIssueSubject.Area(2));
+      else IssueAssert.Clean(result);
+    }
+
     [Fact]
     public void RealizedOpenPassage_FilledSolidLater_IsReported()
     {
@@ -1547,6 +1653,103 @@ public sealed class MapObjectChecksTests
       IssueAssert.Clean(Validate(map));
     }
 
+    /// <summary>POI lists of storey, hall and room, by name, and which area is reported (0 = none).</summary>
+    private static readonly Dictionary<string, (Guid[] Storey, Guid[] Hall, Guid[] Room, int Reported)> PoiLists = new()
+    {
+      ["handed down"] = ([G1, G2, G3], [G1, G3], [G2], 0),
+      ["unsorted"] = ([G2, G1], [G1], [G2], 1),
+      ["repeated"] = ([G1, G2], [G1, G1], [G2], 2),
+      ["empty id"] = ([G1], [G1], [Guid.Empty], 3),
+      ["not handed down"] = ([G1, G2], [G1], [], 1),
+      ["not of the parent"] = ([G1], [G1], [G2], 1),
+      ["in two children"] = ([G1], [G1], [G1], 1),
+    };
+
+    /// <summary>Names of <see cref="PoiLists"/>.</summary>
+    public static TheoryData<string> PoiListNames => new(PoiLists.Keys);
+
+    [Theory]
+    [MemberData(nameof(PoiListNames))]
+    public void PoiLists_ThatBreakTheRules_AreReported(string name)
+    {
+      // Arrange: The storey, its hall and its room with these POIs; none has an entity.
+      var (storey, hall, room, reported) = PoiLists[name];
+      var map = Storey.Create();
+      (map.Areas[0].PoiIds, map.Areas[1].PoiIds, map.Areas[2].PoiIds) = ([.. storey], [.. hall], [.. room]);
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: The area whose list is wrong is named; a parent may differ from it as a result.
+      if (reported == 0) IssueAssert.Clean(result);
+      else IssueAssert.Contains(result, EnIssueCode.MapAreaPoiIdsInvalid, LilIssueSubject.Area(reported));
+      Assert.All(result.Issues, issue => Assert.Equal(EnIssueCode.MapAreaPoiIdsInvalid, issue.Code));
+    }
+
+    [Fact]
+    public void PoisOfARemovedChild_DontCount()
+    {
+      // Arrange: A removed child of the storey still lists a POI that the hall has now.
+      var map = Storey.Create();
+      AddRawArea(map, parentId: 1, depth: 1);
+      map.Areas[0].ChildIds.Add(4);
+      (map.Areas[3].Removed, map.Areas[3].PoiIds) = (true, [G1, G2]);
+      (map.Areas[0].PoiIds, map.Areas[1].PoiIds) = ([G1], [G1]);
+
+      // Act/Assert: No issue.
+      IssueAssert.Clean(Validate(map));
+    }
+
+    [Fact]
+    public void ReservedAreaWithPois_IsReported()
+    {
+      // Arrange: The hall, reserved and without a node, lists a POI, and so does the storey.
+      var map = Storey.Create();
+      map.Areas[1].Role = EnAreaRole.Reserved;
+      (map.Areas[0].GraphNodeIds, map.Areas[1].GraphNodeIds) = ([G2], []);
+      IssueAssert.Clean(Validate(map));
+      (map.Areas[0].PoiIds, map.Areas[1].PoiIds) = ([G1], [G1]);
+
+      // Act/Assert: Only the reserved area is reported.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapAreaPoiIdsInvalid, LilIssueSubject.Area(2));
+    }
+
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(0, false)]
+    public void PoiEntity_StandsInTheLeafThatListsItsPoi(int leaf, bool reported)
+    {
+      // Arrange: The chest's POI (it stands in the hall, area 2) handed to one leaf, or to none.
+      var map = Storey.Create();
+      if (leaf != 0) (map.Areas[0].PoiIds, map.Areas[leaf - 1].PoiIds) = ([ChestPoi], [ChestPoi]);
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: Reported in the wrong leaf, naming the right one.
+      if (reported) IssueAssert.SingleIssue(result, EnIssueCode.MapEntityPoiOutsideArea, LilIssueSubject.Entity(1), LilIssueSubject.Area(leaf));
+      else IssueAssert.Clean(result);
+    }
+
+    [Theory]
+    [InlineData(EnDimension.Y, 0, false)]
+    [InlineData(EnDimension.Y, 2, true)] // undefined front
+    [InlineData(EnDimension.Z, 0, true)] // a floor
+    public void Facade_ThatIsNoWallOrHasNoFront_IsReported(EnDimension axis, byte front, bool reported)
+    {
+      // Arrange: A facade of the storey.
+      var map = Storey.Create();
+      map.Areas[0].Facades.Add(new LilFacade { Rect = new LilFaceRect(axis, 0, 0, 0, 4, 3), Front = (EnFaceSide)front, Bays = [2, 2] });
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: At most one issue, naming the area.
+      if (reported) IssueAssert.SingleIssue(result, EnIssueCode.MapAreaFacadesInvalid, LilIssueSubject.Area(1));
+      else IssueAssert.Clean(result);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -2038,6 +2241,35 @@ public sealed class MapObjectChecksTests
       // Act/Assert: The window face is named.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityBlocksOpening,
         LilIssueSubject.Entity(4), LilIssueSubject.Opening(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(1, 0, 1), EnDimension.Y)));
+    }
+
+    [Theory]
+    [InlineData(0f, 0.1f, true)]
+    [InlineData(0f, 0.05f, false)]
+    [InlineData(0.4f, 0f, false)] // on the other side of the wall
+    public void StandingInFrontOfADeepDressing_IsReported(float frontDepth, float backDepth, bool reported)
+    {
+      // Arrange: In the one-room map, a chair-type entity by the south wall, 0.17 m from its surface, at the window; its back is in the room.
+      var map = TestMaps.OneRoom.Create();
+      map.Strings.Add("test.dressing");
+      var window = map.Openings[1];
+      (window.Front, window.DressingFrontDepth, window.DressingBackDepth) = (EnFaceSide.A, frontDepth, backDepth);
+      if (frontDepth > 0f) window.DressingFront = map.Strings.Count - 1;
+      if (backDepth > 0f) window.DressingBack = map.Strings.Count - 1;
+      map.Entities.Add(new LilEntity
+      {
+        Id = map.Entities.Count + 1, Kind = EnEntityKind.Prop, Type = map.Entities[1].Type, SpaceId = 1,
+        Anchor = new LilPoint(1, 0, 1), Position = new Vector3(1.5f, 0.52f, 1.25f),
+      });
+
+      // Act: Validate the map.
+      var result = Validate(map);
+
+      // Assert: The window is covered only where the dressing reaches near the body.
+      if (reported)
+        IssueAssert.SingleIssue(result, EnIssueCode.MapEntityBlocksOpening,
+          LilIssueSubject.Entity(4), LilIssueSubject.Opening(2), LilIssueSubject.Face(1, new LilFaceRef(new LilPoint(1, 0, 1), EnDimension.Y)));
+      else IssueAssert.Clean(result);
     }
 
     [Fact]

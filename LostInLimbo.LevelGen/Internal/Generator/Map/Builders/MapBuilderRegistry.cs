@@ -12,10 +12,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
 /// </summary>
 internal static class MapBuilderRegistry
 {
-  /// <summary>Builder used for the root when none is forced: the placeholder.</summary>
+  /// <summary>Builder used for the root when the configuration names none: the placeholder.</summary>
   public static AMapBuilder DefaultRoot { get; } = new MapBuilderPlaceholder();
 
-  /// <summary>All registered builders, in registration order (the debug builder <c>test</c> is only used when forced).</summary>
+  /// <summary>All registered builders, in registration order (the debug builder <c>test</c> is only used when named).</summary>
   public static IReadOnlyList<AMapBuilder> All { get; } = [DefaultRoot, new MapBuilderTest()];
 
   /// <summary>Names of all registered builders, in registration order.</summary>
@@ -39,18 +39,18 @@ internal static class MapBuilderRegistry
   public static bool IsRegistered(string? name) => TryGet(name, out _);
 
   /// <summary>
-  /// The root builder for these debug options: the forced builder, otherwise <see cref="DefaultRoot"/>.
+  /// The root builder of a map: the one its start names, otherwise <see cref="DefaultRoot"/>.
   /// </summary>
-  /// <param name="debug">Valid map debug options.</param>
+  /// <param name="start">Valid start settings.</param>
   /// <returns>The root builder.</returns>
-  /// <exception cref="ArgumentNullException"><paramref name="debug"/> is null.</exception>
-  /// <exception cref="ArgumentException">The forced builder is not registered.</exception>
-  public static AMapBuilder RootBuilder(CnfMapDebug debug)
+  /// <exception cref="ArgumentNullException"><paramref name="start"/> is null.</exception>
+  /// <exception cref="ArgumentException">The named builder is not registered.</exception>
+  public static AMapBuilder RootBuilder(CnfMapStart start)
   {
-    if (debug is null) throw new ArgumentNullException(nameof(debug));
-    if (debug.ForcedBuilder is null) return DefaultRoot;
-    return TryGet(debug.ForcedBuilder, out var builder) && builder is not null
+    if (start is null) throw new ArgumentNullException(nameof(start));
+    if (start.Builder is null) return DefaultRoot;
+    return TryGet(start.Builder, out var builder) && builder is not null
       ? builder
-      : throw new ArgumentException($"Forced builder '{debug.ForcedBuilder}' is not registered.", nameof(debug));
+      : throw new ArgumentException($"Start builder '{start.Builder}' is not registered.", nameof(start));
   }
 }

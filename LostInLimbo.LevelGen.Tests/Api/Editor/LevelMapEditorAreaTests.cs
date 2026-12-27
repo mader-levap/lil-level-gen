@@ -95,6 +95,24 @@ public sealed class LevelMapEditorAreaTests
     }
 
     [Fact]
+    public void AddArea_StoresPoiIdsSortedAsItsOwnCopy()
+    {
+      // Arrange: Two POIs out of order.
+      var editor = NewEditor();
+      Guid low = new("00000000-0000-0000-0000-000000000001"), high = new("00000000-0000-0000-0000-000000000002");
+      var given = new List<Guid> { high, low };
+
+      // Act: Add an area with them, and one without; then change the given list.
+      var id = editor.AddArea(Spec() with { PoiIds = given });
+      var without = editor.AddArea(Spec());
+      given.Clear();
+
+      // Assert: Sorted, and not the caller's list.
+      Assert.Equal([low, high], editor.Map.Areas[id - 1].PoiIds);
+      Assert.Empty(editor.Map.Areas[without - 1].PoiIds);
+    }
+
+    [Fact]
     public void AddArea_TagsInternedBeforeInAnotherOrder_AreSorted()
     {
       // Arrange: The later tag is already in the string table.
@@ -448,6 +466,100 @@ public sealed class LevelMapEditorAreaTests
     }
   }
 
+  /// <summary>Outer walls of areas.</summary>
+  public sealed class FacadeTests
+  {
+    /// <summary>A wall facing east, 7 cells long and 3 high, in three bays.</summary>
+    private static LilFacade East() => new() { Rect = new LilFaceRect(EnDimension.X, 6, 0, 0, 7, 3), Front = EnFaceSide.B, Bays = [2, 3, 2] };
+
+    /// <summary>The wall behind it, without bays.</summary>
+    private static LilFacade West() => new() { Rect = new LilFaceRect(EnDimension.X, 0, 0, 0, 7, 3) };
+
+    [Fact]
+    public void SetFacades_StoresThemInOrderAsItsOwnCopy()
+    {
+      // Arrange: An area without facades, and two walls.
+      var editor = NewEditor();
+      var id = editor.AddArea(Spec());
+      Assert.Empty(editor.Map.Areas[id - 1].Facades);
+      var (east, west) = (East(), West());
+
+      // Act: Set them, then change what was given.
+      editor.SetFacades(id, [east, west]);
+      east.Front = EnFaceSide.A;
+      east.Bays.Clear();
+
+      // Assert: The area has both walls as they were given.
+      var facades = editor.Map.Areas[id - 1].Facades;
+      Assert.True(facades.Count == 2, $"{facades.Count} facades.");
+      Assert.Equal((East().Rect, EnFaceSide.B), (facades[0].Rect, facades[0].Front));
+      Assert.Equal([2, 3, 2], facades[0].Bays);
+      Assert.Equal((West().Rect, EnFaceSide.A), (facades[1].Rect, facades[1].Front));
+      Assert.Empty(facades[1].Bays);
+    }
+
+    [Fact]
+    public void SetFacades_Twice_ThrowsAlsoAfterReset()
+    {
+      // Arrange: An area with a facade; an empty list set before doesn't count.
+      var editor = NewEditor();
+      var id = editor.AddArea(Spec());
+      editor.SetFacades(id, []);
+      editor.SetFacades(id, [East()]);
+
+      // Act/Assert: Its walls can't be described again.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.SetFacades(id, [West()]));
+
+      // Act: Reset the area.
+      editor.FinalizeArea(id);
+      editor.ResetArea(id);
+
+      // Assert: Its walls still stand, so its facades are still there.
+      Assert.Single(editor.Map.Areas[id - 1].Facades);
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.SetFacades(id, [West()]));
+    }
+
+    [Fact]
+    public void SetFacades_WithoutALiveAreaOrAList_Throws()
+    {
+      // Arrange: A live and a removed area.
+      var editor = NewEditor();
+      var id = editor.AddArea(Spec());
+      var removed = editor.AddArea(Spec());
+      editor.RemoveArea(removed);
+
+      // Act/Assert: Unknown and removed areas are refused, and so is a missing list.
+      foreach (var bad in new[] { 0, -1, 9, removed }) EditorAssert.Rejected<ArgumentException>(editor, () => editor.SetFacades(bad, [East()]));
+      EditorAssert.Rejected<ArgumentNullException>(editor, () => editor.SetFacades(id, null!));
+    }
+
+    /// <summary>Lists with something wrong, by what it is.</summary>
+    private static readonly Dictionary<string, Func<LilFacade[]>> InvalidFacades = new()
+    {
+      ["null facade"] = () => [East(), null!],
+      ["null bays"] = () => [East() with { Bays = null! }],
+      ["floor"] = () => [East() with { Rect = new LilFaceRect(EnDimension.Z, 0, 0, 0, 7, 3) }],
+      ["empty rect"] = () => [new LilFacade()],
+      ["bays too short"] = () => [East() with { Bays = [2, 2, 2] }],
+      ["overlap"] = () => [East(), West(), East() with { Bays = [] }],
+    };
+
+    /// <summary>Names of <see cref="InvalidFacades"/>.</summary>
+    public static TheoryData<string> InvalidNames => new(InvalidFacades.Keys);
+
+    [Theory]
+    [MemberData(nameof(InvalidNames))]
+    public void SetFacades_Invalid_ThrowsAndChangesNothing(string name)
+    {
+      // Arrange: An area.
+      var editor = NewEditor();
+      var id = editor.AddArea(Spec());
+
+      // Act/Assert: Refused as a whole, sound facades in the list included.
+      EditorAssert.Rejected<ArgumentException>(editor, () => editor.SetFacades(id, InvalidFacades[name]()));
+    }
+  }
+
   /// <summary>Rejected input.</summary>
   public sealed class InputTests
   {
@@ -465,7 +577,7 @@ public sealed class LevelMapEditorAreaTests
 
     /// <summary>
     /// Specs refused for their space (none, unknown, removed), parent (unknown, negative, removed), role, tags (null,
-    /// null or empty entry, duplicate, no or unknown namespace, namespace not allowed on areas) or graph nodes.
+    /// null or empty entry, duplicate, no or unknown namespace, namespace not allowed on areas), graph nodes or POIs.
     /// </summary>
     public static TheoryData<LilAreaSpec> InvalidSpecs => new()
     {
@@ -490,6 +602,10 @@ public sealed class LevelMapEditorAreaTests
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = null! },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [Guid.Empty] },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [new Guid("00000000-0000-0000-0000-000000000001"), new Guid("00000000-0000-0000-0000-000000000001")] },
+      new LilAreaSpec { SpaceId = 1, PoiIds = null! },
+      new LilAreaSpec { SpaceId = 1, PoiIds = [Guid.Empty] },
+      new LilAreaSpec { SpaceId = 1, PoiIds = [new Guid("00000000-0000-0000-0000-000000000001"), new Guid("00000000-0000-0000-0000-000000000001")] },
+      new LilAreaSpec { SpaceId = 1, PoiIds = [new Guid("00000000-0000-0000-0000-000000000001")], Role = EnAreaRole.Reserved },
     };
 
     [Theory]

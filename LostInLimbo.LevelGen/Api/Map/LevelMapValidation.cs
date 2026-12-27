@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 
@@ -17,6 +18,10 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// <see cref="LilWorld.Map"/>, then, for a world with a theme catalog, whether the map fits it
 /// (<see cref="LilWorldMeta.Catalog"/>, with the knob values of <see cref="LilWorldMeta.Config"/>, if there is one). Map-graph consistency checks will be added to this same entry point, so
 /// callers do not change.
+/// </para>
+/// <para>
+/// Once the map phase is over (<see cref="LilWorld.Phase"/> is <see cref="EnPhase.Finalization"/> or later), required passages
+/// that were never built are errors. Before that, they may still come.
 /// </para>
 /// <para>
 /// Issues of one code are capped at <see cref="CnfValidMapOpt.MaxIssuesPerCode"/>, followed by one
@@ -49,6 +54,7 @@ public static class LevelMapValidation
     cancellationToken.ThrowIfCancellationRequested();
 
     // Fresh validator per call: instances must not be shared across concurrent calls.
-    return new MapValidator(world.Map, validatorOpt, world.Meta.Catalog, world.Meta.Config?.Style).Validate(cancellationToken);
+    return new MapValidator(world.Map, validatorOpt, world.Meta.Catalog, world.Meta.Config?.Style, isFinished: world.Phase >= EnPhase.Finalization)
+      .Validate(cancellationToken);
   }
 }

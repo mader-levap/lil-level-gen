@@ -42,7 +42,13 @@ internal static class WorldBinaryWriter
     var map = Require(world.Map, "Map");
     WriteSection(writer, EnSection.World, payload => WriteEnum(payload, world.Phase, "Phase"));
     WriteSection(writer, EnSection.Meta, payload => WriteMeta(payload, meta));
-    WriteSection(writer, EnSection.Stats, payload => payload.Write(stats.Steps));
+    WriteSection(writer, EnSection.Stats, payload =>
+    {
+      payload.Write(stats.Steps);
+      payload.Write(stats.GraphFallbacks);
+      payload.Write(stats.PortalFallbacks);
+      payload.Write(stats.FixturesLeftOut);
+    });
     WriteSection(writer, EnSection.Graph, payload => WriteGraph(payload, graph));
     WriteSection(writer, EnSection.Map, payload => MapBinaryWriter.Write(payload, map));
     writer.Write((byte)EnSection.End);

@@ -164,12 +164,16 @@ public sealed class MapValidatorTests
       ["no pieces"] = new(EnIssueCode.MapListNull, null, map => map.Pieces = null!),
       ["area without graph nodes"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].GraphNodeIds = null!),
       ["area without children"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].ChildIds = null!),
+      ["area without POIs"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].PoiIds = null!),
+      ["area without facades"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(2), map => map.Areas[1].Facades = null!),
+      ["facade without bays"] = new(EnIssueCode.MapListNull, LilIssueSubject.Area(1), map => map.Areas[0].Facades[0] = map.Areas[0].Facades[0] with { Bays = null! }),
       ["opening without locks"] = new(EnIssueCode.MapListNull, LilIssueSubject.Opening(1), map => map.Openings[0].Locks = null!),
       ["passage without openings"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].OpeningIds = null!),
       ["passage without features"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].FeatureIds = null!),
       ["passage without portals"] = new(EnIssueCode.MapListNull, LilIssueSubject.Passage(1), map => map.Passages[0].PortalIds = null!),
       ["null space"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Space(1), map => map.Spaces[0] = null!),
       ["null boundary type"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.BoundaryType(1), map => map.BoundaryTypes[1] = null!),
+      ["null facade"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Area(1), map => map.Areas[0].Facades[0] = null!),
       ["null finish"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Finish(1), map => map.Finishes[1] = null!),
       ["null opening"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Opening(1), map => map.Openings[0] = null!),
       ["null feature"] = new(EnIssueCode.MapEntryNull, LilIssueSubject.Feature(1), map => map.Features[0] = null!),
@@ -372,17 +376,17 @@ public sealed class MapValidatorTests
       new(LilIssueSubject.Feature(2), "Feature 2 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Features[1].SpaceId = id),
       new(LilIssueSubject.Passage(2), "Passage 2 AreaA", LilIssueSubject.Area, 5, (map, id) => map.Passages[1].AreaA = id),
       new(LilIssueSubject.Passage(2), "Passage 2 AreaB", LilIssueSubject.Area, 5, (map, id) => map.Passages[1].AreaB = id),
-      new(LilIssueSubject.Passage(2), "Passage 2 OpeningIds", LilIssueSubject.Opening, 3, (map, id) => map.Passages[1].OpeningIds = [id]),
+      new(LilIssueSubject.Passage(2), "Passage 2 OpeningIds", LilIssueSubject.Opening, 4, (map, id) => map.Passages[1].OpeningIds = [id]),
       new(LilIssueSubject.Passage(2), "Passage 2 FeatureIds", LilIssueSubject.Feature, 3, (map, id) => map.Passages[1].FeatureIds = [id]),
       new(LilIssueSubject.Passage(2), "Passage 2 PortalIds", LilIssueSubject.Portal, 2, (map, id) => map.Passages[1].PortalIds = [id]),
       new(LilIssueSubject.Portal(1), "Portal 1 From.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].From = map.Portals[0].From with { SpaceId = id }),
       new(LilIssueSubject.Portal(1), "Portal 1 To.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].To = map.Portals[0].To with { SpaceId = id }),
       new(LilIssueSubject.Entity(1), "Entity 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Entities[0].SpaceId = id),
       new(LilIssueSubject.Entity(3), "Entity 3 Support", LilIssueSubject.Entity, 4, (map, id) => map.Entities[2].Support = id, Optional: true),
-      new(LilIssueSubject.ObjectLink(1), "Object link 1 A", LilIssueSubject.Opening, 3, (map, id) => map.ObjectLinks[0].A = LilMapObjectRef.Opening(id)),
+      new(LilIssueSubject.ObjectLink(1), "Object link 1 A", LilIssueSubject.Opening, 4, (map, id) => map.ObjectLinks[0].A = LilMapObjectRef.Opening(id)),
       new(LilIssueSubject.ObjectLink(1), "Object link 1 B", LilIssueSubject.Feature, 3, (map, id) => map.ObjectLinks[0].B = LilMapObjectRef.Feature(id)),
       new(LilIssueSubject.Piece(1), "Piece at index 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Pieces[1].SpaceId = id),
-      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Opening, 3, (map, id) => SetSource(map, EnPieceSource.Opening, id)),
+      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Opening, 4, (map, id) => SetSource(map, EnPieceSource.Opening, id)),
       new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Feature, 3, (map, id) => SetSource(map, EnPieceSource.Feature, id)),
       new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Entity, 4, (map, id) => SetSource(map, EnPieceSource.Entity, id)),
     }.ToDictionary(field => $"{field.Name} to {field.Target(field.Removed)}");
@@ -591,10 +595,10 @@ public sealed class MapValidatorTests
     [InlineData("PortalIds")]
     public void Validate_PassageListNamesMissingObject_ReportsMapReferenceMissing(string list)
     {
-      // Arrange: A passage list naming id 4, which does not exist.
+      // Arrange: A passage list naming id 9, which does not exist.
       var map = ValidMap();
       var passage = map.Passages[0];
-      (list switch { "OpeningIds" => passage.OpeningIds, "FeatureIds" => passage.FeatureIds, _ => passage.PortalIds }).Add(4);
+      (list switch { "OpeningIds" => passage.OpeningIds, "FeatureIds" => passage.FeatureIds, _ => passage.PortalIds }).Add(9);
 
       // Act: Validate it.
       var result = Validate(map);

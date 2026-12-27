@@ -5,17 +5,10 @@ using LostInLimbo.LevelGen.Internal.Utils;
 namespace LostInLimbo.LevelGen.Data.Config.Map;
 
 /// <summary>
-/// <para>Map configuration data.</para>
+/// <para>Map configuration data: what a map starts with, how large things are, and validator and debug options.</para>
 /// </summary>
-/// <remarks>
-/// <para>
-/// Mostly a placeholder: only validator and debug options so far.
-/// </para>
-/// </remarks>
 public sealed record CnfMap
 {
-  // Constants here
-
   #region Defaults
 
   /// <summary>Default instance.</summary>
@@ -25,7 +18,15 @@ public sealed record CnfMap
 
   #region Fields
 
-  // actual fields here
+  /// <summary>
+  /// What the map starts with: a whole level, or only a part of one.
+  /// </summary>
+  public CnfMapStart Start { get; init; } = CnfMapStart.Default;
+
+  /// <summary>
+  /// How large rooms and buildings normally are.
+  /// </summary>
+  public CnfMapScale Scale { get; init; } = CnfMapScale.Default;
 
   /// <summary>
   /// Validator options.
@@ -33,7 +34,7 @@ public sealed record CnfMap
   public CnfValidMapOpt ValidatorOpts { get; init; } = CnfValidMapOpt.Default;
 
   /// <summary>
-  /// Debug options (forced builder and similar).
+  /// Debug options; none so far.
   /// </summary>
   public CnfMapDebug DebugOpts { get; init; } = CnfMapDebug.Default;
 
@@ -44,13 +45,17 @@ public sealed record CnfMap
   /// <summary>
   /// Checks that this map generation config can be used for map generation.
   /// </summary>
-  /// <exception cref="ArgumentOutOfRangeException">A value of ValidatorOpts is out of range.</exception>
-  /// <exception cref="ArgumentException">ValidatorOpts or DebugOpts is null, or DebugOpts is invalid.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">A value of Start, Scale or ValidatorOpts is out of range.</exception>
+  /// <exception cref="ArgumentException">A section is null, or Start is invalid.</exception>
   public void Validate()
   {
+    ConfigChecks.NotNull(Start, nameof(Start));
+    ConfigChecks.NotNull(Scale, nameof(Scale));
     ConfigChecks.NotNull(ValidatorOpts, nameof(ValidatorOpts));
     ConfigChecks.NotNull(DebugOpts, nameof(DebugOpts));
 
+    Start.Validate();
+    Scale.Validate();
     ValidatorOpts.Validate();
     DebugOpts.Validate();
   }

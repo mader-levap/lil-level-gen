@@ -312,13 +312,13 @@ public sealed class PlaceholderFurnishingTests
           foreach (var seed in Enumerable.Range(0, 40))
           {
             // Arrange/Act: A furnished hand-made room; before furnishing, count the floor cells no reservation covers and no
-            // window in the thick wall is above.
+            // window in the thick wall or with a curtain is above.
             var free = 0;
             var (map, layout) = FurnishedRoom(sizeX, sizeY, seed, (editor, layout) =>
             {
               var reserved = editor.Map.Entities.Where(entity => !entity.Removed && entity.Kind == EnEntityKind.Reserve)
                 .SelectMany(entity => Footprint(editor.Map, entity).Cells()).Where(cell => cell.Z == layout.Room.Min.Z).ToHashSet();
-              reserved.UnionWith(CellsUnderThickWindows(editor.Map, layout));
+              reserved.UnionWith(CellsUnderDeepWindows(editor.Map, layout));
               free = sizeX * sizeY - reserved.Count;
             });
             var what = $"{sizeX} × {sizeY}, seed {seed}";
@@ -335,14 +335,17 @@ public sealed class PlaceholderFurnishingTests
       Assert.True(leastFree >= MinFreeFloorCells, $"Only {leastFree} floor cells free ({worst}).");
     }
 
-    /// <summary>The floor cells under windows in the thick wall, which pushes the spawn to the window's frame.</summary>
-    private static IEnumerable<LilPoint> CellsUnderThickWindows(LilMap map, RoomLayout layout) =>
+    /// <summary>
+    /// The floor cells under windows that reach far into the room: those in the thick wall, which pushes the spawn to the
+    /// window's frame, and those with a curtain.
+    /// </summary>
+    private static IEnumerable<LilPoint> CellsUnderDeepWindows(LilMap map, RoomLayout layout) =>
       map.Openings.Where(opening => !opening.Removed && opening.Kind == EnOpeningKind.Window
-          && opening.Rect.Axis == layout.ThickWall.Axis && opening.Rect.Plane == layout.ThickWall.Plane)
-        .Select(opening => CellBeside(new WallColumn(layout.ThickWall, opening.Rect.MinU), layout.Room.Min.Z));
+          && (opening.DressingBack != 0 || (opening.Rect.Axis == layout.ThickWall.Axis && opening.Rect.Plane == layout.ThickWall.Plane)))
+        .SelectMany(opening => opening.Rect.GetCells(opening.Front.Opposite()).Cells().Select(cell => cell with { Z = layout.Room.Min.Z }));
 
     [Fact]
-    public void Spawn_Unturned_FitsEveryFloorCellFreeOfReservations_ExceptUnderWindowsInTheThickWall()
+    public void Spawn_Unturned_FitsEveryFloorCellFreeOfReservations_ExceptUnderDeepWindows()
     {
       foreach (var (sizeX, sizeY) in new[] { (4, 4), (4, 7), (5, 5), (7, 7), (8, 8) })
       {
@@ -358,7 +361,7 @@ public sealed class PlaceholderFurnishingTests
           var reserved = map.Entities.Where(entity => !entity.Removed).SelectMany(entity => Footprint(map, entity).Cells()).ToHashSet();
           var floor = new LilBox(layout.Room.Min, new LilPoint(layout.Room.Size.X, layout.Room.Size.Y, 1));
 
-          var underWindows = CellsUnderThickWindows(map, layout).ToHashSet();
+          var underWindows = CellsUnderDeepWindows(map, layout).ToHashSet();
 
           foreach (var cell in floor.Cells().Where(cell => !reserved.Contains(cell)))
           {

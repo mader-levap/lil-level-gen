@@ -30,7 +30,7 @@ internal static partial class TestMaps
   /// Geometry: solid rock (material 1) under the flat, capped by a plastered slab on plane Z = 0; a wall on
   /// plane X = 0 between kitchen and hall with a secret, locked, one-way doorway (<see cref="DoorRect"/>)
   /// realizing Door passage 1 (Kitchen → Hall); the kitchen's south wall (plane Y = −2, dominant side B) with an inset, dressed window
-  /// and its north wall (plane Y = 2) holding a ladder (mount YPlus); stairs in the hall linked to the planned
+  /// and its north wall (plane Y = 2), a facade of the flat, holding a ladder (mount YPlus) and a doorway nobody can pass; stairs in the hall linked to the planned
   /// Stairs passage 2; a two-face portal from the hall's east edge to the annex (quarter turn) realizing Portal
   /// passage 3. Entities: a floor-mounted, rotated POI chest in the kitchen and a bed, bound (link 1); a rotated cup on
   /// the bed's top surface (entity 3).
@@ -70,6 +70,9 @@ internal static partial class TestMaps
     /// <summary>The window in the kitchen's south wall (plane Y = −2, x −12..−11, z 1).</summary>
     public static readonly LilFaceRect WindowRect = new(EnDimension.Y, -2, -12, 1, 2, 1);
 
+    /// <summary>The kitchen's north wall, a facade of the flat facing north (plane Y = 2, x −18..−1, z 0..1).</summary>
+    public static readonly LilFaceRect FacadeRect = new(EnDimension.Y, 2, -18, 0, 18, 2);
+
     /// <summary>Create the map.</summary>
     public static LilMap Create() => CreateEditor().Map;
 
@@ -97,9 +100,9 @@ internal static partial class TestMaps
       editor.AddSpace();
       editor.AddArea(new LilAreaSpec
       {
-        SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode],
+        SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode], PoiIds = [PoiId],
       });
-      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", Degeneration = 0.25f, GraphNodeIds = [KitchenNode] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", Degeneration = 0.25f, GraphNodeIds = [KitchenNode], PoiIds = [PoiId] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat });
@@ -132,7 +135,8 @@ internal static partial class TestMaps
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 1, 3, 0, 1, 1), new LilFace(slab, 0, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.X, 0, -2, 0, 4, 2), new LilFace(wall, plaster, plaster, 0));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, -2, -18, 0, 18, 2), new LilFace(wall, 0, plaster, 0) { Dominant = EnFaceSide.B });
-      editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Y, 2, -18, 0, 18, 2), new LilFace(wall, plaster, 0, 0));
+      editor.FillFaces(MainSpace, FacadeRect, new LilFace(wall, plaster, 0, 0));
+      editor.SetFacades(Flat, [new LilFacade { Rect = FacadeRect, Front = EnFaceSide.B, Bays = [3, 3, 3, 3, 2, 2, 2] }]);
     }
 
     /// <summary>Passages, openings, features, the portal and entities, all live.</summary>
@@ -153,6 +157,11 @@ internal static partial class TestMaps
       {
         SpaceId = MainSpace, Rect = WindowRect, Kind = EnOpeningKind.Window, Inset = new LilInset(0.1f, 0.05f, 0.2f, 0.1f), FrameProtrusion = 0.03f,
         Asset = "home.window", Front = EnFaceSide.B, Mirrored = true, DressingFront = "home.curtain", DressingBack = "home.shutter",
+        DressingFrontDepth = 0.04f, DressingBackDepth = 0.05f,
+      });
+      editor.AddOpening(new LilOpeningSpec
+      {
+        SpaceId = MainSpace, Rect = new LilFaceRect(EnDimension.Y, 2, -8, 0, 1, 2), Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.None,
       });
 
       var stairs = editor.AddPassage(new LilPassageSpec { AreaA = Hall, AreaB = Kitchen, Kind = EnPassageKind.Stairs });

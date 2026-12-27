@@ -57,7 +57,7 @@ public static class WorldCopy
       Meta = source.Meta with { },
       Graph = CopyGraph(source.Graph),
       Map = CopyMap(source.Map),
-      Stats = new LilStats { Steps = source.Stats.Steps },
+      Stats = source.Stats with { },
     };
   }
 
@@ -134,7 +134,8 @@ public static class WorldCopy
       Spaces = source.Spaces.ConvertAll(space => space.DeepCopy()),
       Areas = source.Areas.ConvertAll(area => area with
       {
-        Tags = [.. area.Tags], GraphNodeIds = [.. area.GraphNodeIds], ChildIds = [.. area.ChildIds],
+        Tags = [.. area.Tags], GraphNodeIds = [.. area.GraphNodeIds], PoiIds = [.. area.PoiIds], ChildIds = [.. area.ChildIds],
+        Facades = area.Facades.ConvertAll(facade => facade with { Bays = [.. facade.Bays] }),
       }),
       BoundaryTypes = source.BoundaryTypes.ConvertAll(type => type with { }),
       Finishes = source.Finishes.ConvertAll(finish => finish with { }),

@@ -98,6 +98,19 @@ public sealed class LevelMapEditorPortalTests
       EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, EnFaceSide.A) }));
     }
 
+    [Theory]
+    [InlineData(EnFaceSide.A)]
+    [InlineData(EnFaceSide.B)]
+    public void AddPortal_InADoorwayNobodyCanPass_Throws(EnFaceSide side)
+    {
+      // Arrange: A doorway in the wall that nobody can pass.
+      var editor = NewEditor();
+      editor.AddOpening(new LilOpeningSpec { SpaceId = 1, Rect = DoorRect, Kind = EnOpeningKind.Doorway, PassableFrom = EnOpeningPass.None });
+
+      // Act/Assert: Refused from either side.
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddPortal(Portal with { From = new LilPortalEnd(1, DoorRect, side) }));
+    }
+
     [Fact]
     public void AddPortal_SizesUnderTurn_MustMatch()
     {

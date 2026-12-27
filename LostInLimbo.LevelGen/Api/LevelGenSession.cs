@@ -142,7 +142,8 @@ public sealed class LevelGenSession
   /// <exception cref="ArgumentException">
   /// The configuration or the properties violate their own invariants; the catalog has errors
   /// (<see cref="Theme.ThemeCatalogValidation"/>), lacks something the style names
-  /// (<see cref="CnfLevelGeneration.Style"/>), or lacks an entry the map builder needs. The message names it.
+  /// (<see cref="CnfLevelGeneration.Style"/>), or lacks an entry the map builder needs; the map starts with a theme, subtheme
+  /// or zone the catalog lacks or the style can't draw (<see cref="Data.Config.Map.CnfMap.Start"/>). The message names it.
   /// </exception>
   public bool Start(
     EnRunKind enRunKind, CnfLevelGeneration config, ThmCatalog catalog, CancellationToken cancellationToken = default, PropMain? props = null)
@@ -256,7 +257,7 @@ public sealed class LevelGenSession
   /// </summary>
   /// <remarks>
   /// Refused: a world without a valid config or without a theme catalog free of errors, one whose catalog lacks something the
-  /// config's style names or, until the map is built, an entry the map builder needs, a completed one, one whose graph failed
+  /// config's style or map start names or, until the map is built, an entry the map builder needs, a completed one, one whose graph failed
   /// validation (or fails the validation its config asks for), one whose map is too broken to be edited
   /// (see <see cref="Editor.LevelMapEditor"/>), and one with a pending area whose builder is not registered.
   /// </remarks>
@@ -536,8 +537,8 @@ public sealed class LevelGenSession
   }
 
   /// <summary>
-  /// Validates a theme catalog before its run is claimed: it has no errors, and it has what the config's style and the root
-  /// builder name.
+  /// Validates a theme catalog before its run is claimed: it has no errors, and it has what the config's style, its start and the
+  /// root builder name.
   /// </summary>
   /// <param name="catalog">Catalog to validate.</param>
   /// <param name="config">Valid configuration of the run.</param>
@@ -548,7 +549,8 @@ public sealed class LevelGenSession
     if (catalog is null) throw new ArgumentNullException(nameof(catalog));
     if (CatalogCheck.FindProblem(catalog) is { } problem) throw new ArgumentException(problem, nameof(catalog));
     if (StyleCheck.FindProblem(config.Style, catalog) is { } styleProblem) throw new ArgumentException(styleProblem, nameof(config));
-    if (MapBuilderRegistry.RootBuilder(config.Map.DebugOpts).FindCatalogProblem(catalog) is { } needsProblem)
+    if (StartCheck.FindProblem(config.Map.Start, config.Style, catalog) is { } startProblem) throw new ArgumentException(startProblem, nameof(config));
+    if (MapBuilderRegistry.RootBuilder(config.Map.Start).FindCatalogProblem(catalog) is { } needsProblem)
       throw new ArgumentException(needsProblem, nameof(catalog));
   }
 

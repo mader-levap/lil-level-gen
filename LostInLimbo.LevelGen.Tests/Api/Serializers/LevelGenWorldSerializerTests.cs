@@ -44,13 +44,13 @@ public sealed class LevelGenWorldSerializerTests
   /// <summary>Offset of the Stats section id, when the world has neither props, config nor catalog.</summary>
   private const int StatsSectionOffset = 20;
   /// <summary>Offset of the Graph section payload length.</summary>
-  private const int GraphLengthOffset = 34;
+  private const int GraphLengthOffset = 58;
   /// <summary>Offset of the node count (first value of the Graph section payload).</summary>
-  private const int NodeCountOffset = 38;
+  private const int NodeCountOffset = 62;
   /// <summary>Offset of the first node's secret flag (after its id, RelSize and MaxEdges).</summary>
-  private const int FirstNodeSecretOffset = 66;
+  private const int FirstNodeSecretOffset = 90;
   /// <summary>Offset of the first node's style-group length prefix (after its presence flag).</summary>
-  private const int FirstGroupLengthOffset = 68;
+  private const int FirstGroupLengthOffset = 92;
 
   #endregion
 
@@ -61,7 +61,7 @@ public sealed class LevelGenWorldSerializerTests
   {
     var config = GraphTestSupport.Resolve(new PropMain { TextSeed = textSeed, Difficulty = difficulty });
     var world = new LilWorld { Phase = EnPhase.Map };
-    world.Stats.Steps = 7;
+    (world.Stats.Steps, world.Stats.GraphFallbacks, world.Stats.PortalFallbacks, world.Stats.FixturesLeftOut) = (7, 8, 9, 10);
     GraphTestSupport.Generate(config, world);
     return world;
   }
@@ -75,7 +75,7 @@ public sealed class LevelGenWorldSerializerTests
     var poiKey = new Guid("00000000-0000-0000-0000-000000000002");
 
     var world = new LilWorld { Phase = EnPhase.Graph };
-    world.Stats.Steps = 3;
+    (world.Stats.Steps, world.Stats.GraphFallbacks, world.Stats.PortalFallbacks, world.Stats.FixturesLeftOut) = (3, 4, 5, 6);
     world.Graph.Nodes.Add(new LilNode
     {
       Id = nodeA,
@@ -501,16 +501,16 @@ public sealed class LevelGenWorldSerializerTests
 
     /// <summary>Pinned bytes of <see cref="CreateTinyWorld"/> in the current format (version 1).</summary>
     private const string PinnedTinyWorldHex =
-      "4C494C57010001010000000102030000000000000308000000030000000000000004030100000200000000000000000000" +
-      "00000000000000000A02000000FFFFFFFF00010267310100000000000000000000000000000000000001000001000000" +
-      "00000000000000000000000000000001010000000000000000000000000000000000000A010000000000000000000000" +
-      "000000000000000A000000000000000000000000000000000000000B0100000004000000010001000000000000000000" +
-      "000000000000000000020401036B657900000000000000000700000001000000000000000000000000000000000000E1" +
-      "0000000000000000000000000000000A0000000000000000000000000000000B01010001000000000000000000000000" +
-      "000000000000000205910000000100000000010000000000000000000000000001000000000000000100000000000000" +
+      "4C494C570100010100000001020300000000000003200000000300000000000000040000000000000005000000000000" +
+      "0006000000000000000403010000020000000000000000000000000000000000000A02000000FFFFFFFF000102673101" +
+      "000000000000000000000000000000000000010000010000000000000000000000000000000000000101000000000000" +
+      "0000000000000000000000000A010000000000000000000000000000000000000A000000000000000000000000000000" +
+      "000000000B0100000004000000010001000000000000000000000000000000000000020401036B657900000000000000" +
+      "000700000001000000000000000000000000000000000000E10000000000000000000000000000000A00000000000000" +
+      "00000000000000000B010100010000000000000000000000000000000000000002059100000001000000000100000000" +
+      "000000000000000000010000000000000001000000000000000000000000000000000000000000000000000000000000" +
       "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
-      "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" +
-      "000000000000FFFFFFFFFFFFFFFF00";
+      "00000000000000000000000000000000000000000000000000000000000000FFFFFFFFFFFFFFFF00";
   }
 
   /// <summary>Tests of the stream contract.</summary>

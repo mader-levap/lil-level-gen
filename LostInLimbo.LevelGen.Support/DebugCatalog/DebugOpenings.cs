@@ -49,6 +49,12 @@ internal static class DebugOpenings
   /// <summary>Depth of a window's frame, meters: thinner than the thinnest wall, so the reveal shows.</summary>
   private const float WindowDepth = 0.07f;
 
+  /// <summary>How far a curtain or a lock stands out of the wall's surface, meters: further than the frames.</summary>
+  public const float DressingDepth = 0.04f;
+
+  /// <summary>Width and height of the lock, meters.</summary>
+  private const float LockSize = 0.1f;
+
   /// <summary>How deep the space on each side of a door is kept clear, meters.</summary>
   private const float DoorClearance = 0.9f;
 
@@ -74,11 +80,13 @@ internal static class DebugOpenings
     yield return new(DebugKeys.Curtain, new ThmAsset
     {
       Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Stretch = EnThmAxes.X | EnThmAxes.Z,
+      BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, DressingDepth, 1f),
       Fits = new ThmFits { Dresses = [EnOpeningKind.Window] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Curtain),
     });
     yield return new(DebugKeys.Lock, new ThmAsset
     {
       Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Anchor = new Vector2(0.5f, 0.5f),
+      BoxMin = new Vector3(-LockSize / 2, 0f, -LockSize / 2), BoxMax = new Vector3(LockSize / 2, DressingDepth, LockSize / 2),
       Fits = new ThmFits { Dresses = [EnOpeningKind.Doorway, EnOpeningKind.Hatch] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Lock),
     });
   }

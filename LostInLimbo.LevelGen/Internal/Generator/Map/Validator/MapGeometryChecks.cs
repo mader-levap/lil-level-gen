@@ -183,9 +183,17 @@ internal static class MapGeometryChecks
       if (!float.IsFinite(opening.FrameProtrusion))
         issues.Error(EnIssueCode.MapFloatNotFinite,
           Invariant($"Opening {opening.Id} FrameProtrusion {opening.FrameProtrusion} is not finite."), LilIssueSubject.Opening(opening.Id));
+      CheckDepth(opening, opening.DressingFrontDepth, "DressingFrontDepth");
+      CheckDepth(opening, opening.DressingBackDepth, "DressingBackDepth");
       var inset = opening.Inset;
       if (!FloatChecks.IsFinite(inset))
         issues.Error(EnIssueCode.MapFloatNotFinite, Invariant($"Opening {opening.Id} Inset {inset} is not finite."), LilIssueSubject.Opening(opening.Id));
+    }
+
+    void CheckDepth(LilOpening opening, float depth, string field)
+    {
+      if (!float.IsFinite(depth))
+        issues.Error(EnIssueCode.MapFloatNotFinite, Invariant($"Opening {opening.Id} {field} {depth} is not finite."), LilIssueSubject.Opening(opening.Id));
     }
   }
 

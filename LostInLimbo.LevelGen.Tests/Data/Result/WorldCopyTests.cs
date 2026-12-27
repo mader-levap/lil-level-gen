@@ -82,7 +82,7 @@ public sealed class WorldCopyTests
           },
         ],
       },
-      Stats = new LilStats { Steps = 42 },
+      Stats = new LilStats { Steps = 42, GraphFallbacks = 1, PortalFallbacks = 2, FixturesLeftOut = 3 },
     };
   }
 
@@ -165,7 +165,7 @@ public sealed class WorldCopyTests
     // Assert: Top-level values are preserved.
     Assert.NotNull(copy);
     Assert.Equal(source.Phase, copy.Phase);
-    Assert.Equal(source.Stats.Steps, copy.Stats.Steps);
+    Assert.Equal(source.Stats, copy.Stats);
 
     // Assert: Node contents are preserved element-wise (record equality would compare the
     // lists by reference, so the assertions check members explicitly).

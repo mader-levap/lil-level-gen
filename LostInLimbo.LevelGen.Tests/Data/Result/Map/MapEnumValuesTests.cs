@@ -16,7 +16,7 @@ public sealed class MapEnumValuesTests
     // Act/Assert: Each enum lists exactly these members at values 0, 1, 2...
     AssertSequential<EnBoundaryKind>("None", "Wall", "Slab", "Railing");
     AssertSequential<EnOpeningKind>("Doorway", "Window", "Arch", "Hole", "Vent", "Hatch");
-    AssertSequential<EnOpeningPass>("Both", "FromSideA", "FromSideB");
+    AssertSequential<EnOpeningPass>("Both", "FromSideA", "FromSideB", "None");
     AssertSequential<EnFeatureKind>("Stairs", "Ramp", "Ladder", "Rope");
     AssertSequential<EnAreaRole>("Normal", "Reserved");
     AssertSequential<EnAreaState>("Planned", "Expanded", "Finalized", "Building");

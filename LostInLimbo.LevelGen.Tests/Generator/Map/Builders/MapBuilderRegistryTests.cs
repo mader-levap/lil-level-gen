@@ -51,10 +51,10 @@ public sealed class MapBuilderRegistryTests
   }
 
   [Fact]
-  public void RootBuilder_WithoutForcedBuilder_ReturnsDefault()
+  public void RootBuilder_WithoutNamedBuilder_ReturnsDefault()
   {
-    // Act: Choose the root builder with nothing forced.
-    var builder = MapBuilderRegistry.RootBuilder(CnfMapDebug.Default);
+    // Act: Choose the root builder with none named.
+    var builder = MapBuilderRegistry.RootBuilder(CnfMapStart.Default);
 
     // Assert: The default root builder, which is the placeholder.
     Assert.Same(MapBuilderRegistry.DefaultRoot, builder);
@@ -62,12 +62,12 @@ public sealed class MapBuilderRegistryTests
   }
 
   [Fact]
-  public void RootBuilder_WithForcedBuilder_ReturnsIt()
+  public void RootBuilder_WithNamedBuilder_ReturnsIt()
   {
-    // Act: Choose the root builder with the test builder forced.
-    var builder = MapBuilderRegistry.RootBuilder(new CnfMapDebug { ForcedBuilder = "test" });
+    // Act: Choose the root builder with the test builder named.
+    var builder = MapBuilderRegistry.RootBuilder(new CnfMapStart { Builder = "test" });
 
-    // Assert: The forced builder.
+    // Assert: The named builder.
     Assert.True(builder.Name == "test", $"Root builder is '{builder.Name}'.");
   }
 }

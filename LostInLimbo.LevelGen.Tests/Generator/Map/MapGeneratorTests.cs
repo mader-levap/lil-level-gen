@@ -96,7 +96,7 @@ public sealed class MapGeneratorTests
   private static MapGenerator TestBuilderGenerator(LilWorld world, int steps)
   {
     var config = TestConfigs.WithDebug(new CnfDebug { TestBuilderSteps = steps });
-    return new(config, world, MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
+    return new(config, world, MapBuilderRegistry.RootBuilder(config.Map.Start),
       name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null);
   }
 

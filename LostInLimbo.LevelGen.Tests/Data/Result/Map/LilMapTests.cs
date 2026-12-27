@@ -57,6 +57,9 @@ public sealed class LilMapTests
     var area = new LilMapArea();
     Assert.Empty(area.Tags);
     Assert.Empty(area.GraphNodeIds);
+    Assert.Empty(area.PoiIds);
+    Assert.Empty(area.Facades);
+    Assert.Empty(new LilFacade().Bays);
     Assert.Empty(area.ChildIds);
     Assert.Empty(new LilOpening().Locks);
     var passage = new LilPassage();

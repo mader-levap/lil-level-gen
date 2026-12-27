@@ -36,7 +36,10 @@ public sealed record LilOpeningSpec
   /// <summary>Concealed; required when the passage is secret.</summary>
   public bool Secret { get; init; }
 
-  /// <summary>Side(s) from which it can be passed; must match the passage's direction.</summary>
+  /// <summary>
+  /// Side(s) from which it can be passed; must match the passage's direction. <see cref="EnOpeningPass.None"/> only without a
+  /// passage and locks. An arch is passable from both sides, without locks and not secret.
+  /// </summary>
   public EnOpeningPass PassableFrom { get; init; }
 
   /// <summary>Id of a live passage the opening realizes; 0 = none.</summary>
@@ -59,4 +62,13 @@ public sealed record LilOpeningSpec
 
   /// <summary>Key of the dressing asset on the other side; <see langword="null"/> or empty = none. Not on a secret opening.</summary>
   public string? DressingBack { get; init; }
+
+  /// <summary>
+  /// How far <see cref="DressingFront"/> stands out of the wall's surface, meters: finite, at least 0 and below 0.5; 0 without
+  /// one. The editor doesn't know the catalog, so it isn't compared with the asset.
+  /// </summary>
+  public float DressingFrontDepth { get; init; }
+
+  /// <summary>The same for <see cref="DressingBack"/>, on the other side.</summary>
+  public float DressingBackDepth { get; init; }
 }

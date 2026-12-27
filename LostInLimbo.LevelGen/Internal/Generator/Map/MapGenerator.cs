@@ -19,8 +19,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A step builds the root of an empty map with the root builder (forced by
-/// <see cref="Data.Config.Map.CnfMapDebug.ForcedBuilder"/>, otherwise the default), or hands the first live pending
+/// A step builds the root of an empty map with the root builder (named by
+/// <see cref="Data.Config.Map.CnfMapStart.Builder"/>, otherwise the default), or hands the first live pending
 /// area (<see cref="EnAreaState.Planned"/> or <see cref="EnAreaState.Building"/>, by depth, then id) to the builder
 /// that area names; otherwise it does nothing. The root builder decides completion and progress. Realization is not a
 /// step: the caller runs <see cref="Realize"/> whenever generation stops.
@@ -67,7 +67,7 @@ internal sealed class MapGenerator
   /// <param name="prepData">Preparatory data based on config (not used by the map pass yet).</param>
   /// <param name="world">World to modify.</param>
   public MapGenerator(CnfLevelGeneration config, PrepData prepData, LilWorld world)
-    : this(config, world, MapBuilderRegistry.RootBuilder(config.Map.DebugOpts),
+    : this(config, world, MapBuilderRegistry.RootBuilder(config.Map.Start),
       name => MapBuilderRegistry.TryGet(name, out var builder) ? builder : null)
   {
     _ = prepData;

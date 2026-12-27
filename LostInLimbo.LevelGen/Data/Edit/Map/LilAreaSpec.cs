@@ -45,6 +45,12 @@ public sealed record LilAreaSpec
   public IReadOnlyList<Guid> GraphNodeIds { get; init; } = [];
 
   /// <summary>
+  /// Points of interest of the graph handed to the subtree; non-empty ids, distinct, any order (stored sorted). None on a
+  /// <see cref="EnAreaRole.Reserved"/> area.
+  /// </summary>
+  public IReadOnlyList<Guid> PoiIds { get; init; } = [];
+
+  /// <summary>
   /// Degeneration of the area and everything under it, finite and at least 0; <see langword="null"/> = inherit. It can't be
   /// changed later.
   /// </summary>

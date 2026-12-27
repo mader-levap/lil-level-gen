@@ -74,10 +74,6 @@ internal static class ThemeChecks
     if (zone.Enclosure is { } enclosure) checks.CheckDefined(path, "Enclosure", enclosure);
     checks.CheckContext(path, zone.Context);
     if (zone.Graph is not { } graph) return;
-    if (!IsNotNegative(graph.RelSizeMin) || graph.RelSizeMax is { } max && !(IsNotNegative(max) && graph.RelSizeMin <= max))
-      checks.Error(EnIssueCode.CatalogGraphHintInvalid, path, "the relative size needs finite bounds of at least 0, in ascending order.");
-    if (!IsFraction(graph.Hub) || !IsFraction(graph.DeadEnd))
-      checks.Error(EnIssueCode.CatalogGraphHintInvalid, path, Text($"Hub {graph.Hub} and DeadEnd {graph.DeadEnd} must be between 0 and 1."));
     foreach (var kind in graph.PoiKinds) checks.CheckDefined(path, "Graph.PoiKinds", kind);
   }
 

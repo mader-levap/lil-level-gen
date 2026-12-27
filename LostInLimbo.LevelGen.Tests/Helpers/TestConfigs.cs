@@ -20,6 +20,6 @@ internal static class TestConfigs
   public static CnfLevelGeneration WithDebug(CnfDebug debug) => CnfLevelGeneration.Default with
   {
     Debug = debug,
-    Map = CnfMap.Default with { DebugOpts = new CnfMapDebug { ForcedBuilder = TestBuilder } },
+    Map = CnfMap.Default with { Start = new CnfMapStart { Builder = TestBuilder } },
   };
 }

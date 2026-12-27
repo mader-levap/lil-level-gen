@@ -1342,7 +1342,7 @@ public sealed class LevelGeneratorTests
       var world = PublishedWorld(statusStore);
 
       // Assert: Nothing forced; the map is the placeholder's outside, room and rest in one space.
-      Assert.Null(config.Map.DebugOpts.ForcedBuilder);
+      Assert.Null(config.Map.Start.Builder);
       Assert.True(statusStore.Current.Result == EnGenResult.Finished, $"Result: {statusStore.Current.Result}.");
       Assert.True(world.Map.Spaces.Count == 1 && world.Map.Areas.Count == 3,
         $"Spaces: {world.Map.Spaces.Count}, areas: {world.Map.Areas.Count}.");

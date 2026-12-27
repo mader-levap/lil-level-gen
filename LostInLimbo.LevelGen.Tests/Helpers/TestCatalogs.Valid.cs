@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Theme;
+using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme;
@@ -252,7 +253,7 @@ internal static partial class TestCatalogs
       {
         ["bath"] = new()
         {
-          Graph = new ThmZoneGraph { RelSizeMax = 2f, Hub = 0f, DeadEnd = 1f },
+          Graph = new ThmZoneGraph { PoiKinds = [EnPoiType.Goal] },
           Defaults = new ThmDefaults { Finishes = new Dictionary<EnSurfaceRole, string> { [EnSurfaceRole.Floor] = "wood" } },
         },
         ["balcony"] = new() { Enclosure = EnEnclosure.Attached },

@@ -343,6 +343,23 @@ public sealed class MapGeometryChecksTests
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFloatNotFinite, LilIssueSubject.Opening(1));
     }
 
+    [Theory]
+    [InlineData(float.NaN)]
+    [InlineData(float.PositiveInfinity)]
+    public void FloatNotFinite_InTheDepthOfADressing_IsReportedOnce(float depth)
+    {
+      foreach (var isBack in new[] { false, true })
+      {
+        // Arrange: One side of the opening.
+        var map = Annexed.Create();
+        if (isBack) map.Openings[0].DressingBackDepth = depth;
+        else map.Openings[0].DressingFrontDepth = depth;
+
+        // Act/Assert: Only that; the range isn't checked too.
+        IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapFloatNotFinite, LilIssueSubject.Opening(1));
+      }
+    }
+
     [Fact]
     public void RotationNotUnit_IsReported()
     {

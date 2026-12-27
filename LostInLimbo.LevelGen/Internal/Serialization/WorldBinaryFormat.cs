@@ -123,16 +123,19 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
-  /// theme, subtheme, zone, builder, seed, three list counts, state, stage, degeneration presence.
+  /// theme, subtheme, zone, builder, seed, five list counts, state, stage, degeneration presence.
   /// </summary>
-  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 3 + EnumSize + IntSize + FlagSize;
+  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 5 + EnumSize + IntSize + FlagSize;
+
+  /// <summary>Smallest serialized facade: rect, front, bay count.</summary>
+  public const int MinFacadeSize = FaceRectSize + EnumSize + CountSize;
 
   /// <summary>
   /// Smallest serialized opening: removed, space, rect, kind, inset, frame protrusion, passage, lock count, secret,
-  /// passable-from, asset, front, mirrored, two dressings.
+  /// passable-from, asset, front, mirrored, two dressings and their depths.
   /// </summary>
   public const int MinOpeningSize = FlagSize + IntSize + FaceRectSize + EnumSize + InsetSize + FloatSize + IntSize + CountSize + FlagSize + EnumSize
-    + IntSize + EnumSize + FlagSize + IntSize * 2;
+    + IntSize + EnumSize + FlagSize + IntSize * 2 + FloatSize * 2;
 
   /// <summary>
   /// Smallest serialized feature: removed, space, kind, box, direction presence, mount, shape, outer min, outer max,
@@ -237,7 +240,10 @@ internal static class WorldBinaryFormat
     /// number of themes and one string per theme, in key order.
     /// </summary>
     Meta = 2,
-    /// <summary>Statistics: <c>LilStats.Steps</c>.</summary>
+    /// <summary>
+    /// Statistics: <c>LilStats.Steps</c>, <c>LilStats.GraphFallbacks</c>, <c>LilStats.PortalFallbacks</c>,
+    /// <c>LilStats.FixturesLeftOut</c>.
+    /// </summary>
     Stats = 3,
     /// <summary>Level graph: nodes with their POIs and reach metadata, then edges.</summary>
     Graph = 4,

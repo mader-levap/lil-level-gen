@@ -42,7 +42,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 /// <param name="options">Validator options.</param>
 /// <param name="catalog">The world's theme catalog, which may have errors; null to check the map alone.</param>
 /// <param name="style">Style of the world's configuration, for its knob values; null when unknown (default values).</param>
-internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatalog? catalog = null, CnfStyle? style = null)
+/// <param name="isFinished">Whether the map phase is over, so nothing is built anymore; false for a map still being built.</param>
+internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatalog? catalog = null, CnfStyle? style = null, bool isFinished = false)
 {
   /// <summary>Map to verify.</summary>
   private readonly LilMap? _map = map;
@@ -52,6 +53,8 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatal
   private readonly ThmCatalog? _catalog = catalog;
   /// <summary>Style of the world's configuration; null when unknown.</summary>
   private readonly CnfStyle? _style = style;
+  /// <summary>Whether nothing is built anymore.</summary>
+  private readonly bool _isFinished = isFinished;
 
   /// <summary>Test hook called after each stage that ran, with its number (1-based).</summary>
   internal Action<int>? AfterStageHook { get; init; }
@@ -77,7 +80,7 @@ internal sealed class MapValidator(LilMap? map, CnfValidMapOpt options, ThmCatal
       () =>
       {
         MapGeometryChecks.Check(_map!, issues, cancellationToken);
-        MapObjectChecks.Check(_map!, _options, issues, cancellationToken);
+        MapObjectChecks.Check(_map!, _options, _isFinished, issues, cancellationToken);
       },
     };
     if (_catalog is not null) stages.Add(() => MapCatalogChecks.Check(_map!, _catalog, _style, issues, cancellationToken));

@@ -589,7 +589,8 @@ internal static class PlaceholderRoom
     var rect = new LilFaceRect(column.Wall.Axis, column.Wall.Plane, column.U, room.Min.Z, DoorWidth, DoorHeight);
     var spec = OpeningSpec(context, spaceId, rect, EnOpeningKind.Doorway, DebugKeys.Door, OuterSide(column.Wall))
       ?? throw new InvalidOperationException(Invariant($"The door doesn't fit column {column}."));
-    if (hasLock) spec = spec with { DressingFront = DressingKey(context, DebugKeys.Lock) };
+    if (hasLock)
+      spec = spec with { DressingFront = DressingKey(context, DebugKeys.Lock), DressingFrontDepth = DressingDepth(context, DebugKeys.Lock, spec, default, isBack: false) };
     var reservations = Clearances.Of(editor, context.Catalog, spec, DebugKeys.Door, spec.Front);
     var door = LilMapObjectRef.Opening(editor.AddOpening(spec));
     foreach (var reservation in reservations)
@@ -614,7 +615,10 @@ internal static class PlaceholderRoom
       var joined = new JoinedSides(Min: joins.Contains(index - 1), Max: joins.Contains(index));
       var beside = new JoinedSides(Min: index > 0 && AreNeighbors(columns[index - 1], column), Max: index + 1 < columns.Count && AreNeighbors(column, columns[index + 1]));
       var spec = WindowSpec(column, keys[index], joined, AlignToward(joined.Min != joined.Max ? joined : beside)) ?? throw NoFit(column);
-      return editor.AddOpening(curtains[index] ? spec with { DressingBack = DressingKey(context, DebugKeys.Curtain) } : spec);
+      return editor.AddOpening(!curtains[index] ? spec : spec with
+      {
+        DressingBack = DressingKey(context, DebugKeys.Curtain), DressingBackDepth = DressingDepth(context, DebugKeys.Curtain, spec, joined, isBack: true),
+      });
     }).ToList();
     foreach (var index in joins)
       editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Joined, A = LilMapObjectRef.Opening(ids[index]), B = LilMapObjectRef.Opening(ids[index + 1]) });
@@ -651,6 +655,10 @@ internal static class PlaceholderRoom
 
   /// <summary>Key of a dressing (<see cref="DressingAssets"/>), spelled as in the catalog.</summary>
   private static string DressingKey(MapBuildContext context, string key) => KeyTable.SpellingIn(context.Catalog.Assets.Assets, key);
+
+  /// <summary>How far a dressing stands out of the wall on one side of an opening, in a joined row the part that stands there.</summary>
+  private static float DressingDepth(MapBuildContext context, string key, LilOpeningSpec opening, JoinedSides joined, bool isBack) =>
+    OpeningParts.DressingDepth(context.Catalog.Assets.Assets, key, joined, PanelFrame.IsTurned(opening.Rect.Axis, opening.Front), isBack, opening.Mirrored);
 
   /// <summary>The side of a wall away from the room.</summary>
   internal static EnFaceSide OuterSide(RoomWall wall) => wall.IsPlus ? EnFaceSide.B : EnFaceSide.A;

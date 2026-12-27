@@ -114,7 +114,7 @@ internal static partial class MapObjectChecks
     }
   }
 
-  /// <summary>Roles and states against live children and stages; graph node ids; theme path; tags.</summary>
+  /// <summary>Roles and states against live children and stages; graph node and POI ids; facades; theme path; tags.</summary>
   private static void CheckAreaContents(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var depths = TreeDepths(map);
@@ -137,6 +137,10 @@ internal static partial class MapObjectChecks
 
       if (FindGraphNodeProblem(map, area, liveChildren) is { } nodeProblem)
         issues.Error(EnIssueCode.MapAreaGraphNodeIdsInvalid, Invariant($"Area {area.Id} GraphNodeIds: {nodeProblem}"), subject);
+      if (FindPoiListProblem(area, liveChildren) is { } poiProblem)
+        issues.Error(EnIssueCode.MapAreaPoiIdsInvalid, Invariant($"Area {area.Id} PoiIds: {poiProblem}"), subject);
+      if (MapRules.FindFacadeProblem(area.Facades) is { } facadeProblem)
+        issues.Error(EnIssueCode.MapAreaFacadesInvalid, Invariant($"Area {area.Id}: {facadeProblem}"), subject);
 
       // ResolveTheme walks the parents and throws on a cycle (reported by CheckAreaTree).
       if (depths[area.Id - 1] >= 0 && (area.Zone != 0 || area.Subtheme != 0))
@@ -166,11 +170,7 @@ internal static partial class MapObjectChecks
   private static string? FindGraphNodeProblem(LilMap map, LilMapArea area, List<LilMapArea> liveChildren)
   {
     var ids = area.GraphNodeIds;
-    for (var index = 0; index < ids.Count; index++)
-    {
-      if (ids[index] == Guid.Empty) return "an id is empty.";
-      if (index > 0 && ids[index - 1].CompareTo(ids[index]) >= 0) return $"{ids[index]} does not follow {ids[index - 1]}; the list is sorted, without repeats.";
-    }
+    if (FindIdOrderProblem(ids) is { } orderProblem) return orderProblem;
     if (area.Role == EnAreaRole.Reserved && ids.Count > 0) return Invariant($"a Reserved area lists no nodes, but it lists {ids.Count}.");
     if (area.State == EnAreaState.Finalized && ids.Count > 1) return Invariant($"a Finalized area lists at most one node, but it lists {ids.Count}.");
     if (area.State != EnAreaState.Expanded) return null;
@@ -180,6 +180,43 @@ internal static partial class MapObjectChecks
     return union.SequenceEqual(ids)
       ? null
       : Invariant($"an Expanded area lists the union of its live children's nodes ({union.Count}), but its list differs ({ids.Count}).");
+  }
+
+  /// <summary>
+  /// Why an area's POI ids break the rules: strictly ascending, no empty GUID; none when <c>Reserved</c>; when
+  /// <c>Expanded</c>, exactly what the live children list, each POI in one child only (nodes may be split, POIs can't).
+  /// </summary>
+  private static string? FindPoiListProblem(LilMapArea area, List<LilMapArea> liveChildren)
+  {
+    var ids = area.PoiIds;
+    if (FindIdOrderProblem(ids) is { } orderProblem) return orderProblem;
+    if (area.Role == EnAreaRole.Reserved && ids.Count > 0) return Invariant($"a Reserved area lists no POIs, but it lists {ids.Count}.");
+    if (area.State != EnAreaState.Expanded) return null;
+
+    var holders = new SortedDictionary<Guid, int>();
+    foreach (var child in liveChildren)
+    {
+      foreach (var id in child.PoiIds)
+      {
+        // A repeat within one child is reported at the child.
+        if (!holders.TryAdd(id, child.Id) && holders[id] != child.Id)
+          return Invariant($"POI {id} is listed by both child {holders[id]} and child {child.Id}.");
+      }
+    }
+    return holders.Keys.SequenceEqual(ids)
+      ? null
+      : Invariant($"an Expanded area lists exactly the POIs of its live children ({holders.Count}), but its list differs ({ids.Count}).");
+  }
+
+  /// <summary>Why a list of graph ids isn't strictly ascending without empty ids; null when it is.</summary>
+  private static string? FindIdOrderProblem(List<Guid> ids)
+  {
+    for (var index = 0; index < ids.Count; index++)
+    {
+      if (ids[index] == Guid.Empty) return "an id is empty.";
+      if (index > 0 && ids[index - 1].CompareTo(ids[index]) >= 0) return $"{ids[index]} does not follow {ids[index - 1]}; the list is sorted, without repeats.";
+    }
+    return null;
   }
 
   /// <summary>Every live area's bounds are tight; a live leaf without cells is a warning.</summary>
@@ -264,12 +301,13 @@ internal static partial class MapObjectChecks
   #region Entities
 
   /// <summary>
-  /// Enums, anchor, position, type (a reservation must claim something), POI link, the support and pose of a carried
-  /// entity, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).
+  /// Enums, anchor, position, type (a reservation must claim something), POI link and the leaf it stands in, the support and
+  /// pose of a carried entity, mount plane and support of every live entity (collision: <see cref="CheckEntityCollisions"/>).
   /// </summary>
   private static void CheckEntities(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     var poiOwners = new Dictionary<Guid, int>();
+    var poiLeaves = PoiLeaves(map);
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -303,6 +341,7 @@ internal static partial class MapObjectChecks
       // An anchor outside the limits, or a position that is non-finite or outside them, is reported by the
       // geometry checks; the position rules here would only repeat it.
       if (!CoordinateLimits.IsCellInLimits(entity.Anchor)) continue;
+      CheckPoiLeaf(map, entity, poiLeaves, subject, issues);
       // The limits check also rejects NaN and infinities.
       var finite = CoordinateLimits.IsPositionInLimits(entity.Position);
       if (finite && MapRules.IsPositionPlaced(map, entity) == false)
@@ -321,6 +360,31 @@ internal static partial class MapObjectChecks
           Invariant($"Entity {entity.Id} has no support at mount {entity.Mount} of cell {Format(entity.Anchor)}."),
           subject, LilIssueSubject.Cell(entity.SpaceId, entity.Anchor));
     }
+  }
+
+  /// <summary>Id of the live leaf that lists each POI (the first one, when a broken map has several).</summary>
+  private static Dictionary<Guid, int> PoiLeaves(LilMap map)
+  {
+    var leaves = new Dictionary<Guid, int>();
+    foreach (var area in MapObjects.Live(map.Areas))
+    {
+      if (area.PoiIds.Count == 0 || map.Areas.AnyLive(area.ChildIds)) continue;
+      foreach (var id in area.PoiIds) leaves.TryAdd(id, area.Id);
+    }
+    return leaves;
+  }
+
+  /// <summary>
+  /// A POI entity stands in the leaf that lists its POI. A POI no leaf lists may stand anywhere, and one in an unowned cell is
+  /// reported with its anchor.
+  /// </summary>
+  private static void CheckPoiLeaf(LilMap map, LilEntity entity, Dictionary<Guid, int> poiLeaves, LilIssueSubject subject, IssueCollector issues)
+  {
+    if (entity.PoiId is not { } poiId || !poiLeaves.TryGetValue(poiId, out var leaf)) return;
+    var owner = map.Spaces[entity.SpaceId - 1].GetOwner(entity.Anchor);
+    if (owner == 0 || map.Areas[owner - 1].PoiIds.Contains(poiId)) return;
+    issues.Error(EnIssueCode.MapEntityPoiOutsideArea,
+      Invariant($"Entity {entity.Id} realizes POI {poiId} in area {owner}, but the POI was handed to area {leaf}."), subject, LilIssueSubject.Area(leaf));
   }
 
   /// <summary>

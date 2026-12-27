@@ -281,6 +281,8 @@ public enum EnIssueCode : ushort
   MapPassageOpeningWrongSide,
   /// <summary>A <c>Realized</c> passage's elements don't realize its kind.</summary>
   MapPassageRealizationMismatch,
+  /// <summary>A required passage of a finished map was never built: it is still <c>Planned</c>.</summary>
+  MapPassageRequiredNotRealized,
   /// <summary>An opening's <c>PassageId</c> and the passage's <c>OpeningIds</c> disagree, or an element is listed by two passages.</summary>
   MapPassageLinkMismatch,
   /// <summary>An opening of a passage does not lie between cells under its <c>AreaA</c> and <c>AreaB</c>.</summary>
@@ -312,6 +314,16 @@ public enum EnIssueCode : ushort
   /// union of its children's.
   /// </summary>
   MapAreaGraphNodeIdsInvalid,
+  /// <summary>
+  /// An area's POI ids are unsorted, repeated or empty, listed on a reserved area, listed by two of its children, or
+  /// (expanded) not exactly those of its children.
+  /// </summary>
+  MapAreaPoiIdsInvalid,
+  /// <summary>
+  /// A facade of an area is no wall, lies outside the coordinate limits, has an undefined front or bays that don't divide its
+  /// length into 2s and 3s, or overlaps another one of the area.
+  /// </summary>
+  MapAreaFacadesInvalid,
   /// <summary>An area sets a subtheme or a zone, but no theme applies to it.</summary>
   MapAreaThemePathInvalid,
   /// <summary>An area tag is not a valid area tag: no namespace, an unknown one, or one areas may not carry (see <c>TagNamespaces</c>).</summary>
@@ -339,6 +351,8 @@ public enum EnIssueCode : ushort
   MapEntityPoiMismatch,
   /// <summary>Two live entities realize the same POI.</summary>
   MapEntityPoiDuplicate,
+  /// <summary>An entity realizes a POI in another area than the leaf the POI was handed to.</summary>
+  MapEntityPoiOutsideArea,
   /// <summary>A mounted entity's position is off the plane of its mounted face.</summary>
   MapEntityMountOffPlane,
   /// <summary>A mounted entity has no support at its mounted face.</summary>
@@ -420,8 +434,12 @@ public enum EnIssueCode : ushort
   MapDegenerationInvalid,
   /// <summary>An entity's variant is negative, or a <c>Reserve</c> entity has one.</summary>
   MapEntityVariantInvalid,
-  /// <summary>A secret opening has a dressing.</summary>
+  /// <summary>
+  /// A secret opening has a dressing, or a dressing's depth is negative, 0.5 m or more, or set without a dressing.
+  /// </summary>
   MapOpeningDressingInvalid,
+  /// <summary>An arch is locked, secret or not passable from both sides, or an opening nobody can pass has locks.</summary>
+  MapOpeningPassInvalid,
 
   #endregion
 
@@ -460,6 +478,8 @@ public enum EnIssueCode : ushort
   MapOpeningSecretUntagged,
   /// <summary>An opening's dressing is no dressing asset of the catalog, or can't dress its kind.</summary>
   MapOpeningDressingUnfit,
+  /// <summary>An opening's dressing stands out of the wall by another length than the map says (a warning).</summary>
+  MapOpeningDressingDepthDiffers,
   /// <summary>A face names a dominant side where no theme is (a warning).</summary>
   MapFaceDominantWithoutTheme,
   /// <summary>The faces of one opening name different dominant sides (a warning).</summary>

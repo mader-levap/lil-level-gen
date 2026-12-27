@@ -65,7 +65,13 @@ internal static class WorldBinaryReader
       world.Meta.Config = ReadInput(payload, "configuration", LevelGenSerializer.DeserializeConfig);
       world.Meta.Catalog = ReadCatalog(payload);
     });
-    ReadSection(reader, EnSection.Stats, payload => world.Stats.Steps = payload.ReadInt64());
+    ReadSection(reader, EnSection.Stats, payload =>
+    {
+      world.Stats.Steps = payload.ReadInt64();
+      world.Stats.GraphFallbacks = payload.ReadInt64();
+      world.Stats.PortalFallbacks = payload.ReadInt64();
+      world.Stats.FixturesLeftOut = payload.ReadInt64();
+    });
     ReadSection(reader, EnSection.Graph, payload => world.Graph = ReadGraph(payload));
     ReadSection(reader, EnSection.Map, payload => world.Map = MapBinaryReader.Read(payload));
 

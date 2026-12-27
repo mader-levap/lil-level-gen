@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
@@ -123,7 +124,7 @@ internal static class MapRules
   /// <summary>
   /// Why an opening's <c>PassableFrom</c> breaks its passage's direction: on a one-way door, vent or drop it names
   /// one side, all of whose cells lie under <c>AreaA</c>; on any other passage it is <c>Both</c>. One-way portal
-  /// passages are judged by the portal.
+  /// passages are judged by the portal, but <see cref="EnOpeningPass.None"/> fits no passage at all.
   /// </summary>
   /// <param name="map">The map.</param>
   /// <param name="space">Space of the opening.</param>
@@ -133,6 +134,8 @@ internal static class MapRules
   /// <returns><see langword="null"/> when the rule holds; otherwise the problem.</returns>
   public static string? FindOpeningSideProblem(LilMap map, LilSpace space, LilFaceRect rect, EnOpeningPass passableFrom, LilPassage passage)
   {
+    if (passableFrom == EnOpeningPass.None)
+      return Invariant($"An opening nobody can pass (PassableFrom None) can't belong to a passage, but it would to passage {passage.Id}.");
     var oneWay = passage.Direction == EnPassageDirection.OneWay;
     if (oneWay && passage.Kind == EnPassageKind.Portal) return null;
     if (!oneWay || passage.Kind is not (EnPassageKind.Door or EnPassageKind.Vent or EnPassageKind.Drop))
@@ -145,6 +148,27 @@ internal static class MapRules
     return AreAllCellsUnder(map, space, rect.GetCells(side), passage.AreaA) ? null
       : Invariant($"PassableFrom {passableFrom}: the cells on that side of {rect} are not all under area {passage.AreaA} ") +
         Invariant($"(AreaA of one-way passage {passage.Id}).");
+  }
+
+  /// <summary>
+  /// Why an opening's <c>PassableFrom</c>, locks and secrecy don't go together: an arch has nothing that could hold anyone back,
+  /// so it is open from both sides, without locks and not secret; an opening nobody can pass has no locks, since no key would
+  /// help.
+  /// </summary>
+  /// <param name="kind">Kind of the opening.</param>
+  /// <param name="passableFrom">From which sides it can be passed.</param>
+  /// <param name="hasLocks">Whether it has locks.</param>
+  /// <param name="isSecret">Whether it is secret.</param>
+  /// <returns><see langword="null"/> when they do; otherwise the problem as a sentence.</returns>
+  public static string? FindPassProblem(EnOpeningKind kind, EnOpeningPass passableFrom, bool hasLocks, bool isSecret)
+  {
+    if (kind == EnOpeningKind.Arch)
+    {
+      if (passableFrom != EnOpeningPass.Both) return $"An arch has no leaf, so it is passable from both sides, not {passableFrom}.";
+      if (hasLocks) return "An arch has no leaf, so it can't be locked.";
+      if (isSecret) return "An arch has no leaf, so it can't be secret.";
+    }
+    return passableFrom == EnOpeningPass.None && hasLocks ? "An opening nobody can pass (PassableFrom None) can't have locks." : null;
   }
 
   /// <summary>Whether two portal end rects have matching sizes under a turn (U and V swapped for <c>R90</c> and <c>R270</c>).</summary>
@@ -263,6 +287,52 @@ internal static class MapRules
   private static bool IsInRange(float value, int min, int max) =>
     value >= min - MapTolerances.PositionEpsilon && value <= max + MapTolerances.PositionEpsilon;
 
+  #region Facades
+
+  /// <summary>Smallest width of a bay in cells.</summary>
+  public const int MinBayWidth = 2;
+
+  /// <summary>Largest width of a bay in cells.</summary>
+  public const int MaxBayWidth = 3;
+
+  /// <summary>
+  /// Why the facades of one area break the rules: each is a wall (axis X or Y) within the coordinate limits with a defined front;
+  /// its bays, if it has any, are <see cref="MinBayWidth"/> or <see cref="MaxBayWidth"/> cells wide and add up to its length; no
+  /// two overlap.
+  /// </summary>
+  /// <param name="facades">The facades; they and their bay lists not null.</param>
+  /// <returns><see langword="null"/> when the rules hold; otherwise the first problem as a sentence.</returns>
+  public static string? FindFacadeProblem(IReadOnlyList<LilFacade> facades)
+  {
+    for (var index = 0; index < facades.Count; index++)
+    {
+      var facade = facades[index];
+      var rect = facade.Rect;
+      if (rect.Axis is not (EnDimension.X or EnDimension.Y)) return Invariant($"Facade {index} lies on {rect.Axis} faces; a facade is a wall.");
+      if (!rect.IsWithinLimits) return Invariant($"Facade {index} has rect {rect}, which is empty or outside the coordinate limits.");
+      if (!EnumBytes.IsDefined(facade.Front)) return Invariant($"Facade {index} has the undefined front {(int)facade.Front}.");
+      if (FindBayProblem(facade) is { } bayProblem) return Invariant($"Facade {index}: {bayProblem}");
+      for (var other = 0; other < index; other++)
+        if (facades[other].Rect.Intersects(rect)) return Invariant($"Facades {other} and {index} overlap.");
+    }
+    return null;
+  }
+
+  /// <summary>Why the bays of a facade don't divide it; null when they do or there are none.</summary>
+  private static string? FindBayProblem(LilFacade facade)
+  {
+    if (facade.Bays.Count == 0) return null;
+    var length = 0L;
+    foreach (var bay in facade.Bays)
+    {
+      if (bay is < MinBayWidth or > MaxBayWidth) return Invariant($"a bay is {bay} cells wide; bays have {MinBayWidth} or {MaxBayWidth}.");
+      length += bay;
+    }
+    return length == facade.Rect.SizeU ? null : Invariant($"its bays add up to {length} cells, but it is {facade.Rect.SizeU} long.");
+  }
+
+  #endregion
+
   #region Object values
 
   /// <summary>
@@ -321,6 +391,20 @@ internal static class MapRules
   /// <param name="protrusion">The protrusion in meters.</param>
   /// <returns><see langword="true"/> when it is valid.</returns>
   public static bool IsValidFrameProtrusion(float protrusion) => protrusion >= 0f && protrusion < MaxFrameProtrusion;
+
+  /// <summary>
+  /// How far a dressing may stand out of its wall's surface, meters (exclusive): as far as a frame, for the same reason.
+  /// </summary>
+  public const float MaxDressingDepth = MaxFrameProtrusion;
+
+  /// <summary>
+  /// Whether the depth of an opening's dressing is valid: finite, at least 0 and below <see cref="MaxDressingDepth"/>; exactly 0
+  /// without a dressing.
+  /// </summary>
+  /// <param name="depth">The depth in meters.</param>
+  /// <param name="hasDressing">Whether that side has a dressing.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidDressingDepth(float depth, bool hasDressing) => hasDressing ? depth >= 0f && depth < MaxDressingDepth : depth == 0f;
 
   /// <summary>Whether a degeneration, of a map or an area, is valid: finite and at least 0.</summary>
   /// <param name="degeneration">The value.</param>

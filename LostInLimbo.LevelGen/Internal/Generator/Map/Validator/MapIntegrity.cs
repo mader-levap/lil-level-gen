@@ -115,6 +115,12 @@ internal static class MapIntegrity
       var subject = LilIssueSubject.Area(index + 1);
       if (area.Tags is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} Tags is null."), subject);
       if (area.GraphNodeIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} GraphNodeIds is null."), subject);
+      if (area.PoiIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} PoiIds is null."), subject);
+      if (area.Facades is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} Facades is null."), subject);
+      ForEachEntry(area.Facades, (facade, facadeIndex) =>
+      {
+        if (facade.Bays is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} facade {facadeIndex} Bays is null."), subject);
+      });
       if (area.ChildIds is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Area {index + 1} ChildIds is null."), subject);
     });
     ForEachEntry(map.Openings, (opening, index) =>
@@ -130,7 +136,7 @@ internal static class MapIntegrity
     });
   }
 
-  /// <summary>Reports <see langword="null"/> objects, table entries, strings and locks.</summary>
+  /// <summary>Reports <see langword="null"/> objects, table entries, strings, facades and locks.</summary>
   private static void CheckNullEntries(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     ReportNullEntries(map.Strings, "string", LilIssueSubject.String, issues);
@@ -147,6 +153,15 @@ internal static class MapIntegrity
     ReportNullEntries(map.ObjectLinks, "object link", id => LilIssueSubject.ObjectLink(id + 1), issues);
     ReportNullEntries(map.Pieces, "piece", LilIssueSubject.Piece, issues);
 
+    ForEachEntry(map.Areas, (area, index) =>
+    {
+      if (area.Facades is null) return;
+      for (var facadeIndex = 0; facadeIndex < area.Facades.Count; facadeIndex++)
+      {
+        if (area.Facades[facadeIndex] is null)
+          issues.Error(EnIssueCode.MapEntryNull, Invariant($"Area {index + 1} facade {facadeIndex} is null."), LilIssueSubject.Area(index + 1));
+      }
+    });
     ForEachEntry(map.Openings, (opening, index) =>
     {
       if (opening.Locks is null) return;

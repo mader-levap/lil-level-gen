@@ -72,7 +72,7 @@ public sealed record CnfDebug
   public EnPhase? EndAtPhase { get; init; } = null;
 
   /// <summary>
-  /// How long the test map builder (builder <c>"test"</c>, see <see cref="Map.CnfMapDebug.ForcedBuilder"/>)
+  /// How long the test map builder (builder <c>"test"</c>, see <see cref="Map.CnfMapStart.Builder"/>)
   /// pretends to work, in milliseconds; 0 returns immediately. Other builders ignore it. Split evenly across
   /// <see cref="TestBuilderSteps"/> steps: the per-step sleep is this value divided by the step count
   /// (integer division).

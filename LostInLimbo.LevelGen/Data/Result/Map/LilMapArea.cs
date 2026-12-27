@@ -60,6 +60,18 @@ public sealed record LilMapArea : IMapObject
   /// <summary>Graph nodes this subtree realizes; sorted ascending. Finalized leaf: at most one; planned: the contract.</summary>
   public List<Guid> GraphNodeIds { get; set; } = new();
 
+  /// <summary>
+  /// Points of interest of the graph handed to this subtree; sorted ascending. Each is handed to one child only, down to
+  /// the leaf its entity stands in. None on a <see cref="EnAreaRole.Reserved"/> area.
+  /// </summary>
+  public List<Guid> PoiIds { get; set; } = new();
+
+  /// <summary>
+  /// Outer walls of the building this area is, or of an area started without a building; empty on every other area. Set
+  /// once, by the builder that writes the walls (<see cref="Api.Editor.LevelMapEditor.SetFacades"/>). They don't overlap.
+  /// </summary>
+  public List<LilFacade> Facades { get; set; } = new();
+
   /// <summary>Child area ids, ascending; removed children included (they keep sibling seed indices stable).</summary>
   public List<int> ChildIds { get; set; } = new();
 

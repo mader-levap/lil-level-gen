@@ -550,7 +550,52 @@ public sealed class MapCatalogChecksTests
     {
       AssertError(EnIssueCode.MapOpeningDressingUnfit, $"Opening 2: its DressingFront \"{key}\" {problem}.", plan => OpeningOf(plan, Window).DressingFront = plan.Editor.Intern(key));
       AssertError(EnIssueCode.MapOpeningDressingUnfit, $"Opening 2: its DressingBack \"{key}\" {problem}.", plan => OpeningOf(plan, Window).DressingBack = plan.Editor.Intern(key));
-      AssertIssues(plan => OpeningOf(plan, Window).DressingBack = plan.Editor.Intern(DebugKeys.Curtain), null);
+      AssertIssues(plan => (OpeningOf(plan, Window).DressingBack, OpeningOf(plan, Window).DressingBackDepth) = (plan.Editor.Intern(DebugKeys.Curtain), DebugOpenings.DressingDepth), null);
+    }
+
+    [Fact]
+    public void DressingDepthUnlikeTheAsset_IsAWarning()
+    {
+      // Act/Assert: A curtain that stands out 0.04 m, on either side of the window.
+      AssertWarning(EnIssueCode.MapOpeningDressingDepthDiffers, $"Opening 2: its DressingBackDepth is 0.1 m, but \"{DebugKeys.Curtain}\" stands out 0.04 m there.",
+        plan => (OpeningOf(plan, Window).DressingBack, OpeningOf(plan, Window).DressingBackDepth) = (plan.Editor.Intern(DebugKeys.Curtain), 0.1f));
+      AssertWarning(EnIssueCode.MapOpeningDressingDepthDiffers, $"Opening 2: its DressingFrontDepth is 0 m, but \"{DebugKeys.Curtain}\" stands out 0.04 m there.",
+        plan => OpeningOf(plan, Window).DressingFront = plan.Editor.Intern(DebugKeys.Curtain));
+    }
+
+    [Theory]
+    [InlineData(false, RowMax)]
+    [InlineData(true, RowMin)]
+    public void DressingDepthInAJoinedRow_IsThatOfThePartDrawnThere(bool isBack, int deep)
+    {
+      // Arrange: Curtains with parts, of which the left one, as seen from its own side, stands out further. The windows are seen from side A,
+      // so turned; a curtain on their back is not.
+      static void Split(Catalog catalog)
+      {
+        var curtain = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.Curtain];
+        catalog.Assets["test.curtain.left"] = curtain with { Parts = null, BoxMax = curtain.BoxMax!.Value with { Y = 0.1f } };
+        catalog.Assets["test.curtain.other"] = curtain with { Parts = null };
+        catalog.Change(DebugKeys.Curtain, asset => asset with
+        {
+          Parts = new ThmOpeningParts { Left = "test.curtain.left", Middle = "test.curtain.other", Right = "test.curtain.other" },
+        });
+      }
+      void Dress(ThemePlan plan, int deeper)
+      {
+        foreach (var id in new[] { RowMin, RowMax })
+        {
+          var (opening, depth) = (OpeningOf(plan, id), id == deeper ? 0.1f : DebugOpenings.DressingDepth);
+          if (isBack) (opening.DressingBack, opening.DressingBackDepth) = (plan.Editor.Intern(DebugKeys.Curtain), depth);
+          else (opening.DressingFront, opening.DressingFrontDepth) = (plan.Editor.Intern(DebugKeys.Curtain), depth);
+        }
+      }
+      var field = isBack ? "DressingBackDepth" : "DressingFrontDepth";
+      var shallow = deep == RowMin ? RowMax : RowMin;
+
+      // Act/Assert: Sound with the depth at that end; the other way round both are wrong.
+      AssertIssues(plan => Dress(plan, deep), Split);
+      AssertIssues(plan => Dress(plan, shallow), Split, new[] { RowMin, RowMax }.Select(id => (EnIssueSeverity.Warning, EnIssueCode.MapOpeningDressingDepthDiffers,
+        $"Opening {id}: its {field} is {(id == deep ? "0.04" : "0.1")} m, but \"{DebugKeys.Curtain}\" stands out {(id == deep ? "0.1" : "0.04")} m there.")).ToArray());
     }
 
     [Fact]

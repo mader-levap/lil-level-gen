@@ -2,6 +2,8 @@ using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Stats;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -101,6 +103,25 @@ public sealed class LevelMapValidationTests
     // Assert: The error is reported and fails the result.
     IssueAssert.Failure(result);
     Assert.Equal(EnIssueCode.MapReferenceMissing, Assert.Single(result.Issues).Code);
+  }
+
+  [Theory]
+  [InlineData(EnPhase.Map, false)]
+  [InlineData(EnPhase.Finalization, true)]
+  [InlineData(EnPhase.Completed, true)]
+  public void Validate_RequiredPassageNeverBuilt_IsReportedOnceTheMapPhaseIsOver(EnPhase phase, bool reported)
+  {
+    // Arrange: A world in a phase, whose map still waits for a required passage.
+    var world = new LilWorld { Phase = phase, Map = TestMaps.Passages.Create() };
+    (world.Map.Passages[0].Required, world.Map.Passages[0].State) = (true, EnPassageState.Planned);
+
+    // Act: Validate it.
+    var result = LevelMapValidation.Validate(world, CnfValidMapOpt.Default);
+
+    // Assert: While the map is built, the passage may still come.
+    if (reported)
+      IssueAssert.SingleIssue(result, EnIssueCode.MapPassageRequiredNotRealized, LilIssueSubject.Passage(1), LilIssueSubject.Area(1), LilIssueSubject.Area(2));
+    else IssueAssert.Clean(result);
   }
 
   [Fact]

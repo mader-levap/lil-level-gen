@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -42,6 +43,22 @@ internal static class OpeningParts
 
   /// <summary>Key of an asset's mirrored twin; null without one.</summary>
   private static string? TwinOf(IReadOnlyDictionary<string, ThmAsset> assets, string key) => assets.TryGetValue(key, out var asset) ? asset.Mirror : null;
+
+  /// <summary>How far a dressing stands out of the wall's surface, meters: its model stands on it with its back, facing away.</summary>
+  /// <param name="dressing">The dressing drawn.</param>
+  /// <returns>How far its box reaches along +Y; 0 without a box.</returns>
+  public static float DressingDepth(ThmAsset dressing) => dressing.BoxMax is { } max ? MathF.Max(max.Y, 0f) : 0f;
+
+  /// <summary>How far a chosen dressing stands out of the wall's surface, by the part or twin that is really drawn there.</summary>
+  /// <param name="assets">Assets by key.</param>
+  /// <param name="chosen">Key of the chosen dressing.</param>
+  /// <param name="joined">Sides on which the opening is joined to others.</param>
+  /// <param name="isTurned">Whether the opening's own asset is turned round.</param>
+  /// <param name="isBack">Whether the dressing is on the opening's back, where it is turned the other way.</param>
+  /// <param name="isMirrored">Whether the opening is mirrored.</param>
+  /// <returns>The depth in meters; 0 for an asset not in the table.</returns>
+  public static float DressingDepth(IReadOnlyDictionary<string, ThmAsset> assets, string chosen, JoinedSides joined, bool isTurned, bool isBack, bool isMirrored) =>
+    assets.TryGetValue(Standing(assets, chosen, joined, isTurned != isBack, isMirrored), out var drawn) ? DressingDepth(drawn) : 0f;
 
   /// <summary>An asset's frame as it lies in the opening's plane: turned round, its left and right swap.</summary>
   /// <param name="frame">The frame as seen from the opening's front.</param>

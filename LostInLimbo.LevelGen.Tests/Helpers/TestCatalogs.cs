@@ -91,10 +91,6 @@ internal static partial class TestCatalogs
         Defaults = Defaults(reversed),
         Graph = new ThmZoneGraph
         {
-          RelSizeMin = 0.1f,
-          RelSizeMax = 0.9f,
-          Hub = 0.75f,
-          DeadEnd = 0.25f,
           PoiKinds = List(EnPoiType.Goal, EnPoiType.Exit),
           Secret = true,
         },

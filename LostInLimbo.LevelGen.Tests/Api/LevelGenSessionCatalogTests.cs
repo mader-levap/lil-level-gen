@@ -3,6 +3,7 @@ using LostInLimbo.LevelGen.Api;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Serializers;
 using LostInLimbo.LevelGen.Data.Config;
+using LostInLimbo.LevelGen.Data.Config.Map;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Config.Style;
 using LostInLimbo.LevelGen.Data.Result;
@@ -230,6 +231,41 @@ public sealed class LevelGenSessionCatalogTests
       // Assert: The world keeps the catalog it was given; every pause of such a run can be restored.
       Assert.Same(catalog, world.Meta.Catalog);
       Assert.All(PausedWorlds(config, catalog).Values, paused => AssertRestore(paused, null));
+    }
+  }
+
+  /// <summary>Themes, subthemes and zones to start with, checked against the catalog and the style.</summary>
+  public sealed class StartTests
+  {
+    [Fact]
+    public void WhatCantBeUsed_IsRefusedInEveryPhase()
+    {
+      // Arrange: Paused worlds of a sound start in a theme of the style.
+      static CnfLevelGeneration WithStart(CnfMapStart start)
+      {
+        var config = Config(TestCatalogs.Styled.Style(TestCatalogs.Styled.Old));
+        return config with { Map = config.Map with { Start = start } };
+      }
+      var worlds = PausedWorlds(WithStart(new CnfMapStart { Theme = DebugKeys.Theme }), TestCatalogs.Styled.Shared);
+      Assert.All(worlds.Values, world => AssertRestore(world, null));
+
+      foreach (var (start, reason) in new[]
+      {
+        (new CnfMapStart { Theme = "gone" }, "Start theme 'gone' is not in the theme catalog"),
+        (new CnfMapStart { Theme = "home" }, "Start theme 'home' is not in the style"),
+        (new CnfMapStart { Theme = DebugKeys.Theme, Subtheme = "hut" }, "no subtheme 'hut'"),
+        (new CnfMapStart { Theme = DebugKeys.Theme, Zone = "hut" }, "no zone 'hut'"),
+      })
+      {
+        // Act/Assert: Both refuse with the reason, restoring also after the map was built.
+        var config = WithStart(start);
+        AssertStartRefused("config", reason, config, TestCatalogs.Styled.Shared);
+        foreach (var world in worlds.Values)
+        {
+          world.Meta.Config = config;
+          AssertRestore(world, reason);
+        }
+      }
     }
   }
 

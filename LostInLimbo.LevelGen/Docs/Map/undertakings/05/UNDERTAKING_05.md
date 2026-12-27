@@ -32,6 +32,7 @@ Resources:
 - Reviewed 2026-12-26 against what 04 really built, which is more than planned (see History).
 - Reviewed 2026-12-26 in general: 39 issues, all decided with the user and worked in 2026-12-27, with a new order of phases (P1–P11, was H1–H10; see Phases and History).
 - Bigger phases are split into steps since 2026-12-27 (P1.1, P1.2, …). Stop after every step.
+- P1.1 is built (2026-12-27).
 
 ## Goals
 
@@ -207,7 +208,7 @@ Resources:
      - So the areas of a building add up to all its storeys, and a building that sizes itself by its nodes doesn't come out too small.
      - A space without storeys of its own building around it (a room started alone, a skybridge) counts once.
      - The height of a storey doesn't matter, also when it is one cell high or very tall.
-   - **A building sizes itself** to the sum of its nodes' middle sizes, plus the circulation its layout needs and a share of sealed space so its shape looks real, within `MaxStoreys`, `MaxFootprint` and `MaxSealedShare`.
+   - **A building sizes itself** to the sum of its nodes' middle sizes, plus the circulation its layout needs and a share of sealed space so its shape looks real, within `MaxStoreys`, `MaxFootprintLength`, `MaxFootprintWidth` and `MaxSealedShare`.
      - `MaxSealedShare` limits only buildings larger than the smallest of their type. The smallest building is always allowed, however much of it is sealed.
      - Small groups aren't stretched beyond their range to fill a building; the rest is sealed.
      - A group too large for the largest building is no error: its nodes share the floor area in proportion, below their range if needed. Only fewer rooms than nodes gives `BuildFailed`.
@@ -226,8 +227,9 @@ Resources:
    - Doorways are 1 × 3 faces (double doors 2 × 3), as 04 predicted.
    - Windows sit in rows 1–2 (a 1 × 1 bathroom window in row 2).
    - **The building stores its facades** *(2026-12-26)*: a list on its `LilMapArea`, one entry per straight outer wall: position, direction, bay pattern.
-     - Together the entries describe the building's outline, also one with wings or an attached garage.
-     - The list is set when the building creates its shell and never changes afterwards. Builders below read it. So a flat needs to know nothing about the building's builder or tuning.
+     - An entry (`LilFacade`, built 2026-12-27) holds the faces of the wall (`Rect`, so its height too), the outer side (`Front`) and the bay widths along U (`Bays`).
+     - Together the entries describe the building's outline, also one with wings or an attached garage. A lower part is an entry of its own. Entries of one area don't overlap.
+     - The list is set when the building creates its shell (`LevelMapEditor.SetFacades`, once only) and never changes afterwards. `ResetArea` keeps it, as it keeps the walls. Builders below read it. So a flat needs to know nothing about the building's builder or tuning.
      - Shared sides and blank walls (W1) get no bays, so no windows.
      - An area without a building above it (a flat or room started alone) gets its facades from `StandaloneStart`.
    - **Bays are 2 or 3 cells wide**, in a pattern picked at random by seed, for example `2 3 3 2`, `3 2 2 3`, `2 3 2 3` or `2 2 3 3`, that adds up to the length of the side. That works for any length from 2 cells up.
@@ -399,7 +401,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 
     So the builder says what it needs (an entrance, a balcony door, a cage door, a front door, a garage door, a gate, an elevator door), and the cutter selects by tag and slot. The column "Picked by" in `pages/home-assets.md` lists which.
   - **What it copies** from the asset: the clear size as the `Inset`, and `FrameProtrusion`. The key is interned with `CatalogEntries.AddAsset`.
-  - **What it copies** from the passage: locks, secrecy, direction. Then it links the passage and calls `MarkPassageRealized`. A door that nobody can pass (`EnOpeningPass.None`: sealed flats, closed elevator doors, the entrance of a standalone start, a front door that isn't the exit, a kitchen's vent) has no passage and no locks; the player learns it by trying the door.
+  - **What it copies** from the passage: locks, secrecy, direction. Then it links the passage and calls `MarkPassageRealized`. A door that nobody can pass (`EnOpeningPass.None`: sealed flats, closed elevator doors, the entrance of a standalone start, a front door that isn't the exit, a kitchen's vent) has no passage and no locks (the editor and the validator refuse both); the player learns it by trying the door.
   - **`Front`** *(rules of 2026-12-26 and 27)*. The first rule that applies wins:
     1. *a secret opening:* the disguise faces the node that isn't secret, when only one of the two is. Otherwise it faces the node closer to the start, counted in edges and ignoring locks, since the player normally gets there first; when both are equally close, the node the edge starts from. This holds for one-way secret doors too. A secret hatch always faces up (Edges, Secret edges);
     2. *a one-way door:* the side from which it can be passed, so the bolt is where it can be opened;
@@ -443,6 +445,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - an entrance: a real door cut by `OpeningCutter`, passable from neither side. So the area sees it like any other door, with its clearance and as a start for paths;
   - `GraphNodeIds` = every node of the graph, and `PoiIds` = every POI, or both empty when the graph is ignored (decision 5).
 - **Hand-down of POIs** *(2026-12-26)*. `LilMapArea.PoiIds`, sorted, stands next to `GraphNodeIds`. Whoever hands nodes to children hands down their POIs in the same step (Graph contract, Allotment, POIs). A room places exactly the POIs in its list.
+  - Rules *(built 2026-12-27)*: a POI goes to one child only, unlike a node, which may be split. A `Reserved` area lists none. The entity of a listed POI must stand in the leaf that lists it. A POI that no area lists may stand anywhere, so maps made by hand stay valid. That every listed POI has an entity is an invariant (6), not a rule of the map.
 - **Progress** *(2026-12-26)* = steps done ÷ (steps done + steps expected).
   - A builder that splits an area estimates the steps of everything below it from the floor area: about two per 11 m² (first value). A leaf's builder names its own steps, as now (`AreaSteps`). Sealed areas count nothing.
   - It never goes back, since the generator doesn't publish a lower value. It depends only on the map, so it goes on correctly after a pause or a load.
@@ -456,7 +459,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
 - **Registry and root.**
   - `MapBuilderRegistry` registers every builder above.
   - The root builder is `CnfMap.Start.Builder`, or `level` when it is null. Until `level` exists (P8), the default stays `placeholder`.
-  - `CnfMapDebug.ForcedBuilder` is replaced by `CnfMap.Start.Builder` (see Config).
+  - `CnfMap.Start.Builder` replaced `CnfMapDebug.ForcedBuilder` (see Config).
 - **Tuning** *(decided 2026-12-14, open question 1)*: tuning records in code.
   - Each builder family has an internal immutable record with a `Default` instance:
     - `MapBuilderTuning` (framework: `AllotmentTries`, `VerticalTries`, the steps expected per m²);
@@ -728,7 +731,9 @@ The data, the asset kind, realization and checks are built (04). What is left fo
   - `Parts` serve joined openings, as for windows.
 - **Who picks:** the builder that cuts the opening, at cut time (decision 9 says who). It selects in the context of the area on that side: curtains in bedrooms, blinds in kitchens, none in bathrooms, torn ones when degenerated.
   - **Drawn by the opening** *(2026-12-26)*: the dressing's variant is drawn with the opening's dominant area, on both sides, since a dressing belongs to its opening. So the choice of the asset follows the room, but its colour or wear may follow the neighbour. That matters only where both sides are rooms, and windows, which have most dressings, have one.
-- **Depth** *(decided 2026-12-26, built in P1)*. Placement rules know how far a frame stands out, but not how deep a dressing is, so furniture could stand inside heavy drapes. A body keeps 0.1 m from the frame, so today dressings are safe only up to about 0.12 m. So `LilOpening` stores the depth of the dressing on each side (0 without one), set by the builder from the asset's box. `EntityPlacementRules.CheckDrawnOpenings` measures from it or from the frame, whichever stands out more, and `MapCatalogChecks` compares it with the catalog.
+- **Depth** *(decided 2026-12-26, built 2026-12-27 in P1.1)*. Placement rules knew how far a frame stands out, but not how deep a dressing is, so furniture could stand inside heavy drapes. So `LilOpening` stores the depth of the dressing on each side (0 without one), set by the builder from the asset's box. `EntityPlacementRules.CheckDrawnOpenings` measures from it or from the frame, whichever stands out more, and `MapCatalogChecks` compares it with the catalog.
+  - The limits are those of the frame: at least 0 and below 0.5 m. The catalog check refuses deeper dressing assets.
+  - The depth is that of the part or mirrored twin that is really drawn there (`OpeningParts.DressingDepth`).
 - **Look only:** dressing never changes what passes. Movement and sight still come from the boundary and the opening.
 - **No dressing on secret openings:** the disguise is the opening asset.
 - **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `g.marker.lock` (`home.marker.lock`, a debug sphere over the opening) on both sides, in place of any other dressing there, so the player sees it before going in *(both sides since 2026-12-26)*. A locked flat door has no number plate for now. Secret openings stay bare, also locked ones: the marker would give them away. The game reads the lock from the opening.
@@ -827,17 +832,17 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
 - **`CnfMap.Start`** (`CnfMapStart`):
   - `Builder`: a registered builder to start with; null means `level`;
   - `Size`: the start area in cells; null means the builder's `Demand`;
-  - `Theme`: one the style can draw; null means picked as for a group;
+  - `Theme`: one the style can draw; null means picked as for a group. `Subtheme` and `Zone` need it, since they belong to a theme;
   - `Subtheme`: null means picked as for a group;
   - `Zone`: null means the theme's zone with the name of the builder's function tag (Framework, Standalone start). A landing's zone, `stairwell`, isn't named like its tag, so it must be given;
   - `Tags`: the function and modifiers of a room or unit start, e.g. `["f.bathroom"]` or `["m.studio"]`; area tags only (`f.`, `m.`, `s.`);
   - `UseGraph` (`bool?`): null means that a room ignores the graph, while a flat and everything larger uses it. True: a room uses it too, for testing where POIs are placed. False: the graph is ignored at every level of detail.
 
-  `Validate` rejects an unknown builder. It replaces `CnfMapDebug.ForcedBuilder`, which also forces the `test` builder today.
+  `Validate` rejects an unknown builder. Theme, subtheme and zone are checked against the catalog and the style by `LevelGenSession.Start` and `Restore` (`StartCheck`). It replaced `CnfMapDebug.ForcedBuilder`, which also forced the `test` builder. `CnfMapDebug` stays, empty for now (the user's decision, 2026-12-27).
 - **`CnfMap.Scale`** (`CnfMapScale`):
   - `RoomArea` (m², default 12);
   - `SizeTolerance` (default 0.5): how far a node's floor area may be from its middle size (decision 6);
-  - `MaxStoreys` (above ground, default 8) and `MaxFootprint` (cells, default 48 × 24), for one building. A level needs no limit, since it has at most 5 buildings;
+  - `MaxStoreys` (above ground, default 8) and `MaxFootprintLength` × `MaxFootprintWidth` (cells, default 48 × 24; the width is at most the length), for one building. A level needs no limit, since it has at most 5 buildings;
   - `MaxSealedShare` (default 0.5), for buildings larger than the smallest of their type.
 
   These limits are for normal results (decision 17). The map resolver leaves the defaults, and generated configs start at `level`.
@@ -847,14 +852,14 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
 
 These change the map, world, catalog and config formats. That is fine: nothing is released (AGENTS.md). The changes for stacking and stair shapes are `UNDERTAKING_03a.md`'s.
 
-- **Areas:** `LilMapArea.PoiIds` and its list of facades (P1), with the editor, the validator (`MapObjectChecks`) and serialization.
-- **Openings:** `EnOpeningPass.None`, passable from neither side (P1). The editor and the validator refuse it for an opening of a passage. They also refuse a locked, secret or one-way arch, which the map check doesn't find today.
-- The depth of the dressing on each side of `LilOpening` (P1). The dressings themselves are built (04, F7); 05 only fills them.
+- **Areas:** `LilMapArea.PoiIds` and `LilMapArea.Facades` (P1.1, built), with the editor, the validator (`MapObjectChecks`) and serialization.
+- **Openings:** `EnOpeningPass.None`, passable from neither side (P1.1, built). The editor and the validator refuse it for an opening of a passage, with locks, at a portal's end, and for an arch. They also refuse a locked, secret or one-way arch.
+- The depth of the dressing on each side: `LilOpening.DressingFrontDepth` and `DressingBackDepth` (P1.1, built). The dressings themselves are built (04, F7); 05 only fills them.
 - `LilFeature.Asset` (P6).
-- `LilStats`: `GraphFallbacks`, `PortalFallbacks`, and the count of fixtures left out (P1).
-- **Catalog:** `ThmZoneGraph` loses `RelSizeMin`, `RelSizeMax`, `Hub` and `DeadEnd`, with their checks and tests (P1).
-- **Config:** `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed (P1).
-- **Comment** of `EnAreaRole.Reserved`: sealed flats and elevator shafts join its examples.
+- `LilStats`: `GraphFallbacks`, `PortalFallbacks`, and `FixturesLeftOut` (P1.1, built; raised by the builders that come later).
+- **Catalog:** `ThmZoneGraph` loses `RelSizeMin`, `RelSizeMax`, `Hub` and `DeadEnd`, with their checks and tests (P1.1, built).
+- **Config:** `CnfMap.Start`, `CnfMap.Scale`; `CnfMapDebug.ForcedBuilder` removed (P1.1, built).
+- **Comment** of `EnAreaRole.Reserved`: sealed flats and elevator shafts joined its examples (P1.1, built).
 - Internal: `MapBuildContext.Graph` and `Themes`, `AMapBuilder.Demand`, `AMapBuilder.EstimateProgress`, and `FindCatalogProblem` virtual, with the style.
 
 ## Feedback for UNDERTAKING_04
@@ -906,7 +911,7 @@ The prerequisites, 04 and 03a's S1–S2, R1 and W1, are done. Tests mirror the s
 | Step | Builds | Was |
 |---|---|---|
 | **P1 Start** | | H1, H3 |
-| P1.1 Map and config data | new fields and checks of the map, the catalog and the config | |
+| P1.1 Map and config data *(built 2026-12-27)* | new fields and checks of the map, the catalog and the config | |
 | P1.2 First home data | `Catalog/Home/` with structure, materials, the first doors and windows | |
 | P1.3 Framework | context, brief, demand, tuning, catalog needs, progress, test hooks | |
 | P1.4 Openings and standalone start | walls, bays, cutting openings, starting a room alone | |
@@ -958,11 +963,11 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 ### P1. Start
 
-#### P1.1. Map and config data
+#### P1.1. Map and config data *(built 2026-12-27)*
 
 - **Areas:** `LilMapArea.PoiIds` and the list of facades with their bay patterns, with editor, validator and serialization.
 - **Openings:** `EnOpeningPass.None`; arches that are locked, secret or one-way refused.
-- **Required passages:** the map validator reports a `Required` passage that is still `Planned` in a finished map (a new `EnIssueCode`); during the build, and for optional passages, `Planned` is fine. Until then nothing reads `LilPassage.Required`, so a door that was never built goes unreported.
+- **Required passages:** the map validator reports a `Required` passage that is still `Planned` in a finished map (a new `EnIssueCode`); during the build, and for optional passages, `Planned` is fine. Finished means `LilWorld.Phase` is `Finalization` or later; a map checked without a world counts as unfinished.
 - **The depth of dressings** (Opening dressing), with its placement rule.
 - **Config:** `CnfMap.Start` and `CnfMap.Scale` (`ForcedBuilder` removed).
 - **Counters** in `LilStats`.
@@ -1339,3 +1344,7 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - `StandaloneStart` for storeys and cores was in no phase (now P5.1 and P6.1).
   - `mansion` joins the catalog in P10.1, for its rooms, but no group can get it before its building exists (P10.3).
   - New: the seed sweep can start any builder alone (`--start`, P1.4), so that each step is tested with many seeds.
+- 2026-12-27: P1.1 built. Decided on the way, and written where it belongs above:
+  - facades are set once (`SetFacades`) and kept by `ResetArea`; a door nobody can pass has no locks either; a POI goes to one child only; a start subtheme or zone needs a start theme; the footprint limit is two settings, length and width;
+  - `CnfMapDebug` stays though it is empty (the user's decision);
+  - the placeholder room stores the depth of its curtains and padlocks. So its spawn, which stands 0.2 m from the wall's plane, no longer fits under a curtained window. The room always has other free cells for it.

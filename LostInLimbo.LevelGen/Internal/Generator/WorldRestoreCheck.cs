@@ -45,6 +45,7 @@ internal static class WorldRestoreCheck
       ?? FindPhaseProblem(world)
       ?? FindCatalogProblem(world.Meta.Catalog)
       ?? StyleCheck.FindProblem(world.Meta.Config!.Style, world.Meta.Catalog!)
+      ?? StartCheck.FindProblem(world.Meta.Config.Map.Start, world.Meta.Config.Style, world.Meta.Catalog!)
       ?? FindNeedsProblem(world)
       ?? FindGraphProblem(world, ref graphWarnings)
       ?? FindMapProblem(world);
@@ -100,7 +101,7 @@ internal static class WorldRestoreCheck
   /// </summary>
   private static string? FindNeedsProblem(LilWorld world) => world.Phase > EnPhase.Map
     ? null
-    : MapBuilderRegistry.RootBuilder(world.Meta.Config!.Map.DebugOpts).FindCatalogProblem(world.Meta.Catalog!);
+    : MapBuilderRegistry.RootBuilder(world.Meta.Config!.Map.Start).FindCatalogProblem(world.Meta.Catalog!);
 
   /// <summary>Reports a phase that has nothing left to run, or that does not exist.</summary>
   private static string? FindPhaseProblem(LilWorld world)

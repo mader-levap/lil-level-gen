@@ -45,7 +45,10 @@ public sealed record LilOpening : IMapObject
   /// <summary>Concealed (secret door, hatch...); how it is disguised is realization's choice.</summary>
   public bool Secret { get; set; }
 
-  /// <summary>Side(s) from which it can be passed (one-way door or grate).</summary>
+  /// <summary>
+  /// Side(s) from which it can be passed (one-way door or grate), if any. An arch is always passable from both sides, not locked
+  /// and not secret.
+  /// </summary>
   public EnOpeningPass PassableFrom { get; set; }
 
   /// <summary>Opening asset (string id of its key in the theme catalog); 0 = the theme's default for the kind.</summary>
@@ -62,4 +65,13 @@ public sealed record LilOpening : IMapObject
 
   /// <summary>Dressing asset on the other side, e.g. a curtain (string id of its key); 0 = none. Look only.</summary>
   public int DressingBack { get; set; }
+
+  /// <summary>
+  /// How far <see cref="DressingFront"/> stands out of the wall's surface, meters: finite, at least 0 and below 0.5; 0 without
+  /// one. Nothing stands in it.
+  /// </summary>
+  public float DressingFrontDepth { get; set; }
+
+  /// <summary>The same for <see cref="DressingBack"/>, on the other side.</summary>
+  public float DressingBackDepth { get; set; }
 }

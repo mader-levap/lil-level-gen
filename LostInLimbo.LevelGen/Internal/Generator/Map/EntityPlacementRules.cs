@@ -55,8 +55,8 @@ internal static class EntityPlacementRules
   /// overlaps, by more than <see cref="MapTolerances.PositionEpsilon"/> on every axis. Spill cells: the first in
   /// (Z, Y, X) order outside the limits, solid or unowned. Opening: the first claimed face slot whose face has an
   /// opening, then (with a feasible fit) the first face of a drawn cell (cell in (Z, Y, X) order, then faces in
-  /// <see cref="EnMount"/> order) with an opening whose surface (the wall's, or the frame's where it stands out) the
-  /// drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. In the footprint this counts only for a
+  /// <see cref="EnMount"/> order) with an opening whose surface (the wall's, or that of the frame or of the dressing on the
+  /// entity's side, whichever stands out most) the drawn box comes within <see cref="MapTolerances.WallContactDistance"/> of. In the footprint this counts only for a
   /// <see cref="EnOccupancy.Body"/> that is no reservation, on the footprint's outer faces, and not in the mount's
   /// direction. Mount contact, for an entity on the grid
   /// with a mount whose anchor face has support (<see cref="MapRules.HasSupport"/>; otherwise
@@ -300,7 +300,24 @@ internal static class EntityPlacementRules
   }
 
   /// <summary>
-  /// First face of a drawn cell with an opening whose surface (frame included) the drawn box comes within
+  /// How far an opening reaches from its wall's plane on one side, meters: as far as the wall and its frame
+  /// (<see cref="DrawnFit.HalfDepth"/>), or as the dressing on that side when it stands out more. An unknown or removed opening
+  /// and an invalid depth count as no dressing, so a broken map can be judged.
+  /// </summary>
+  private static float OpeningDepth(LilMap map, LilFace face, EnFaceSide side)
+  {
+    var depth = DrawnFit.HalfDepth(map, face);
+    if (face.Opening <= 0 || face.Opening > map.Openings.Count) return depth;
+    var opening = map.Openings[face.Opening - 1];
+    var (dressing, dressingDepth) = side == opening.Front
+      ? (opening.DressingFront, opening.DressingFrontDepth)
+      : (opening.DressingBack, opening.DressingBackDepth);
+    if (opening.Removed || dressing == 0 || !MapRules.IsValidDressingDepth(dressingDepth, hasDressing: true)) return depth;
+    return MathF.Max(depth, map.BoundaryTypes[face.BoundaryType].Thickness / 2 + dressingDepth);
+  }
+
+  /// <summary>
+  /// First face of a drawn cell with an opening whose surface (frame and dressing included) the drawn box comes within
   /// <see cref="MapTolerances.WallContactDistance"/> of; whether one was reported. In the footprint only what a body has
   /// beside it counts (<see cref="CoversBeside"/>). Drawn cells are known to be in limits.
   /// </summary>
@@ -316,10 +333,10 @@ internal static class EntityPlacementRules
       foreach (var direction in Directions)
       {
         if (isOwn && !CoversBeside(entity.Mount, footprint, cell, direction)) continue;
-        var (face, _) = FaceAddressing.FaceOf(cell, direction);
+        var (face, side) = FaceAddressing.FaceOf(cell, direction);
         var state = space.GetFace(face);
         if (state.Opening == 0) continue;
-        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, DrawnFit.HalfDepth(map, state));
+        var (volumeMin, volumeMax) = Volume(face.Cell, face.Axis, OpeningDepth(map, state, side));
         if (InPlaneOverlap(drawn.Min, drawn.Max, volumeMin, volumeMax, face.Axis) <= MapTolerances.PositionEpsilon) continue;
         var gap = MathF.Max(DrawnFit.Get(volumeMin, face.Axis) - DrawnFit.Get(drawn.Max, face.Axis),
           DrawnFit.Get(drawn.Min, face.Axis) - DrawnFit.Get(volumeMax, face.Axis));

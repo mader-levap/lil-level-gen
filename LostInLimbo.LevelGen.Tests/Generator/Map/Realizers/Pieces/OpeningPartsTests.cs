@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
@@ -84,6 +85,41 @@ public sealed class OpeningPartsTests
 
     // Assert: Mirrored, its twin; without one, or unknown, itself.
     Assert.True(key == expected, $"{chosen}: got {key}, expected {expected}.");
+  }
+
+  [Theory]
+  [InlineData(0.3f, 0.3f)]
+  [InlineData(0f, 0f)]
+  [InlineData(-0.1f, 0f)] // sunk into the wall
+  [InlineData(null, 0f)]
+  public void DressingDepth_IsHowFarTheBoxStandsOut(float? reach, float expected)
+  {
+    // Arrange: A dressing whose box reaches that far, or that has none.
+    var dressing = new ThmAsset { BoxMin = reach is null ? null : new Vector3(0f, -1f, 0f), BoxMax = reach is { } y ? new Vector3(1f, y, 1f) : null };
+
+    // Act/Assert: Never negative.
+    Assert.Equal(expected, OpeningParts.DressingDepth(dressing));
+  }
+
+  [Theory]
+  [InlineData(false, false, false, 0.1f)] // the left part
+  [InlineData(true, false, false, 0.3f)]
+  [InlineData(false, true, false, 0.3f)]  // on the back, seen the other way round
+  [InlineData(true, true, false, 0.1f)]
+  [InlineData(false, false, true, 0.2f)]  // the twin of the right part
+  public void DressingDepth_OfAChosenDressing_IsThatOfThePartDrawn(bool isTurned, bool isBack, bool isMirrored, float expected)
+  {
+    // Arrange: Parts and twins of different depths, on an opening joined at its upper end.
+    var depths = new Dictionary<string, float> { ["l"] = 0.1f, ["l2"] = 0.4f, ["r"] = 0.3f, ["r2"] = 0.2f };
+    var assets = Assets();
+    foreach (var (key, depth) in depths) assets[key] = assets.GetValueOrDefault(key, new ThmAsset()) with { BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, depth, 1f) };
+
+    // Act: Its depth.
+    var actual = OpeningParts.DressingDepth(assets, "w", new JoinedSides(false, true), isTurned, isBack, isMirrored);
+
+    // Assert: That of the part; an unknown dressing has none.
+    Assert.True(actual == expected, $"Got {actual}, expected {expected}.");
+    Assert.Equal(0f, OpeningParts.DressingDepth(assets, "unknown", default, isTurned, isBack, isMirrored));
   }
 
   [Fact]

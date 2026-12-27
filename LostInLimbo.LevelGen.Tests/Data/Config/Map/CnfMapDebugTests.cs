@@ -5,39 +5,10 @@ using LostInLimbo.LevelGen.Data.Config.Map;
 namespace LostInLimbo.LevelGen.Tests.Data.Config.Map;
 
 /// <summary>
-/// Tests the map debug options and their place in the map config.
+/// Tests the map debug options, which are empty for now, and their place in the map config.
 /// </summary>
 public sealed class CnfMapDebugTests
 {
-  [Theory]
-  [InlineData(null)]
-  [InlineData("test")]
-  [InlineData("placeholder")]
-  public void Validate_WithNoOrRegisteredForcedBuilder_DoesNotThrow(string? forcedBuilder)
-  {
-    // Arrange: Options letting the generator choose, or forcing a registered builder.
-    var debug = new CnfMapDebug { ForcedBuilder = forcedBuilder };
-
-    // Act: Validate.
-    var exception = Record.Exception(debug.Validate);
-
-    // Assert: Accepted.
-    Assert.True(exception is null, $"Forced builder '{forcedBuilder}' was rejected: {exception?.Message}");
-  }
-
-  [Theory]
-  [InlineData("")]
-  [InlineData("nope")]
-  [InlineData("Test")]
-  public void Validate_WithUnknownForcedBuilder_ThrowsNamingForcedBuilder(string forcedBuilder)
-  {
-    // Arrange: Options forcing a builder that is not registered (names are case-sensitive).
-    var debug = new CnfMapDebug { ForcedBuilder = forcedBuilder };
-
-    // Act/Assert: Rejected naming the property.
-    Assert.Throws<ArgumentException>("ForcedBuilder", debug.Validate);
-  }
-
   [Fact]
   public void CnfMapValidate_WithNullDebugOpts_ThrowsNamingDebugOpts()
   {
@@ -49,29 +20,17 @@ public sealed class CnfMapDebugTests
   }
 
   [Fact]
-  public void CnfMapValidate_WithUnknownForcedBuilder_Throws()
+  public void SerializerRoundtrip_KeepsEmptyDebugOpts()
   {
-    // Arrange: Map config forcing an unknown builder.
-    var map = CnfMap.Default with { DebugOpts = new CnfMapDebug { ForcedBuilder = "nope" } };
-
-    // Act/Assert: The map config validates its debug options.
-    Assert.Throws<ArgumentException>("ForcedBuilder", map.Validate);
-  }
-
-  [Fact]
-  public void SerializerRoundtrip_PreservesForcedBuilder()
-  {
-    // Arrange: Config forcing the test builder.
-    var config = CnfLevelGeneration.Default with
-    {
-      Map = CnfMap.Default with { DebugOpts = new CnfMapDebug { ForcedBuilder = "test" } },
-    };
+    // Arrange: A config with debug options.
+    var config = CnfLevelGeneration.Default with { Map = CnfMap.Default with { DebugOpts = new CnfMapDebug() } };
 
     // Act: Serialize then deserialize.
-    var roundtripped = LevelGenSerializer.DeserializeConfig(LevelGenSerializer.SerializeConfig(config));
+    var json = LevelGenSerializer.SerializeConfig(config);
+    var roundtripped = LevelGenSerializer.DeserializeConfig(json);
 
-    // Assert: The forced builder survives.
-    Assert.True(roundtripped.Map.DebugOpts.ForcedBuilder == "test",
-      $"Forced builder after roundtrip: '{roundtripped.Map.DebugOpts.ForcedBuilder}'.");
+    // Assert: The section is written, though it has no fields, and read back.
+    Assert.True(json.Contains("\"debugOpts\""), "The JSON has no debugOpts section.");
+    Assert.True(roundtripped.Map.DebugOpts == config.Map.DebugOpts, $"Debug options after roundtrip: {roundtripped.Map.DebugOpts}.");
   }
 }
