@@ -92,12 +92,12 @@ public sealed class BathroomBuilderTests
     const int rooms = 150;
     string[] roles = ["t.wallcabinet", "t.wallshelf", "t.laundrybasket"];
     var kinds = roles.Concat(["t.mat.toilet", "t.mat.bath"]).ToList();
-    (Dictionary<string, int> Any, Dictionary<string, int> Second) Count(LilPoint size)
+    (Dictionary<string, int> Any, Dictionary<string, int> Second) Count(LilPoint size, params string[] tags)
     {
       var (any, second) = (kinds.ToDictionary(role => role, _ => 0), roles.ToDictionary(role => role, _ => 0));
       for (var seed = 0; seed < rooms; seed++)
       {
-        var run = RoomRun.Of(Bathroom, size, seed).AssertSound($"{size}, seed {seed}");
+        var run = RoomRun.Of(Bathroom, size, seed, tags: tags).AssertSound($"{size}, seed {seed}");
         foreach (var kind in kinds) any[kind] += Math.Min(run.With(kind).Count, 1);
         foreach (var role in roles)
         {
@@ -110,8 +110,8 @@ public sealed class BathroomBuilderTests
       return (any, second);
     }
 
-    // Act: Bathrooms of the usual size and spacious ones.
-    var (usual, spacious) = (Count(new(2, 3, 3)), Count(new(4, 4, 3)));
+    // Act: Bathrooms of the usual size and spacious ones; those are large on purpose, or they would get a second set.
+    var (usual, spacious) = (Count(new(2, 3, 3)), Count(new(4, 4, 3), BathroomBuilder.GrandTag));
 
     // Assert: Nearly always each thing in spacious ones, often two; never two in usual ones.
     foreach (var kind in kinds)
@@ -122,6 +122,35 @@ public sealed class BathroomBuilderTests
       Assert.Equal(0, usual.Second[role]);
       Assert.True(spacious.Second[role] > rooms * 35 / 100 && spacious.Second[role] < rooms * 75 / 100, $"Two of {role}: {spacious.Second[role]} of {rooms}.");
     }
+  }
+
+  [Fact]
+  public void Bathroom_LargeOnPurpose_HasFewerSets()
+  {
+    int Sets(LilPoint? size, long seed, params string[] tags) =>
+      RoomRun.Of(Bathroom, size, seed, tags: tags).AssertSound($"{size}, seed {seed}").With("t.toilet").Count;
+    for (var seed = 0; seed < Seeds / 2; seed++)
+    {
+      // Act/Assert: One set where others of the size have several, and two when it is too large even so.
+      foreach (var size in new LilPoint[] { new(4, 4, 3), new(5, 5, 3), new(5, 6, 3), new(4, 8, 3) })
+        Assert.True(Sets(size, seed, BathroomBuilder.GrandTag) == 1, $"{size}, seed {seed}: not one set.");
+      Assert.True(Sets(new(4, 4, 3), seed) == 2, $"Seed {seed}: not two sets without the tag.");
+      Assert.True(Sets(new(6, 6, 3), seed, BathroomBuilder.GrandTag) == 2, $"Seed {seed}: not two sets at 6 x 6.");
+    }
+  }
+
+  [Fact]
+  public void Bathroom_LargeOnPurpose_IsLargerWhenGeneratedAlone()
+  {
+    // Act: Bathrooms without a given size.
+    int Floor(params string[] tags)
+    {
+      var space = RoomRun.Of(Bathroom, tags: tags).Map.Spaces[0];
+      return new LilBox(default, new LilPoint(10, 10, 1)).Cells().Count(cell => space.GetOwner(cell) != 0);
+    }
+
+    // Assert: The usual size of each.
+    Assert.Equal((6, 16), (Floor(), Floor(BathroomBuilder.GrandTag)));
   }
 
   [Fact]
@@ -139,7 +168,7 @@ public sealed class BathroomBuilderTests
     for (var seed = 0; seed < Seeds; seed++)
     {
       // Act: A spacious bathroom.
-      var run = RoomRun.Of(builder, new(4, 4, 3), seed, catalog: catalog).AssertSound($"Seed {seed}");
+      var run = RoomRun.Of(builder, new(4, 4, 3), seed, catalog: catalog, tags: [BathroomBuilder.GrandTag]).AssertSound($"Seed {seed}");
 
       // Assert: Pairs are alike.
       foreach (var role in roles)
@@ -342,7 +371,7 @@ public sealed class BathroomBuilderTests
   {
     const int rooms = 200;
     int Count(ThmCatalog? catalog, RoomTuning? tuning = null) => Enumerable.Range(0, rooms).Sum(seed =>
-      RoomRun.Of(new BathroomBuilder(tuning ?? RoomTuning.Default), new(4, 4, 3), seed, catalog: catalog)
+      RoomRun.Of(new BathroomBuilder(tuning ?? RoomTuning.Default), new(4, 4, 3), seed, catalog: catalog, tags: [BathroomBuilder.GrandTag])
         .AssertSound($"Seed {seed}").With("t.mirror.large").Count);
 
     // Act: Spacious bathrooms of a block, of a subtheme without preferences, and of one that likes luxury as much as a mansion.
@@ -394,7 +423,7 @@ public sealed class BathroomBuilderTests
     // Act: Toilets with room for one, whose tuning always wants it.
     const int rooms = 40;
     var builder = new ToiletBuilder(RoomTuning.Default with { LargeMirrorChance = ChanceRange.Always(100f), MostLargeMirrorChance = 1f });
-    var count = Enumerable.Range(0, rooms).Sum(seed => RoomRun.Of(builder, new(3, 3, 3), seed).AssertSound($"Seed {seed}").With("t.mirror.large").Count);
+    var count = Enumerable.Range(0, rooms).Sum(seed => RoomRun.Of(builder, new(2, 2, 3), seed).AssertSound($"Seed {seed}").With("t.mirror.large").Count);
 
     // Assert: Nearly all have it.
     Assert.True(count > rooms * 9 / 10, $"{count} of {rooms}.");

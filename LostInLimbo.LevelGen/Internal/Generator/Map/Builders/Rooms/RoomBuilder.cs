@@ -19,8 +19,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 /// the POIs, so that they can stand on furniture. Second step: lamps, and what belongs to the furniture.
 /// </para>
 /// <para>
-/// A room far larger than usual is planned as a whole first (<see cref="LargeRoomPlan"/>): it may get dividing walls, and its furniture is
-/// repeated all over it, or stands together somewhere, or spread out.
+/// A room more than twice as large as usual is planned as a whole first (<see cref="LargeRoomPlan"/>): it may get dividing walls, and several
+/// sets of furniture. In a huge one the furniture is repeated all over it, or stands together somewhere, or spread out.
 /// </para>
 /// <para>
 /// The larger an ordinary room is, the likelier are the things it can do without (<see cref="PlacementPlanner.Draws"/>), so it doesn't look
@@ -48,15 +48,23 @@ internal abstract class RoomBuilder : AMapBuilder
   protected virtual IReadOnlyList<PossibleTag> PossibleTags => [];
 
   /// <summary>
-  /// Usual size of such a room in cells. One many times larger gets several sets of furniture or is left empty on purpose. Null for rooms that
-  /// may be of any size, such as corridors.
+  /// Usual size of such a room in cells; the larger a room is than that, the more small things it has. Null for rooms that may be of any size,
+  /// such as corridors.
   /// </summary>
   protected abstract LilPoint? UsualFloor { get; }
+
+  /// <summary>
+  /// Usual size in cells of such a room with some tags, for varieties that are large on purpose. One more than twice as large gets several sets
+  /// of furniture; a huge one may also be left empty on purpose.
+  /// </summary>
+  /// <param name="tags">Tags of the room.</param>
+  /// <returns>The size; null for rooms that may be of any size.</returns>
+  protected virtual LilPoint? UsualFloorOf(IReadOnlyList<string> tags) => UsualFloor;
 
   /// <summary>How many kinds of things the room can't do without.</summary>
   protected abstract int NeededKinds { get; }
 
-  /// <summary>Whether many small spotlights light such a room, where its look has them; an unnaturally large one never has them.</summary>
+  /// <summary>Whether many small spotlights light such a room, where its look has them; a huge one never has them.</summary>
   protected virtual bool PrefersSpots => false;
 
   /// <summary>Place one set of what the room can't do without. In a large room this is asked for every patch.</summary>
@@ -73,6 +81,13 @@ internal abstract class RoomBuilder : AMapBuilder
   /// <param name="planner">Planner of the room or of a patch of it, as the first step left it.</param>
   protected abstract void Complete(PlacementPlanner planner);
 
+  /// <summary>
+  /// Add the small things that a further set brings to a room with several sets, but not in patches. What belongs to the furniture is there
+  /// already: <see cref="Complete"/> saw all sets.
+  /// </summary>
+  /// <param name="planner">Planner of the room.</param>
+  protected abstract void CompleteMore(PlacementPlanner planner);
+
   /// <inheritdoc/>
   public sealed override void BuildRoot(MapBuildContext context) => StandaloneStart.Room(context, this, Tags, Tuning.Shared, PossibleTags);
 
@@ -85,19 +100,20 @@ internal abstract class RoomBuilder : AMapBuilder
     if (context is null) throw new ArgumentNullException(nameof(context));
     if (area is null) throw new ArgumentNullException(nameof(area));
     var planner = new PlacementPlanner(context, AreaBriefs.Read(context, area), Tuning);
-    var large = LargeRoomPlan.Of(planner.Room.Floor.Count, UsualFloor, area.Seed, Tuning.Large) is { } plan
-      ? new LargeRoomFurnishing(plan, PlaceNeeded, NeededKinds) : null;
-    if (large is null) planner.Spaciousness = Tuning.SpaciousnessOf(planner.Room.Floor.Count, UsualFloor);
+    var plan = LargeRoomPlan.Of(planner.Room.Floor.Count, UsualFloorOf(planner.Brief.Tags), area.Seed, Tuning.Large);
+    var large = plan is null ? null : new LargeRoomFurnishing(plan, PlaceNeeded, NeededKinds);
+    if (area.Stage == 0 && large is not null) planner = large.Prepare(planner);
+    // Patches are furnished like rooms of the usual size.
+    if (large?.IsLoose(planner) != false) planner.Spaciousness = Tuning.SpaciousnessOf(planner.Room.Floor.Count, UsualFloor);
     if (area.Stage > 0)
     {
-      Lighting.Place(planner, PrefersSpots && large is null);
+      Lighting.Place(planner, PrefersSpots && plan is not { IsHuge: true });
       if (large is null) Complete(planner);
-      else large.Complete(planner, Complete);
+      else large.Complete(planner, Complete, CompleteMore);
       context.Editor.FinalizeArea(area.Id);
       return;
     }
 
-    if (large is not null) planner = large.Prepare(planner);
     PathKeeper.Join(context.Editor, area.Id, planner.Room.Entries, "", extendsExisting: true);
     var pois = new PoiPlacer(planner);
     if (!pois.Keep()) return; // the run has failed

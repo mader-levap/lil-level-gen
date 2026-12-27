@@ -35,7 +35,7 @@ internal sealed class FurnishedRooms : IPicture
         Row("2. Bathroom, 2 × 3 m: the usual one", bathroom, new LilPoint(2, 3, 3)),
         Row("3. Bathroom, 2 × 3 m, always with a window, which is rare otherwise", withWindow, new LilPoint(2, 3, 3)),
         Row("4. Bathroom, 3 × 4 m", bathroom, new LilPoint(3, 4, 3)),
-        Row("5. Bathroom, 4 × 4 m: as spacious as an ordinary one gets", bathroom, new LilPoint(4, 4, 3)),
+        Row("5. Bathroom, 4 × 4 m, large on purpose, as in a mansion; any other of this size gets two sets", bathroom, new LilPoint(4, 4, 3), tags: BathroomBuilder.GrandTag),
         Row("6. Bathroom, 3 × 3 m, always the room with the washing machine", bathroom, new LilPoint(3, 3, 3), tags: BathroomBuilder.WashingTag),
         Row("7. Bathroom, 3 × 3 m, with a large mirror wherever one fits, which is rare otherwise", withMirror, new LilPoint(3, 3, 3)),
         // These seeds show a shelf over the toilet and one on a side wall.

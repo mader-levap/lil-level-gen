@@ -14,14 +14,40 @@ public sealed class LargeRoomPlanTests
   private static readonly LargeRoomTuning Tuning = new();
 
   [Theory]
-  [InlineData(2, 3, 29, false)]
-  [InlineData(2, 3, 30, true)]
-  [InlineData(1, 2, 25, false)]
-  [InlineData(1, 2, 26, true)]
-  [InlineData(4, 5, 99, false)]
-  [InlineData(4, 5, 100, true)]
-  public void Of_CountsBothLimits(int usualX, int usualY, int cells, bool isLarge) =>
-    Assert.Equal(isLarge, LargeRoomPlan.Of(cells, new LilPoint(usualX, usualY, 3), 1, Tuning) is not null); // Act/Assert
+  [InlineData(2, 3, 12, 29)]
+  [InlineData(4, 4, 32, 79)]
+  [InlineData(1, 2, 4, 25)]
+  public void Of_KnowsLargeAndHugeRooms(int usualX, int usualY, int ordinary, int notHuge)
+  {
+    // Act: Plans at both limits.
+    LargeRoomPlan? Plan(int cells) => LargeRoomPlan.Of(cells, new LilPoint(usualX, usualY, 3), 1, Tuning);
+
+    // Assert: No plan, then several sets anywhere, then a huge room.
+    Assert.Null(Plan(ordinary));
+    foreach (var cells in new[] { ordinary + 1, notHuge })
+      Assert.True(Plan(cells) is { Style: EnLargeRoomStyle.Loose, IsHuge: false, IsFilled: true }, $"{cells} cells: {Plan(cells)}.");
+    Assert.True(Plan(notHuge + 1) is { IsHuge: true }, $"{notHuge + 1} cells: {Plan(notHuge + 1)}.");
+  }
+
+  [Theory]
+  [InlineData(13, 2)]
+  [InlineData(17, 2)]
+  [InlineData(18, 3)]
+  [InlineData(24, 4)]
+  [InlineData(29, 4)]
+  [InlineData(100, 4)]
+  public void LooseSets_AreOnePerUsualFloor_UpToTheMost(int cells, int sets) =>
+    Assert.Equal(sets, LargeRoomPlan.Of(cells, new LilPoint(2, 3, 3), 1, Tuning)!.LooseSets(cells, Tuning)); // Act/Assert
+
+  [Fact]
+  public void Of_ARoomThatIsNotHuge_HasDividersAsOftenAsAFilledOne()
+  {
+    // Act: Many plans.
+    var share = Enumerable.Range(0, Seeds).Count(seed => LargeRoomPlan.Of(20, new LilPoint(2, 3, 3), seed, Tuning)!.HasDividers) / (double)Seeds;
+
+    // Assert: Near the chance.
+    Assert.Equal(0.6, share, 0.03);
+  }
 
   [Fact]
   public void Of_ARoomWithoutAUsualSize_IsNeverLarge() => Assert.Null(LargeRoomPlan.Of(100_000, null, 1, Tuning)); // Act/Assert
@@ -69,5 +95,10 @@ public sealed class LargeRoomPlanTests
   }
 
   [Fact]
-  public void InvalidInput_Throws() => Assert.Throws<ArgumentNullException>(() => LargeRoomPlan.Of(100, null, 1, null!)); // Act/Assert: No tuning.
+  public void InvalidInput_Throws()
+  {
+    // Act/Assert: No tuning.
+    Assert.Throws<ArgumentNullException>(() => LargeRoomPlan.Of(100, null, 1, null!));
+    Assert.Throws<ArgumentNullException>(() => LargeRoomPlan.Of(100, new LilPoint(2, 3, 3), 1, Tuning)!.LooseSets(100, null!));
+  }
 }

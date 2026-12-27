@@ -7,7 +7,10 @@ using LostInLimbo.LevelGen.Pictures.Images;
 
 namespace LostInLimbo.LevelGen.Pictures.TopDown.Images;
 
-/// <summary>Unnaturally large bathrooms and toilets of home from above, one row per way to arrange their furniture.</summary>
+/// <summary>
+/// Huge bathrooms and toilets of home from above, one row per way to arrange their furniture. See <see cref="LargerRooms"/> for those a few
+/// times larger than usual.
+/// </summary>
 internal sealed class LargeRooms : IPicture
 {
   /// <summary>Sizes of the bathrooms drawn, cells.</summary>
@@ -17,13 +20,13 @@ internal sealed class LargeRooms : IPicture
   public string Name => "large-rooms";
 
   /// <inheritdoc/>
-  public string Description => "Unnaturally large bathrooms and toilets from above, with every arrangement, with and without dividing walls.";
+  public string Description => "Huge bathrooms and toilets from above, with every arrangement, with and without dividing walls.";
 
   /// <inheritdoc/>
   public Sheet Layout()
   {
     var off = new LargeRoomTuning { FilledWeight = 0, SpreadWeight = 0, BunchedWeight = 0, CopiesWeight = 0, VariedWeight = 0, RowsWeight = 0 };
-    return new Sheet("Unnaturally large bathrooms and toilets of home, seen from above",
+    return new Sheet("Huge bathrooms and toilets of home, seen from above",
       "The grid is 1 m. The arrangement and whether there are dividing walls are set by hand; the builder draws both. Lamps and small mirrors are left out; so large a room has no halogens.",
       [
         Row("1. Copies: one set of furniture, the same all over the room", off with { FilledWeight = 1, CopiesWeight = 1 }),

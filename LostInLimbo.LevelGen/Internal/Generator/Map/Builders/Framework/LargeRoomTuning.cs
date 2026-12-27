@@ -3,13 +3,22 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 /// <summary>Settings of rooms that are far larger than they should be. Immutable. Chances are from 0 to 1.</summary>
 internal sealed record LargeRoomTuning
 {
-  /// <summary>How many times its usual floor a room needs to count as large.</summary>
-  public float UsualFloors { get; init; } = 5f;
+  /// <summary>Up to how many times its usual floor a room is ordinary; any larger one counts as large. At least 1.</summary>
+  public float OrdinaryFloors { get; init; } = 2f;
 
-  /// <summary>Least floor of a large room, cells.</summary>
-  public int LeastCells { get; init; } = 26;
+  /// <summary>How many times its usual floor a large room needs to be huge. A smaller one always gets several sets of furniture.</summary>
+  public float HugeFloors { get; init; } = 5f;
 
-  #region Outcomes
+  /// <summary>Least floor of a huge room, cells.</summary>
+  public int LeastHugeCells { get; init; } = 26;
+
+  /// <summary>
+  /// Most sets of furniture that stand anywhere in a room, at least 1. A filled huge room with place for fewer patches than this is furnished
+  /// that way too.
+  /// </summary>
+  public int MostLooseSets { get; init; } = 4;
+
+  #region Outcomes of huge rooms
 
   /// <summary>Weight of a room full of repeating furniture; the weights are at least 0, and one of them is above 0.</summary>
   public float FilledWeight { get; init; } = 0.6f;
@@ -39,10 +48,10 @@ internal sealed record LargeRoomTuning
 
   #region Dividers
 
-  /// <summary>Chance of dividing walls in a filled room.</summary>
+  /// <summary>Chance of dividing walls in a filled room, huge or not.</summary>
   public float FilledDividerChance { get; init; } = 0.6f;
 
-  /// <summary>Chance of dividing walls in any other large room.</summary>
+  /// <summary>Chance of dividing walls in any other huge room.</summary>
   public float OtherDividerChance { get; init; } = 0.25f;
 
   /// <summary>Cells of floor per dividing wall; every started one counts. Above 0.</summary>

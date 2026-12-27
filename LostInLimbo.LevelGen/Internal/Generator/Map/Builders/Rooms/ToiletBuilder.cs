@@ -58,4 +58,10 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
   }
+
+  /// <inheritdoc/>
+  protected override void CompleteMore(PlacementPlanner planner)
+  {
+    if (planner.Draws(Tuning.ToiletExtraChance)) BathroomFixtures.HangAnywhere(planner, planner.Random.NextBool(0.5f));
+  }
 }

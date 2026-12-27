@@ -26,12 +26,12 @@ public sealed class RoomBuilderTests
   private const int Seeds = 12;
 
   /// <summary>
-  /// The rooms: builder, size of the smallest normal one, and the roles it can't do without; one entity of any role of a group.
+  /// The rooms: builder, size of the smallest normal one, floor of the usual one in cells, and the roles it can't do without; one entity of any role of a group.
   /// </summary>
-  private static readonly IReadOnlyDictionary<string, (LilPoint Smallest, string[][] Required)> Known = new Dictionary<string, (LilPoint, string[][])>
+  private static readonly IReadOnlyDictionary<string, (LilPoint Smallest, int Usual, string[][] Required)> Known = new Dictionary<string, (LilPoint, int, string[][])>
   {
-    [BathroomBuilder.BuilderName] = (new(2, 2, 3), [["t.toilet"], ["t.sink"], ["t.tub", "t.shower"]]),
-    [ToiletBuilder.BuilderName] = (new(1, 2, 3), [["t.toilet"], ["t.sink"]]),
+    [BathroomBuilder.BuilderName] = (new(2, 2, 3), 6, [["t.toilet"], ["t.sink"], ["t.tub", "t.shower"]]),
+    [ToiletBuilder.BuilderName] = (new(1, 2, 3), 2, [["t.toilet"], ["t.sink"]]),
   };
 
   /// <summary>Names of the room builders.</summary>
@@ -56,13 +56,15 @@ public sealed class RoomBuilderTests
   private static LilGraph GraphWith(params EnPoiType[] types) =>
     GraphFixtures.Graph([Node(1, types.Select((type, index) => Poi(1001 + index, type)).ToArray())]);
 
-  /// <summary>Assert that everything the room can't do without stands there once, and that nothing was counted as left out.</summary>
-  private static void AssertFurnished(string room, RoomRun run, string what)
+  /// <summary>
+  /// Assert that everything the room can't do without stands there, once in an ordinary room, and that nothing was counted as left out.
+  /// </summary>
+  private static void AssertFurnished(string room, RoomRun run, string what, int most = 1)
   {
     Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} left out. {run.Describe()}");
     foreach (var roles in Known[room].Required)
-      Assert.True(roles.Sum(role => run.With(role).Count(entity => entity.Support == 0)) == 1,
-        $"{what}: not one of {string.Join("/", roles)}. {run.Describe()}");
+      Assert.True(roles.Sum(role => run.With(role).Count(entity => entity.Support == 0)) is var count && count >= 1 && count <= most,
+        $"{what}: not 1 to {most} of {string.Join("/", roles)}. {run.Describe()}");
   }
 
   /// <summary>
@@ -171,7 +173,7 @@ public sealed class RoomBuilderTests
 
           // Assert: Sound, complete, usable, and every asset was there.
           run.AssertSound(what);
-          AssertFurnished(room, run, what);
+          AssertFurnished(room, run, what, MostSets(room, x * y));
           AssertAccess(run, what);
           run.Requests.AssertOnly();
         }
@@ -214,6 +216,51 @@ public sealed class RoomBuilderTests
   /// <summary>What an era has no asset for on purpose: only a modern look has halogen lamps, and a radiator for bathrooms.</summary>
   private static string[] GapsOf(string room, string era) => era == "modern" ? []
     : room == BathroomBuilder.BuilderName ? [$"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}"] : [$"Entity {Lighting.Spotlight}"];
+
+  /// <summary>Most sets of furniture in a room that isn't huge: one in an ordinary room, otherwise one per usual floor, up to four.</summary>
+  private static int MostSets(string room, int cells) => cells <= 2 * Known[room].Usual ? 1 : Math.Min(4, cells / Known[room].Usual);
+
+  [Theory]
+  [MemberData(nameof(Rooms))]
+  public void Room_LargerThanItShouldBe_HasSeveralSets(string room)
+  {
+    // Arrange: All sizes up to 7 m between an ordinary and a huge room.
+    EnPoiType[] types = [EnPoiType.Start, EnPoiType.Exit, EnPoiType.Goal];
+    var (smallest, usual, required) = Known[room];
+    var (all, full) = (0, 0);
+    for (var x = smallest.X; x <= 7; x++)
+      for (var y = x; y <= 7; y++)
+      {
+        if (x * y <= 2 * usual || x * y >= Math.Max(26, 5 * usual)) continue;
+        for (var seed = 0; seed < Seeds; seed++)
+        {
+          // Act: Build it along either axis, in all eras, with POIs every other time where they have a place.
+          var (hasPois, era) = (x > 1 && seed % 2 == 1, HomeLooks.Eras[seed / 2 % HomeLooks.Eras.Count]);
+          var size = seed % 4 < 2 ? new LilPoint(x, y, 3) : new LilPoint(y, x, 3);
+          var what = $"{room} {size}, seed {seed}";
+          var run = RoomRun.Of(BuilderOf(room), size, seed, era, graph: GraphWith(types), usesGraph: hasPois);
+
+          // Assert: Sound, everything in reach, no kind missing and not too many sets, all POIs there, no asset missing. POIs come first, so
+          // below 16 cells they may leave no space for a fixture.
+          run.AssertSound(what);
+          AssertAccess(run, what);
+          if (!hasPois || x * y >= 16) AssertFurnished(room, run, what, MostSets(room, x * y));
+          Assert.Equal(hasPois ? types.Length : 0, run.Entities.Count(entity => entity.Kind == EnEntityKind.Poi));
+          run.Requests.AssertOnly(GapsOf(room, era));
+
+          // Assert: Halogens where the look has them, as in ordinary rooms.
+          var (spots, lamps) = (run.With(Lighting.Spotlight).Count, run.With(Lighting.CeilingLamp).Count);
+          Assert.True(era == "modern" ? spots >= 2 && lamps == 0 : spots == 0 && lamps > 0, $"{what}: {spots} halogens, {lamps} ceiling lamps.");
+
+          if (hasPois || x == 1) continue; // little space for a second set
+          all++;
+          if (required.All(roles => roles.Sum(role => run.With(role).Count(entity => entity.Support == 0)) >= 2)) full++;
+        }
+      }
+
+    // Assert: Nearly always at least two of everything.
+    Assert.True(all > 0 && full >= all * 0.9, $"{full} of {all} rooms have two sets or more.");
+  }
 
   [Theory]
   [MemberData(nameof(Rooms))]
@@ -407,7 +454,7 @@ public sealed class RoomBuilderTests
 
       // Assert: Nothing was left out for them.
       run.AssertSound(what);
-      AssertFurnished(room, run, what);
+      AssertFurnished(room, run, what, MostSets(room, 16));
     }
   }
 

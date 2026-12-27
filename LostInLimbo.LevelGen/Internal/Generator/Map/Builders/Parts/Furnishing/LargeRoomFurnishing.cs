@@ -41,6 +41,19 @@ internal sealed class LargeRoomFurnishing
     _kinds = kinds;
   }
 
+  /// <summary>
+  /// Whether each thing may stand anywhere in the room, instead of in patches with free lanes between them. So are filled rooms with place for
+  /// only a few patches, which would look empty. What stands in the room doesn't matter.
+  /// </summary>
+  /// <param name="planner">Planner of the room.</param>
+  /// <returns>True for a room without patches, but with several sets.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public bool IsLoose(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    return _plan.Style == EnLargeRoomStyle.Loose || (_plan.IsFilled && PatchesOf(planner.Room).Places < planner.Tuning.Large.MostLooseSets);
+  }
+
   /// <summary>Put up the dividing walls, if the room gets any, and keep its lanes free. Comes before anything is placed.</summary>
   /// <param name="planner">Planner of the room.</param>
   /// <returns>A planner that knows the room as it is now.</returns>
@@ -48,12 +61,14 @@ internal sealed class LargeRoomFurnishing
   public PlacementPlanner Prepare(PlacementPlanner planner)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var isLoose = IsLoose(planner);
     if (_plan.HasDividers)
     {
-      DividerWriter.Write(planner, PatchesOf(planner.Room), _plan.RandomFor(DividerPart));
+      DividerWriter.Write(planner, isLoose ? null : PatchesOf(planner.Room), _plan.RandomFor(DividerPart));
       planner = new PlacementPlanner(planner.Context, planner.Brief, planner.Tuning);
     }
-    if (_plan.Style != EnLargeRoomStyle.Spread && PatchesOf(planner.Room) is { Patches.Count: > 0 } grid) planner.Room.Lanes.UnionWith(grid.Lanes);
+    if (!isLoose && _plan.Style != EnLargeRoomStyle.Spread && PatchesOf(planner.Room) is { Patches.Count: > 0 } grid)
+      planner.Room.Lanes.UnionWith(grid.Lanes);
     return planner;
   }
 
@@ -66,6 +81,9 @@ internal sealed class LargeRoomFurnishing
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     if (furnish is null) throw new ArgumentNullException(nameof(furnish));
+    // Also when there are no patches, or something else needed the lanes.
+    if (_plan.IsFilled && planner.Room.Lanes.Count == 0) return PlaceLoose(planner, furnish);
+
     var grid = PatchesOf(planner.Room);
     var isPlaced = new bool[_kinds];
     var random = _plan.RandomFor(PatchPart);
@@ -106,14 +124,37 @@ internal sealed class LargeRoomFurnishing
     return isPlaced;
   }
 
+  /// <summary>Place several sets, each thing anywhere, until the room has as many as it should or nothing of a set fits any more.</summary>
+  private IReadOnlyList<bool> PlaceLoose(PlacementPlanner planner, Action<PlacementPlanner> furnish)
+  {
+    var isPlaced = new bool[_kinds];
+    for (var left = _plan.LooseSets(planner.Room.Floor.Count, planner.Tuning.Large); left > 0; left--)
+    {
+      var here = _placeNeeded(planner, null);
+      for (var kind = 0; kind < _kinds; kind++) isPlaced[kind] |= here[kind];
+      if (!here.Contains(true)) break;
+      furnish(planner);
+    }
+    return isPlaced;
+  }
+
   /// <summary>Add small things wherever there is furniture.</summary>
   /// <param name="planner">Planner of the room, as it is after <see cref="Place"/>.</param>
   /// <param name="complete">Adds what goes with one set.</param>
+  /// <param name="completeMore">Adds what each further set brings in a room without patches, after <paramref name="complete"/> saw all sets.</param>
   /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public void Complete(PlacementPlanner planner, Action<PlacementPlanner> complete)
+  public void Complete(PlacementPlanner planner, Action<PlacementPlanner> complete, Action<PlacementPlanner> completeMore)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     if (complete is null) throw new ArgumentNullException(nameof(complete));
+    if (completeMore is null) throw new ArgumentNullException(nameof(completeMore));
+    if (IsLoose(planner))
+    {
+      complete(planner);
+      for (var left = _plan.LooseSets(planner.Room.Floor.Count, planner.Tuning.Large) - 1; left > 0; left--) completeMore(planner);
+      return;
+    }
+
     var grid = PatchesOf(planner.Room);
     if (_plan.Style == EnLargeRoomStyle.Spread || grid.Patches.Count == 0)
     {

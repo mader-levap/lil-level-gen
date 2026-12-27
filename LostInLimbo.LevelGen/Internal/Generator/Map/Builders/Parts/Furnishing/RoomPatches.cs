@@ -30,6 +30,9 @@ internal sealed class RoomPatches
   /// <summary>All cells that stay free.</summary>
   public IReadOnlyCollection<LilPoint> Lanes { get; }
 
+  /// <summary>Number of patches the floor has place for, whatever stands there; <see cref="Patches"/> may be fewer.</summary>
+  public int Places { get; }
+
   /// <summary>Number of rows.</summary>
   public int Rows { get; }
 
@@ -59,6 +62,7 @@ internal sealed class RoomPatches
     var lanes = LargestPart(room, room.Floor.Where(cell => !IsInBlock(cell)).ToList());
     Lanes = lanes;
     var blocks = room.Floor.Where(IsInBlock).ToLookup(cell => (rowOf[DrawnFit.Get(cell, across)], columnOf[DrawnFit.Get(cell, along)]));
+    Places = blocks.Count;
     var patches = new List<RoomPatch>();
     for (var row = 0; row < rows.Count; row++)
       for (var column = 0; column < columns.Count; column++)

@@ -161,6 +161,7 @@ One row per kind of room *(2026-12-27)*. In code this table belongs to the tunin
 | Study | `room.study` | `f.study` | – | `study` |
 | Library (mansion) | `room.study` | `f.study` | `m.library` | `library` |
 | Bathroom | `room.bathroom` | `f.bathroom` | `m.shared`, `m.washing` | `bathroom` |
+| Bathroom of a master suite (mansion) | `room.bathroom` | `f.bathroom` | `m.grand` | `bathroom` |
 | WC | `room.toilet` | `f.toilet` | `m.shared` | `toilet` |
 | Storage, pantry, closet, box room | `room.storage` | `f.storage` | – | `storage` |
 | Walk-in wardrobe, dressing room, cloakroom | `room.storage` | `f.storage` | `m.wardrobe` | `storage` |
@@ -202,6 +203,7 @@ The smallest size is that of a normal room, with one door at any place and no PO
 | Bedroom | 3 × 3 with a single bed, 3 × 4 with a double one / 3 × 4 | **bed** (single 1 × 2, double 2 × 2), nightstands with lamps, wardrobe, dresser with mirror, chair, rug; child: bed, desk, toy box, shelves, posters; master: larger bed, dressing table |
 | Study, library | 2 × 3 / 3 × 4 | desk with chair and lamp, bookshelves, filing cabinet, armchair; library: shelf walls, reading chair, globe |
 | Bathroom | 2 × 2 with a shower, 2 × 3 with a bath / 2 × 3 | **toilet**, **sink** with mirror and cabinet, **bath or shower**, washing machine with `m.washing`, towel rail, laundry basket, shelf, paper holder; mansion: freestanding tub, double sink, bidet |
+| Bathroom, `m.grand` (mansion) | 2 × 2 / 4 × 4 | as a bathroom |
 | WC | 1 × 2 / 1 × 2 | **toilet**, small hand basin, paper holder, air freshener |
 | Storage, pantry, closet | 1 × 2 / 2 × 2 | shelves, boxes, jars (pantry), hanging rail (walk-in wardrobe), vacuum cleaner, ironing board |
 | Bike and pram room, rubbish room | 3 × 3 / 3 × 5 | bikes and prams; bins under the chute |

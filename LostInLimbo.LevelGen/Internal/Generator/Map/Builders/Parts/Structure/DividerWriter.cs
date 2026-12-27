@@ -25,22 +25,22 @@ internal static class DividerWriter
 
   /// <summary>Write the walls. Themes without a boundary type for inner walls get none.</summary>
   /// <param name="planner">Planner of the room; it doesn't know the new walls afterwards.</param>
-  /// <param name="patches">The patches of the room, which name good places.</param>
+  /// <param name="patches">The patches of the room, which name good places; null for a room without any, where every line will do that isn't
+  /// close to a parallel wall.</param>
   /// <param name="random">Draws places, lengths and heights.</param>
   /// <returns>The walls, as rects of faces.</returns>
-  /// <exception cref="ArgumentNullException">An argument is null.</exception>
-  public static IReadOnlyList<LilFaceRect> Write(PlacementPlanner planner, RoomPatches patches, SeededRandom random)
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> or <paramref name="random"/> is null.</exception>
+  public static IReadOnlyList<LilFaceRect> Write(PlacementPlanner planner, RoomPatches? patches, SeededRandom random)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
-    if (patches is null) throw new ArgumentNullException(nameof(patches));
     if (random is null) throw new ArgumentNullException(nameof(random));
     var (path, tuning, context) = (planner.Brief.Path, planner.Tuning.Large, planner.Context);
     if (ThemeBorders.BorderBoundaryType(path, path, EnBoundaryRole.InteriorWall) is not { } key) return [];
 
     var walls = new List<LilFaceRect>();
     var added = new HashSet<LilFaceRef>();
-    var lanes = patches.Lanes.ToHashSet();
-    var stretches = StretchesOf(planner, patches);
+    HashSet<LilPoint> lanes = patches is null ? [] : [.. patches.Lanes];
+    var stretches = StretchesOf(planner, patches?.DividerPlanes ?? AllPlanes(planner.Room));
     random.Shuffle(stretches);
     var type = CatalogEntries.AddBoundaryType(context.Editor, context.Catalog, key);
     var wanted = (planner.Room.Floor.Count + tuning.CellsPerDivider - 1) / tuning.CellsPerDivider;
@@ -68,13 +68,26 @@ internal static class DividerWriter
 
   #region Places
 
+  /// <summary>All lines across the box around a room that leave at least two cells on both sides.</summary>
+  private static IReadOnlyList<(EnDimension Axis, int Plane)> AllPlanes(LayoutRoom room)
+  {
+    var planes = new List<(EnDimension, int)>();
+    if (room.Floor.Count == 0) return planes;
+    foreach (var axis in new[] { EnDimension.X, EnDimension.Y })
+    {
+      var last = room.Floor.Max(cell => DrawnFit.Get(cell, axis)) - 1;
+      for (var plane = room.Floor.Min(cell => DrawnFit.Get(cell, axis)) + 2; plane <= last; plane++) planes.Add((axis, plane));
+    }
+    return planes;
+  }
+
   /// <summary>All stretches along the good lines of a room, cut where something is in the way.</summary>
-  private static List<Stretch> StretchesOf(PlacementPlanner planner, RoomPatches patches)
+  private static List<Stretch> StretchesOf(PlacementPlanner planner, IReadOnlyList<(EnDimension Axis, int Plane)> planes)
   {
     var room = planner.Room;
     var holders = HoldersOf(planner);
     var stretches = new List<Stretch>();
-    foreach (var (axis, plane) in patches.DividerPlanes)
+    foreach (var (axis, plane) in planes)
     {
       var along = axis == EnDimension.X ? EnDimension.Y : EnDimension.X;
       var cells = new List<LilPoint>();

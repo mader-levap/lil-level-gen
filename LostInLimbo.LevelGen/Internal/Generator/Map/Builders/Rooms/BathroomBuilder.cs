@@ -7,8 +7,8 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 
 /// <summary>
-/// A bathroom: toilet, sink, and a bath or a shower; with the tag <see cref="WashingTag"/> also a washing machine. See
-/// <see cref="RoomBuilder"/>.
+/// A bathroom: toilet, sink, and a bath or a shower; with the tag <see cref="WashingTag"/> also a washing machine, and with
+/// <see cref="GrandTag"/> large on purpose. See <see cref="RoomBuilder"/>.
 /// </summary>
 internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
 {
@@ -18,11 +18,17 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <summary>Area tag of the one room of a home where the washing machine stands.</summary>
   public const string WashingTag = "m.washing";
 
+  /// <summary>Area tag of a bathroom that is large on purpose, as in a mansion.</summary>
+  public const string GrandTag = "m.grand";
+
   /// <summary>Role of a laundry basket.</summary>
   private const string LaundryBasket = "t.laundrybasket";
 
   /// <summary>Usual size in cells.</summary>
   private static readonly LilPoint UsualSize = new(2, 3, 3);
+
+  /// <summary>Usual size in cells of one with the tag <see cref="GrandTag"/>.</summary>
+  private static readonly LilPoint GrandSize = new(4, 4, 3);
 
   /// <inheritdoc/>
   public override string Name => BuilderName;
@@ -36,12 +42,15 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <inheritdoc/>
   public override RoomDemand Demand(MapBuildContext context, DemandRequest request) => new()
   {
-    Smallest = BathroomFixtures.SmallestSize(context, request, true, Tuning), Preferred = UsualSize,
+    Smallest = BathroomFixtures.SmallestSize(context, request, true, Tuning), Preferred = UsualFloorOf(request.Tags),
     Windows = EnWindowWish.High, WindowChance = Tuning.BathroomWindowChance,
   };
 
   /// <inheritdoc/>
   protected override LilPoint? UsualFloor => UsualSize;
+
+  /// <inheritdoc/>
+  protected override LilPoint? UsualFloorOf(IReadOnlyList<string> tags) => tags.Contains(GrandTag) ? GrandSize : UsualSize;
 
   /// <inheritdoc/>
   protected override bool PrefersSpots => true;
@@ -74,6 +83,14 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnother(planner, isShelf: true);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
+  }
+
+  /// <inheritdoc/>
+  protected override void CompleteMore(PlacementPlanner planner)
+  {
+    if (planner.Draws(Tuning.ExtraChance)) Radiators.PlaceTowelRail(planner);
+    if (planner.Draws(Tuning.ExtraChance)) PlaceAtWall(planner, LaundryBasket);
+    if (planner.Draws(Tuning.ExtraChance)) BathroomFixtures.HangAnywhere(planner, planner.Random.NextBool(0.5f));
   }
 
   /// <summary>Hang a radiator or a towel rail, seldom both. Without a radiator there is always a rail, if a wall has room for it.</summary>

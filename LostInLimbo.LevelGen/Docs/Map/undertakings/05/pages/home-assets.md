@@ -384,7 +384,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | Key | Light | Notes |
 |---|---|---|
 | `home.lamp.ceiling.pendant` / `.flush` / `.chandelier` / `.fluorescent` | point, ~1–2 | one per started 16 m² of a room, one every 4 cells in corridors; chandelier in mansion rooms, fluorescent tube in cellars and garages. *(`.flush` and `.pendant` built in P2.1; the pendant is `t.lamp.hanging` and included only in `living`, `bedroom`, `kitchen`, `dining` and `study`)* |
-| `home.lamp.ceiling.halogen` | spot, 100°, ~0.35 | `t.lamp.spot`, modern; 9 cm wide; bathrooms and toilets, one per started 1.5 m² instead of an ordinary ceiling lamp, not in unnaturally large ones *(2026-12-27)* |
+| `home.lamp.ceiling.halogen` | spot, 100°, ~0.35 | `t.lamp.spot`, modern; 9 cm wide; bathrooms and toilets, one per started 1.5 m² instead of an ordinary ceiling lamp, not in huge ones (05, P2.1a) *(2026-12-27)* |
 | `home.lamp.floor` | point, ~0.8 | living rooms |
 | `home.lamp.table` / `.desk` / `.bedside` | point or spot, ~0.4–0.6 | tabletop |
 | `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors, and where no ceiling lamp can hang *(built in P2.1)* |

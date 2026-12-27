@@ -56,6 +56,22 @@ public sealed class RoomPatchesTests
   }
 
   [Fact]
+  public void Places_DontDependOnWhatStandsInTheRoom()
+  {
+    // Arrange: A room with six patches, whose lanes are all taken.
+    var room = Room(Box(8, 8));
+    var before = new RoomPatches(room, Usual, false);
+    room.Held.UnionWith(before.Lanes);
+
+    // Act: Cut it again.
+    var after = new RoomPatches(room, Usual, false);
+
+    // Assert: No patch can be reached any more, but the places are the same.
+    Assert.Equal((6, 6), (before.Patches.Count, before.Places));
+    Assert.Equal((0, 6), (after.Patches.Count, after.Places));
+  }
+
+  [Fact]
   public void Boxes_HavePatchesAtAllWalls_AndAMiddleLineThroughEach()
   {
     // Act: Rows along X.

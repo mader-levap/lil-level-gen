@@ -61,6 +61,41 @@ public sealed class DividerWriterTests
   }
 
   [Fact]
+  public void Write_WithoutPatches_DividesSmallRoomsToo()
+  {
+    var cases = new (LilPoint Size, bool HasPlace)[]
+    {
+      (new(4, 4, 3), true), (new(3, 5, 3), true), (new(4, 7, 3), true), (new(5, 5, 2), true), (new(3, 3, 3), false), (new(1, 9, 3), false),
+    };
+    foreach (var (size, hasPlace) in cases)
+    {
+      var count = 0;
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: Divide a room that isn't cut into patches.
+        IReadOnlyList<LilFaceRect> walls = [];
+        RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.Large, planner =>
+        {
+          walls = DividerWriter.Write(planner, null, new SeededRandom(seed));
+          var after = new PlacementPlanner(planner.Context, planner.Brief, planner.Tuning).Room;
+
+          // Assert: The floor stays in one piece.
+          Assert.Equal(after.Floor.Count, RoomPatches.LargestPart(after, after.Floor).Count);
+        }), size, seed).AssertSound($"{size}, seed {seed}");
+
+        // Assert: One wall at most, two cells or more from the walls beside it.
+        Assert.True(walls.Count <= 1, $"{size}, seed {seed}: {walls.Count} walls.");
+        count += walls.Count;
+        foreach (var wall in walls)
+          Assert.InRange(wall.Plane, 2, (wall.Axis == EnDimension.X ? size.X : size.Y) - 2);
+      }
+
+      // Assert: Most rooms with a place for one have it.
+      Assert.True(hasPlace ? count > Seeds / 2 : count == 0, $"{size}: {count} walls in {Seeds} rooms.");
+    }
+  }
+
+  [Fact]
   public void Write_GivesAllKindsOfWalls_NoneAtADoorOrWindow()
   {
     var (count, attached, full) = (0, 0, 0);
@@ -179,5 +214,5 @@ public sealed class DividerWriterTests
 
   [Fact]
   public void InvalidInput_Throws() => // Act/Assert: No planner.
-    Assert.Throws<ArgumentNullException>(() => DividerWriter.Write(null!, null!, new SeededRandom(1)));
+    Assert.Throws<ArgumentNullException>(() => DividerWriter.Write(null!, null, new SeededRandom(1)));
 }

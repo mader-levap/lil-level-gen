@@ -302,11 +302,14 @@ Resources:
 17. **Builders cope with any size** *(decided 2026-12-27)*. Smallest sizes and limits describe normal results. Degeneration can make rooms and buildings abnormally small or large, and no builder refuses an area because of its size, whether a parent, `CnfMap.Start.Size` or degeneration made it so.
     - **Smaller:** what doesn't fit is replaced by something smaller or left out, required fixtures too. The room still has its floor, walls, doors and the paths between them. A 1 × 1 bathroom may hold a toilet or nothing. A building too small for its usual stairs takes smaller ones or a ladder.
     - **Larger:** the builder goes on by the same rules, with more of the same or more empty space, and the work grows no faster than the area.
-    - **Unnaturally large rooms** *(decided and built 2026-12-27, P2.1a)*: from 5 times the usual area on, and at least 26 m². Each draws what it becomes:
+    - **Unnaturally large rooms** *(decided and built 2026-12-27, P2.1a)*: more than 2 times the usual area *(changed 2026-12-27 by the user, before from 5 times on)*.
+      - **The usual size follows from the room's tags:** `f.bathroom` means 2 × 3 m, together with `m.grand` 4 × 4 m. So a bathroom that is large on purpose isn't taken for an unnatural one.
+      - **Up to 5 times** (or below 26 m²) such a room is always filled: one set of furniture per usual area, at most four, each thing anywhere in the room. It has dividing walls as often as a filled huge room.
+      - **From 5 times on**, and at least 26 m², it is huge and draws what it becomes:
 
       | Outcome | Chance | What it looks like |
       |---|---|---|
-      | Filled | 60% | sets of furniture all over the room: copies of one set, sets laid out anew, or rows of one kind each (equally often) |
+      | Filled | 60% | sets of furniture all over the room: copies of one set, sets laid out anew, or rows of one kind each (equally often). With place for fewer than four patches: as up to 5 times |
       | Spread out | 20% | one set, each thing anywhere, much empty space |
       | Bunched up | 20% | one to three sets close together in one place, the rest is empty |
 
@@ -314,6 +317,7 @@ Resources:
       - Where a set has no wall, its things stand back to back along a line. Mirrors, paper and towel rails need a wall and are missing there.
       - Every room says what one set is and what size is usual, or that it may be of any size (corridors, lobbies).
       - The draw uses its own random sequence, so rooms of ordinary size don't change.
+      - Halogens stay in rooms that aren't huge.
       - All numbers are first values (`LargeRoomTuning`).
     - **Height too:** a storey may be one cell high, or very tall.
     - `BuildFailed` remains only when the flow can't be kept: fewer rooms than nodes, or a passage or POI without any place.
@@ -383,8 +387,8 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   - `PlacementPlanner`;
   - `PathKeeper`: walking paths between doors, as `reserve.path` chains (D11); built in `UNDERTAKING_03a.md` (Walking paths, W1). It accepts paths that already exist as part of its network;
   - `PoiPlacer`: the kept spots, and the POIs at the end of stage 1;
-  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place. A room may prefer small spotlights (`t.lamp.spot`), one per started 1.5 m² in an even grid, instead of ceiling lamps, where the look has them *(2026-12-27, user)*: modern bathrooms and toilets have halogens, but unnaturally large ones don't. *(Built 2026-12-27, without the rule for corridors, which comes with them in P3.)* All ceiling lamps of a room are alike. Flat ones hang in any room, hanging ones only where 2.1 m stay free below. A room where no lamp fits has none; this isn't counted. *(Built 2026-12-27, P2.1a)* Rooms higher than 4 m get wall lamps too, up to one per 16 m² and at least 3 m apart, since the light from the ceiling doesn't reach the floor. The middle of a huge, tall room may stay dark. A ceiling lamp that would hit a dividing wall moves to a cell beside it;
-  - `LargeRoomPlan`, `RoomPatches`, `LargeRoomFurnishing`: what an unnaturally large room becomes (decision 17). The floor is cut into patches of about the usual size with free lanes between them, and each patch is furnished as a small room *(built 2026-12-27)*;
+  - `Lighting`: ceiling and wall lamps. One ceiling lamp per started 16 m², and one every 4 cells in corridors (first values, `RoomTuning`). Where none can hang, a wall lamp takes its place. A room may prefer small spotlights (`t.lamp.spot`), one per started 1.5 m² in an even grid, instead of ceiling lamps, where the look has them *(2026-12-27, user)*: modern bathrooms and toilets have halogens, but huge ones don't. *(Built 2026-12-27, without the rule for corridors, which comes with them in P3.)* All ceiling lamps of a room are alike. Flat ones hang in any room, hanging ones only where 2.1 m stay free below. A room where no lamp fits has none; this isn't counted. *(Built 2026-12-27, P2.1a)* Rooms higher than 4 m get wall lamps too, up to one per 16 m² and at least 3 m apart, since the light from the ceiling doesn't reach the floor. The middle of a huge, tall room may stay dark. A ceiling lamp that would hit a dividing wall moves to a cell beside it;
+  - `LargeRoomPlan`, `RoomPatches`, `LargeRoomFurnishing`: what an unnaturally large room becomes (decision 17). A few sets go anywhere in the room; the floor of a huge one is cut into patches of about the usual size with free lanes between them, and each patch is furnished as a small room *(built 2026-12-27)*;
   - `Radiators`: radiators and towel rails. One radiator under each window; when it can't go there, for example behind a kitchen counter, it goes on another wall or is left out. A bathroom gets a towel rail instead, or in a modern look sometimes a radiator of its own kind (`t.radiator.bath`), seldom both. None in cellars, garages, attics, storage and on balconies. *(Built 2026-12-27)* Windows joined side by side count as one. The first room with radiators comes in P2.3;
   - `BedSet` (with bedside lamps), `SofaSet` (with a floor lamp, and a TV on a stand), `DiningSet`, `DeskSet` (with a desk lamp);
   - `KitchenRun`: straight, L, U or galley. Units stand side by side, 0.6 m apart, from a corner on, without a filler panel at the other end; wall units and the hood line up with the units below them;
@@ -1106,7 +1110,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - No range ends above 95%. What always comes stays so: fixtures, mirror over the sink, paper holder, radiator or towel rail.
   - Cabinet, wall shelf and laundry basket: 60% to 95% each. A second one of the same model where the first is: 0% to 60%. A toilet's second piece is the other one of cabinet and shelf.
   - Windows and the washing machine don't depend on the size.
-  - Unnaturally large rooms have their own rules (P2.1a): each set there is furnished like a room of the usual size.
+  - A room more than 2 times its usual size gets further sets (P2.1a); its chances are those of its size, and each further set brings more small things. In huge rooms each patch is furnished like a room of the usual size.
   - Every later room does it the same way: `RoomBuilder` works out how spacious the room is, and `PlacementPlanner.Draws` draws.
 - `room.toilet` in its smallest size has no space for a POI and both fixtures: a fixture is left out and counted.
 - A room 1 or 2 cells high has no entrance until P4.1. It is furnished as if one were on the entrance side. In one 1 cell high, toilet and sink don't fit; they are left out and counted.
@@ -1123,7 +1127,21 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - When a POI has no place outside the lanes, the lanes are given up and the room is furnished as spread out.
 - A room one cell wide is always spread out: it has no space for lanes.
 - Tests: every outcome by itself; every room at 6 × 6, 5 × 20, 12 × 16, 9 × 7 with 8 cells height, and 40 × 40. A 40 × 40 bathroom takes about 0.15 s.
-- The picture `large-rooms` shows the outcomes with and without dividing walls.
+- The picture `large-rooms` shows the outcomes of huge rooms with and without dividing walls.
+- **Rooms between 2 and 5 times the usual size** *(2026-12-27, user)*: they had one set and looked almost empty. Patches with lanes don't suit them, since often only one fits. So whole sets are placed one after the other anywhere in the room (`EnLargeRoomStyle.Loose`), until there are enough or nothing of a set fits any more.
+  - Where the limits lie:
+
+    | Room | Usual | Ordinary up to | Several sets | Huge |
+    |---|---|---|---|---|
+    | Bathroom | 2 × 3 m | 12 m² | 13–29 m² | from 30 m² |
+    | Bathroom, `m.grand` | 4 × 4 m | 32 m² | 33–79 m² | from 80 m² |
+    | Toilet | 1 × 2 m | 4 m² | 5–25 m² | from 26 m² |
+
+  - A dividing wall may stand on any line at least 2 m from the parallel walls.
+  - A builder names the usual size by tags (`UsualFloorOf`), and what a further set brings (`CompleteMore`).
+  - How many small things a room has still counts from its plain usual size, so an `m.grand` bathroom has many.
+  - In a room 1 m wide a second set hardly ever fits.
+  - The picture `larger-rooms` shows them.
 
 #### P2.1b. Real outline of openings
 
@@ -1158,7 +1176,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P2.3. Kitchen and bedroom
 
 - `Decor`, `Clutter`; the ensembles `KitchenRun`, `DiningSet` (a kitchen's table), `BedSet`, `WardrobeWall`, `DeskSet` (a child's desk).
-- The rooms `room.kitchen` and `room.bedroom`, each standalone. Each names its set and its usual size for unnaturally large rooms (P2.1a).
+- The rooms `room.kitchen` and `room.bedroom`, each standalone. Each names its set and its usual size, by its tags, for unnaturally large rooms (P2.1a).
 - Tests: those of every room, and
   - a kitchen also with two doors; no gap between kitchen units, and wall units above their base units;
   - a goal on a nightstand without its lamp.
@@ -1166,7 +1184,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P2.4. Living room and hall
 
 - `SofaSet`, `ShelfWall`; `DoorDressing` for the doormat in the hall.
-- The rooms `room.living`, also as a studio's main room and as a bedsit, and `room.hall`, each standalone. Each names its set and its usual size (P2.1a).
+- The rooms `room.living`, also as a studio's main room and as a bedsit, and `room.hall`, each standalone. Each names its set and its usual size, by its tags such as `m.studio` (P2.1a).
 - Tests: those of every room, and
   - at most one TV per room;
   - the main room of a studio has its bed, and a bedsit its bed, sink and hotplate, from the smallest size up. Where the door's place leaves no room, the fixture is left out and counted.
@@ -1174,7 +1192,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 ### P3. Other block rooms
 
 - `room.dining`, `room.study`, `room.storage`, `room.utility`, `room.cellar`, `room.attic`, `room.corridor` (also public), `room.lobby`, with their modifiers in a block. `room.balcony` comes with `BalconyWriter`, in P4.1.
-- Each names its set and its usual size (P2.1a). Corridors and lobbies have no usual size, so they are never unnaturally large.
+- Each names its set and its usual size, by its tags (P2.1a). Corridors and lobbies have no usual size, so they are never unnaturally large.
 - Tests: those of every room (P2.1).
 
 ### P4. Flats
@@ -1322,7 +1340,8 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 
 #### P10.1. Mansion rooms
 
-- The mansion's varieties of rooms and `room.conservatory`, each standalone (its glass walls come in P10.3).
+- The mansion's varieties of rooms and `room.conservatory`, each standalone (its glass walls come in P10.3). Each has its own usual size by its tags, such as `m.salon` (P2.1a).
+- The bathroom of the master suite has the tag `m.grand`: the builders know it since P2.1a, but nothing sets it before the mansion. Its freestanding tub, double sink and bidet come here; until then it has one ordinary set and looks rather empty above 20 m².
 - The subtheme `mansion`, which these rooms need. Until P10.3 it names no builder and has a `NodesMin` that no group reaches. So `level` never picks it, and its catalog check still passes.
 - Tests: those of every room, and
   - a large bathroom in a mansion can have a bidet, one in a block never has;
@@ -1518,3 +1537,6 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2026-12-27: modern bathrooms and toilets are lit by several halogen lamps instead of one ordinary lamp (user), each with a weak spot light of its own.
 - 2026-12-27: a toilet and a sink keep the space of a person free (user), after a shelf hung beside a sitting one. In 1 × 2 m a cabinet or shelf hangs only over the toilet again.
 - 2026-12-27: shelves were rare in toilets of 1 × 2 m (1%, cabinets 11%): the shelf was too wide to hang beside the mirror's free space, and no other wall was tried. Decided with the user: a narrow shelf, and other walls when there is no room over the toilet.
+- 2026-12-27: rooms are unnaturally large from more than 2 times their usual size on (user), since those between 2 and 5 times were almost empty. Decided with the user:
+  - they are always filled, with dividing walls allowed; empty on purpose are only huge rooms;
+  - the usual size follows from the tags, with the new tag `m.grand` for bathrooms that are large on purpose.

@@ -1,5 +1,6 @@
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
@@ -53,6 +54,99 @@ public sealed class LargeRoomFurnishingTests
         Assert.All(new[] { "t.wallcabinet", "t.wallshelf", "t.laundrybasket", "t.mat" },
           role => Assert.True(run.With(role).Count == 0, $"{style}, seed {seed}: {role}."));
       }
+  }
+
+  [Fact]
+  public void Loose_IsSpacious_AndEachSetBringsSmallThings()
+  {
+    // Arrange: A tuning by which only spacious rooms have small things, and those always one per set.
+    var tuning = Only(EnLargeRoomStyle.Loose) with { ExtraChance = new ChanceRange(0f, 1f), SecondPieceChance = ChanceRange.Always(0f) };
+    var (baskets, hung) = (0, 0);
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A room for four sets, more than 2.5 times as large as usual.
+      var run = Build(tuning, new(4, 7, 3), seed);
+      baskets += run.With("t.laundrybasket").Count;
+      hung += run.With("t.wallcabinet").Count + run.With("t.wallshelf").Count;
+    }
+
+    // Assert: Nearly as many as sets; a basket may find no place.
+    Assert.True(baskets > 3 * Seeds, $"{baskets} baskets in {Seeds} rooms.");
+    Assert.True(hung > 4 * Seeds, $"{hung} cabinets and shelves in {Seeds} rooms.");
+  }
+
+  [Theory]
+  [InlineData(3, 5, 0, 2)]
+  [InlineData(4, 4, 0, 2)]
+  [InlineData(4, 5, 0, 3)]
+  [InlineData(5, 5, 0, 4)]
+  [InlineData(4, 7, 0, 4)]
+  [InlineData(4, 4, 1, 2)]
+  [InlineData(4, 7, 1, 4)]
+  public void Loose_HasASetPerUsualFloor(int sizeX, int sizeY, int dividers, int sets)
+  {
+    var full = 0;
+    for (var seed = 0; seed < 2 * Seeds; seed++)
+    {
+      // Act: A room too large for one set and too small for patches.
+      var run = Build(Only(EnLargeRoomStyle.Loose, dividers), new(sizeX, sizeY, 3), seed);
+      var (toilets, sinks, baths) = (run.With("t.toilet").Count, run.With("t.sink").Count, run.With("t.tub").Count + run.With("t.shower").Count);
+
+      // Assert: No more than asked for, and small things for them all: a mirror per sink.
+      Assert.True(new[] { toilets, sinks, baths }.All(count => count >= 1 && count <= sets), $"Seed {seed}: {run.Describe()}");
+      Assert.True(run.With("t.mirror").Count >= sinks - 1, $"Seed {seed}: {run.With("t.mirror").Count} mirrors over {sinks} sinks.");
+      Assert.Equal(dividers > 0, HasInnerWall(run, new(sizeX, sizeY, 3)));
+      if (toilets == sets && sinks == sets && baths >= sets - 1) full++;
+    }
+
+    // Assert: Nearly always all of them, at most one bath less.
+    Assert.True(full >= 2 * Seeds * 3 / 4, $"{full} of {2 * Seeds} rooms are full.");
+  }
+
+  /// <summary>Whether a wall stands inside a room.</summary>
+  private static bool HasInnerWall(RoomRun run, LilPoint size) => new LilBox(default, size with { Z = 1 }).Cells().Any(cell =>
+    (cell.X > 0 && run.Map.Spaces[0].GetFace(new LilFaceRef(cell, EnDimension.X)).BoundaryType != 0)
+    || (cell.Y > 0 && run.Map.Spaces[0].GetFace(new LilFaceRef(cell, EnDimension.Y)).BoundaryType != 0));
+
+  [Theory]
+  [InlineData(EnLargeRoomStyle.Copies)]
+  [InlineData(EnLargeRoomStyle.Varied)]
+  [InlineData(EnLargeRoomStyle.Rows)]
+  internal void Filled_WithPlaceForFewPatches_IsFilledAsWell(EnLargeRoomStyle style)
+  {
+    var toilets = 0;
+    for (var seed = 0; seed < 2 * Seeds; seed++)
+    {
+      // Act: A huge room with place for two patches only.
+      var run = Build(Only(style), new(6, 6, 3), seed);
+      toilets += run.With("t.toilet").Count;
+      Assert.InRange(run.With("t.toilet").Count, 1, 4);
+    }
+
+    // Assert: Nearly always four sets.
+    Assert.True(toilets >= 2 * Seeds * 3.5, $"{toilets} toilets in {2 * Seeds} rooms.");
+  }
+
+  [Fact]
+  public void Loose_StopsWhenNothingFits_AndAddsMoreForEachFurtherSet()
+  {
+    // Act: A room for four sets of two kinds, where after two sets nothing fits any more, and the first kind only once.
+    var (placed, furnished, completed, more) = (0, 0, 0, 0);
+    IReadOnlyList<bool> isPlaced = [];
+    RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner =>
+    {
+      var plan = LargeRoomPlan.Of(planner.Room.Floor.Count, new LilPoint(2, 3, 3), 1, planner.Tuning.Large)!;
+      var furnishing = new LargeRoomFurnishing(plan, (_, _) => ++placed <= 2 ? [placed == 1, true] : [false, false], 2);
+      Assert.True(furnishing.IsLoose(planner), "Not loose.");
+      planner = furnishing.Prepare(planner);
+      Assert.Empty(planner.Room.Lanes);
+      isPlaced = furnishing.Place(planner, _ => furnished++);
+      furnishing.Complete(planner, _ => completed++, _ => more++);
+    }), new(4, 7, 3));
+
+    // Assert: Asked once in vain; a kind is there when any set has it.
+    Assert.Equal((3, 2, 1, 3), (placed, furnished, completed, more));
+    Assert.Equal([true, true], isPlaced);
   }
 
   [Theory]
@@ -247,6 +341,7 @@ public sealed class LargeRoomFurnishingTests
     var furnishing = new LargeRoomFurnishing(plan, Place, 1);
     Assert.Throws<ArgumentNullException>(() => furnishing.Prepare(null!));
     Assert.Throws<ArgumentNullException>(() => furnishing.Place(null!, _ => { }));
-    Assert.Throws<ArgumentNullException>(() => furnishing.Complete(null!, _ => { }));
+    Assert.Throws<ArgumentNullException>(() => furnishing.IsLoose(null!));
+    Assert.Throws<ArgumentNullException>(() => furnishing.Complete(null!, _ => { }, _ => { }));
   }
 }

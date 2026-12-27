@@ -22,6 +22,9 @@ internal enum EnLargeRoomStyle : byte
 
   /// <summary>Rows of one kind of furniture each, all over the room.</summary>
   Rows,
+
+  /// <summary>Several sets of furniture, each thing anywhere in the room. For rooms too large for one set and too small for the others.</summary>
+  Loose,
 }
 
 /// <summary>
@@ -36,7 +39,10 @@ internal enum EnLargeRoomStyle : byte
 internal sealed record LargeRoomPlan(EnLargeRoomStyle Style, bool HasDividers, bool IsTurned, LilPoint Usual, long Seed)
 {
   /// <summary>Whether furniture stands all over the room.</summary>
-  public bool IsFilled => Style is EnLargeRoomStyle.Copies or EnLargeRoomStyle.Varied or EnLargeRoomStyle.Rows;
+  public bool IsFilled => Style is EnLargeRoomStyle.Copies or EnLargeRoomStyle.Varied or EnLargeRoomStyle.Rows or EnLargeRoomStyle.Loose;
+
+  /// <summary>Whether the room is so large that it may also stay empty on purpose.</summary>
+  public bool IsHuge => Style != EnLargeRoomStyle.Loose;
 
   /// <summary>Plan a room.</summary>
   /// <param name="floorCells">Cells of its floor.</param>
@@ -48,10 +54,13 @@ internal sealed record LargeRoomPlan(EnLargeRoomStyle Style, bool HasDividers, b
   public static LargeRoomPlan? Of(int floorCells, LilPoint? usual, long areaSeed, LargeRoomTuning tuning)
   {
     if (tuning is null) throw new ArgumentNullException(nameof(tuning));
-    if (usual is not { } size || floorCells < tuning.LeastCells || floorCells < tuning.UsualFloors * size.X * size.Y) return null;
+    if (usual is not { } size || floorCells <= tuning.OrdinaryFloors * size.X * size.Y) return null;
 
     var seed = SeedDerivation.Derive(areaSeed, SeedChannels.LargeRoom);
     var random = new SeededRandom(seed);
+    if (floorCells < tuning.LeastHugeCells || floorCells < tuning.HugeFloors * size.X * size.Y)
+      return new LargeRoomPlan(EnLargeRoomStyle.Loose, random.NextBool(tuning.FilledDividerChance), false, size, seed);
+
     var style = Draw(random, (EnLargeRoomStyle.Spread, tuning.SpreadWeight), (EnLargeRoomStyle.Bunched, tuning.BunchedWeight),
       (EnLargeRoomStyle.Copies, tuning.FilledWeight));
     if (style == EnLargeRoomStyle.Copies)
@@ -59,6 +68,17 @@ internal sealed record LargeRoomPlan(EnLargeRoomStyle Style, bool HasDividers, b
         (EnLargeRoomStyle.Rows, tuning.RowsWeight));
     var plan = new LargeRoomPlan(style, false, random.NextBool(0.5f), size, seed);
     return plan with { HasDividers = random.NextBool(plan.IsFilled ? tuning.FilledDividerChance : tuning.OtherDividerChance) };
+  }
+
+  /// <summary>How many sets of furniture to try when each thing may stand anywhere: one per whole usual floor.</summary>
+  /// <param name="floorCells">Cells of the room's floor.</param>
+  /// <param name="tuning">The tuning.</param>
+  /// <returns>The number, from 1 to <see cref="LargeRoomTuning.MostLooseSets"/>.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="tuning"/> is null.</exception>
+  public int LooseSets(int floorCells, LargeRoomTuning tuning)
+  {
+    if (tuning is null) throw new ArgumentNullException(nameof(tuning));
+    return Math.Clamp(floorCells / (Usual.X * Usual.Y), 1, tuning.MostLooseSets);
   }
 
   /// <summary>A random generator for one part of the work, independent of all others.</summary>
