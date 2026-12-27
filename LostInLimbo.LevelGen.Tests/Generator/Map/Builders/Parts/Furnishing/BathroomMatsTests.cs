@@ -66,7 +66,7 @@ public sealed class BathroomMatsTests
         foreach (var mat in mats)
         {
           var offset = Offset(run, toilet, mat);
-          var front = run.Map.EntityTypes[toilet.Type].BoxMax.Y;
+          var front = run.Map.EntityTypes[toilet.Type].Box.Max.Y;
           Assert.True(MathF.Abs(offset.X) < 0.06f && MathF.Abs(offset.Y - front) < Tolerance, $"{size}, seed {seed}: the mat is at {offset}.");
           Assert.Equal(toilet.Rotation, mat.Rotation);
         }
@@ -90,7 +90,7 @@ public sealed class BathroomMatsTests
         var mat = Assert.Single(run.With(BathroomMats.BathMat));
         var bath = run.With("t.tub").Concat(run.With("t.shower")).Single();
         var offset = Offset(run, bath, mat);
-        var gap = offset.Y + run.Map.EntityTypes[mat.Type].BoxMin.Y - run.Map.EntityTypes[bath.Type].BoxMax.Y;
+        var gap = offset.Y + run.Map.EntityTypes[mat.Type].Box.Min.Y - run.Map.EntityTypes[bath.Type].Box.Max.Y;
         Assert.True(MathF.Abs(offset.X) < 0.06f && gap is > 0 and < 0.1f, $"{size}, seed {seed}: the mat is at {offset}. {run.Describe()}");
       }
   }

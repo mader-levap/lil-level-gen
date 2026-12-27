@@ -78,12 +78,17 @@ internal static class MapBinaryWriter
     {
       var entry = Require(entityTypes[index], "Map.EntityTypes item");
       CheckTableId(entry.Id, index, "Map.EntityTypes");
-      WriteVector3(writer, entry.BoxMin);
-      WriteVector3(writer, entry.BoxMax);
-      WriteVector3(writer, entry.InnerMin);
-      WriteVector3(writer, entry.InnerMax);
-      WriteVector3(writer, entry.MapCollisionMin);
-      WriteVector3(writer, entry.MapCollisionMax);
+      foreach (var box in new[] { Require(entry.Box, "LilEntityType.Box"), Require(entry.InnerBox, "LilEntityType.InnerBox") })
+      {
+        WriteVector3(writer, box.Min);
+        WriteVector3(writer, box.Max);
+      }
+      WriteList(writer, Require(entry.MapCollisions, "LilEntityType.MapCollisions"), (itemWriter, collision) =>
+      {
+        Require(collision, "LilEntityType.MapCollisions item");
+        WriteVector3(itemWriter, collision.Min);
+        WriteVector3(itemWriter, collision.Max);
+      });
       WriteFlags(writer, entry.Occupancy, "LilEntityType.Occupancy");
       WriteFlags(writer, entry.RestFaces, "LilEntityType.RestFaces");
       writer.Write(entry.Key);

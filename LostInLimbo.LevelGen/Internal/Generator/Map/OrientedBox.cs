@@ -34,7 +34,7 @@ internal readonly struct OrientedBox
   /// <param name="entity">The entity; finite position and unit rotation.</param>
   /// <param name="type">Its entity type.</param>
   /// <returns>The box.</returns>
-  public static OrientedBox Of(LilEntity entity, LilEntityType type) => Of(entity, type.BoxMin, type.BoxMax);
+  public static OrientedBox Of(LilEntity entity, LilEntityType type) => Of(entity, type.Box.Min, type.Box.Max);
 
   /// <summary>The map collision box of an entity (<see cref="MapRules.MapCollisionBoxOf"/>): the space other things leave free.</summary>
   /// <param name="entity">The entity; finite position and unit rotation.</param>

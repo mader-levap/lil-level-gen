@@ -1,6 +1,7 @@
 using LostInLimbo.LevelGen.Api.Map;
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using LostInLimbo.LevelGen.Data.Config.Map.Validator;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -203,7 +204,9 @@ public sealed class TestMapsTests
     public void Walk(object value)
     {
       var type = value.GetType();
-      var baseline = Activator.CreateInstance(type);
+      // A type that needs values to be made, such as a box, is compared with one whose fields are all zero.
+      var baseline = type.IsValueType || type.GetConstructor(Type.EmptyTypes) is not null
+        ? Activator.CreateInstance(type) : RuntimeHelpers.GetUninitializedObject(type);
       foreach (var property in ReadableProperties(type))
       {
         var key = $"{type.Name}.{property.Name}";

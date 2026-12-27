@@ -64,29 +64,29 @@ internal sealed class LayoutPlace
     (Item, Wall, IsInCorner) = (item, wall, isInCorner);
     var inward = -DrawnFit.Outward(wall);
     var middle = WallFrame.Point(wall, plane, from + item.Width / 2, floor) + inward * (item.Depth / 2);
-    var localMiddle = (item.BoxMin + item.BoxMax) / 2;
+    var localMiddle = (item.Box.Min + item.Box.Max) / 2;
     Position = middle - WallFrame.Turn(wall, localMiddle with { Z = 0 });
-    var (min, max) = World(item.BoxMin, item.BoxMax);
+    var (min, max) = World(item.Box);
     Cells = CellsOf(min, max, floor);
     Anchor = new LilPoint((int)MathF.Floor(middle.X), (int)MathF.Floor(middle.Y), floor);
     Drawn = (min + ToPlane(inward) * wallDepth, max + ToPlane(inward) * wallDepth);
 
-    var (takenMin, takenMax) = World(item.MapCollisionMin, item.MapCollisionMax);
+    var (takenMin, takenMax) = World(item.MapCollision);
     _taken = (takenMin + ToPlane(inward) * wallDepth, takenMax + ToPlane(inward) * wallDepth);
 
     var front = new List<LilPoint>();
     foreach (var clearance in item.Clearances)
     {
-      var (clearMin, clearMax) = World(clearance.Min, clearance.Max);
+      var (clearMin, clearMax) = World(clearance);
       _kept.Add((clearMin, clearMax));
       foreach (var cell in CellsOf(clearMin, clearMax, floor))
         if (!front.Contains(cell)) front.Add(cell);
     }
     Front = front;
 
-    (Vector2 Min, Vector2 Max) World(Vector3 boxMin, Vector3 boxMax)
+    (Vector2 Min, Vector2 Max) World(LilLocalBox box)
     {
-      var (a, b) = (Position + WallFrame.Turn(wall, boxMin), Position + WallFrame.Turn(wall, boxMax));
+      var (a, b) = (Position + WallFrame.Turn(wall, box.Min), Position + WallFrame.Turn(wall, box.Max));
       return (Vector2.Min(ToPlane(a), ToPlane(b)), Vector2.Max(ToPlane(a), ToPlane(b)));
     }
   }

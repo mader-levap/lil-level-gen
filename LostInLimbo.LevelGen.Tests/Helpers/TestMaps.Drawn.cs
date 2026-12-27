@@ -105,7 +105,7 @@ internal static partial class TestMaps
       AddType(editor, "drawn.cabinet.wall", new Vector3(-0.3f, 0f, -0.2f), new Vector3(0.3f, 0.3f, 0.2f), EnOccupancy.Surface | EnOccupancy.Body);
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "drawn.book", BoxMin = new Vector3(-0.125f, -0.09f, 0f), BoxMax = new Vector3(0.125f, 0.09f, 0.05f), Occupancy = EnOccupancy.Body,
+        Key = "drawn.book", Box = new(new Vector3(-0.125f, -0.09f, 0f), new Vector3(0.125f, 0.09f, 0.05f)), Occupancy = EnOccupancy.Body,
         RestFaces = EnRestFaces.Bottom,
       });
       AddType(editor, "drawn.table.big", new Vector3(-0.95f, -1.25f, 0f), new Vector3(0.95f, 1.25f, TableTop), EnOccupancy.Body,
@@ -128,7 +128,7 @@ internal static partial class TestMaps
     public static ushort AddBoxType(LevelMapEditor editor) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "drawn.box", BoxMin = new Vector3(-0.3f, -0.3f, -0.2f), BoxMax = new Vector3(0.3f, 0.3f, 0.2f), Occupancy = EnOccupancy.Body,
+        Key = "drawn.box", Box = new(new Vector3(-0.3f, -0.3f, -0.2f), new Vector3(0.3f, 0.3f, 0.2f)), Occupancy = EnOccupancy.Body,
       });
 
     /// <summary>
@@ -164,13 +164,13 @@ internal static partial class TestMaps
       editor.FillFaces(Space, new LilFaceRect(EnDimension.X, thickEast ? 1 : 0, 0, 0, 3, 1), new LilFace(ThickWall, 0, 0, 0));
       var body = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "drawn.clipping", BoxMin = new Vector3(-0.45f, -0.3f, 0f), BoxMax = new Vector3(0.45f, 0.3f, 1.8f),
-        InnerMin = new Vector3(-0.15f, -0.3f, 0f), InnerMax = new Vector3(0.15f, 0.3f, 1.8f), Occupancy = EnOccupancy.Body,
+        Key = "drawn.clipping", Box = new(new Vector3(-0.45f, -0.3f, 0f), new Vector3(0.45f, 0.3f, 1.8f)),
+        InnerBox = new(new Vector3(-0.15f, -0.3f, 0f), new Vector3(0.15f, 0.3f, 1.8f)), Occupancy = EnOccupancy.Body,
       });
       var picture = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "drawn.picture.deep", BoxMin = new Vector3(-PictureHalfWidth, 0f, -PictureHalfHeight),
-        BoxMax = new Vector3(PictureHalfWidth, 0.08f, PictureHalfHeight), Occupancy = EnOccupancy.Surface,
+        Key = "drawn.picture.deep", Box = new(new Vector3(-PictureHalfWidth, 0f, -PictureHalfHeight),
+          new Vector3(PictureHalfWidth, 0.08f, PictureHalfHeight)), Occupancy = EnOccupancy.Surface,
       });
       return (editor, OnFloor(body, 0.5f, 1.5f), OnXWall(picture, thickEast ? 1 : 0, !thickEast));
     }
@@ -201,6 +201,6 @@ internal static partial class TestMaps
 
     /// <summary>Add an entity type.</summary>
     private static void AddType(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnOccupancy occupancy, LilEntitySurface[]? surfaces = null) =>
-      editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = occupancy, Surfaces = surfaces ?? [] });
+      editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(min, max), Occupancy = occupancy, Surfaces = surfaces ?? [] });
   }
 }

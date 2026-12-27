@@ -216,7 +216,7 @@ internal sealed class PlacementPlanner
   /// <summary>Size of an asset seen from above, square meters.</summary>
   private static float FloorArea(ThmAsset asset)
   {
-    var size = asset.BoxMax!.Value - asset.BoxMin!.Value;
+    var size = asset.Box!.Max - asset.Box.Min;
     return size.X * size.Y;
   }
 
@@ -372,7 +372,7 @@ internal sealed class PlacementPlanner
   {
     const float epsilon = MapTolerances.PositionEpsilon;
     var along = WallFrame.Along(wall);
-    var (a, b) = (pivot + WallFrame.Turn(wall, asset.BoxMin!.Value), pivot + WallFrame.Turn(wall, asset.BoxMax!.Value));
+    var (a, b) = (pivot + WallFrame.Turn(wall, asset.Box!.Min), pivot + WallFrame.Turn(wall, asset.Box!.Max));
     var (min, max) = (Vector3.Min(a, b), Vector3.Max(a, b));
     for (var z = (int)MathF.Floor(min.Z + epsilon); z < max.Z - epsilon; z++)
       for (var u = (int)MathF.Floor(DrawnFit.Get(min, along) + epsilon); u < DrawnFit.Get(max, along) - epsilon; u++)

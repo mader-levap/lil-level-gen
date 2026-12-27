@@ -213,7 +213,7 @@ What a `LilPiece` carries, and what the editor has to look up in the map:
 
 Every key the placeholder room produces, and what the editor draws for it. For now we use **debug boxes** (with tab) of various size and color. The advanced realizer draws the wall, slab and filler rows differently: one flat rectangle per side that isn't hidden, with its finish's pattern tinted in the finish's colour. All other rows hold for both realizers.
 
-An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`BoxMin`..`BoxMax` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
+An entity piece carries the entity type's key, the entity's position (moved off the boundaries it rests on, see `UNDERTAKING_02.md` Part C) and its rotation, at scale 1. Its box is the type's local box (`Box` in `map.EntityTypes`, found by key), relative to the piece position, which is the entity's pivot.
 
 | Key | Source | Mesh | Material | Extra |
 |---|---|---|---|---|

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Data.Edit.Map;
 
@@ -18,36 +18,24 @@ public sealed record LilEntityTypeSpec
   /// <summary>Semantic key, e.g. "ent.lamp.standing"; non-empty.</summary>
   public string Key { get; init; } = "";
 
-  /// <summary>Minimum corner of the local box, meters, relative to the pivot; finite and within the coordinate limits.</summary>
-  public Vector3 BoxMin { get; init; }
+  /// <summary>
+  /// The local box, meters, relative to the pivot; not null. Its corners are finite and within the coordinate limits, and its max is
+  /// at least its min on every axis (greater on every axis for <see cref="EnOccupancy.Body"/>).
+  /// </summary>
+  public LilLocalBox Box { get; init; } = LilLocalBox.Zero;
 
   /// <summary>
-  /// Maximum corner of the local box, meters, relative to the pivot; finite, within the coordinate limits and
-  /// at least <see cref="BoxMin"/> on every axis (greater on every axis for <see cref="EnOccupancy.Body"/>).
+  /// The inner box (how far the drawn box may clip into walls and slabs), meters, relative to the pivot; corners finite, min at most
+  /// max on every axis, within <see cref="Box"/>. Null means the box itself: the type doesn't clip.
   /// </summary>
-  public Vector3 BoxMax { get; init; }
+  public LilLocalBox? InnerBox { get; init; }
 
   /// <summary>
-  /// Minimum corner of the inner box (how far the drawn box may clip into walls and slabs), meters, relative to the
-  /// pivot; finite, at most <see cref="InnerMax"/> on every axis and within the box. Null means <see cref="BoxMin"/>:
-  /// the type doesn't clip.
+  /// The space other things leave free, meters, relative to the pivot; not null. Empty means <see cref="Box"/>. At most one entry,
+  /// with finite corners, holding the box and reaching at most 1 m past it on each side. Only for placing things in the map, not the
+  /// collision of the model.
   /// </summary>
-  public Vector3? InnerMin { get; init; }
-
-  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means <see cref="BoxMax"/>.</summary>
-  public Vector3? InnerMax { get; init; }
-
-  /// <summary>
-  /// Minimum corner of the map collision box (the space other things leave free), meters, relative to the pivot; finite, at most
-  /// <see cref="BoxMin"/> and at most 1 m below it on every axis. Null means <see cref="BoxMin"/>. Only for placing things in the
-  /// map, not the collision of the model.
-  /// </summary>
-  public Vector3? MapCollisionMin { get; init; }
-
-  /// <summary>
-  /// Maximum corner of the map collision box (see <see cref="MapCollisionMin"/>); at least <see cref="BoxMax"/>, which null means.
-  /// </summary>
-  public Vector3? MapCollisionMax { get; init; }
+  public IReadOnlyList<LilMapCollision> MapCollisions { get; init; } = [];
 
   /// <summary>Slots the entity claims; only defined flags.</summary>
   public EnOccupancy Occupancy { get; init; }

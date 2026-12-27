@@ -101,7 +101,7 @@ internal sealed class ThemeSelector
   /// <summary>Whether an asset has the asked kind and fits the place; the query is checked.</summary>
   private bool IsFitting(ThmAsset asset, ThmQuery query) =>
     asset.Kind == query.Kind
-    && (query.MaxBox is not { } room || (asset.BoxMin is { } min && asset.BoxMax is { } max && IsWithin(max - min, room)))
+    && (query.MaxBox is not { } room || (asset.Box is { } box && IsWithin(box.Max - box.Min, room)))
     && (query.OpeningSlot is not { } slot || OpeningFit.Fits(_resolver.Catalog.Assets.Assets, asset, slot))
     && (query.Dresses is not { } opening || (asset.Fits is { } fits && fits.Dresses.Contains(opening)));
 

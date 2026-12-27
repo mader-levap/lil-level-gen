@@ -108,8 +108,8 @@ public sealed class HomeCatalogTests
       var points = TopDownShapes.Parse(asset.TopDown!).SelectMany(shape => shape).ToList();
 
       // Assert: They don't reach out of the box.
-      Assert.True(asset.BoxMin is not null && asset.BoxMax is not null, $"{key} has a shape but no box.");
-      var (min, max) = (asset.BoxMin.Value, asset.BoxMax.Value);
+      Assert.True(asset.Box is not null, $"{key} has a shape but no box.");
+      var (min, max) = asset.Box;
       Assert.True(points.All(point => point.X >= min.X - tolerance && point.X <= max.X + tolerance && point.Y >= min.Y - tolerance
         && point.Y <= max.Y + tolerance), $"The shape of {key} reaches out of its box.");
     }

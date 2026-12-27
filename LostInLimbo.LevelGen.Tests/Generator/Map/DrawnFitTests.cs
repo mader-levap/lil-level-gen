@@ -265,7 +265,7 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(1);
       var tall = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.tall", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.9f), Occupancy = EnOccupancy.Body,
+        Key = "test.tall", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.9f)), Occupancy = EnOccupancy.Body,
       });
       var body = Detached(tall, new Vector3(1.5f, 1.5f, mount == EnMount.Floor ? 0f : 0.1f), new LilPoint(1, 1, 0), mount);
 
@@ -330,12 +330,12 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(1);
       var tall = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.tall", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.8f), Occupancy = EnOccupancy.Body,
+        Key = "test.tall", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.8f)), Occupancy = EnOccupancy.Body,
       });
       var clipping = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.tall.clip", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.8f),
-        InnerMin = new Vector3(-0.3f, -0.3f, 0f), InnerMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+        Key = "test.tall.clip", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.8f)),
+        InnerBox = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.6f)), Occupancy = EnOccupancy.Body,
       });
 
       // Act: Fit both bodies.
@@ -384,8 +384,8 @@ public sealed class DrawnFitTests
       var editor = CreateEditor(3);
       var clipping = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.crate.clip", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f),
-        InnerMin = new Vector3(-0.3f, -0.3f, 0f), InnerMax = new Vector3(0.3f, 0.3f, 1f), Occupancy = EnOccupancy.Body,
+        Key = "test.crate.clip", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)),
+        InnerBox = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 1f)), Occupancy = EnOccupancy.Body,
       });
       var prop = Detached(clipping, new Vector3(1.5f, 0.5f, 0f), new LilPoint(1, 0, 0), EnMount.Floor);
 
@@ -473,7 +473,7 @@ public sealed class DrawnFitTests
       }
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "picture", BoxMin = new Vector3(-HalfWidth, 0f, -HalfHeight), BoxMax = new Vector3(HalfWidth, 0.02f, HalfHeight), Occupancy = EnOccupancy.Surface,
+        Key = "picture", Box = new(new Vector3(-HalfWidth, 0f, -HalfHeight), new Vector3(HalfWidth, 0.02f, HalfHeight)), Occupancy = EnOccupancy.Surface,
       });
       return editor;
     }
@@ -507,8 +507,8 @@ public sealed class DrawnFitTests
       var (half, inner) = (size / 2, size / 2 - margin);
       return editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = $"carpet.{size}.{margin}", BoxMin = new Vector3(-half, -half, 0f), BoxMax = new Vector3(half, half, 0.01f),
-        InnerMin = new Vector3(-inner, -inner, 0f), InnerMax = new Vector3(inner, inner, 0.01f), Occupancy = EnOccupancy.Surface,
+        Key = $"carpet.{size}.{margin}", Box = new(new Vector3(-half, -half, 0f), new Vector3(half, half, 0.01f)),
+        InnerBox = new(new Vector3(-inner, -inner, 0f), new Vector3(inner, inner, 0.01f)), Occupancy = EnOccupancy.Surface,
       });
     }
 
@@ -641,7 +641,7 @@ public sealed class DrawnFitTests
       var carpet = AddCarpet(editor, 2f, 0.25f);
       var body = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "body", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+        Key = "body", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.6f)), Occupancy = EnOccupancy.Body,
       });
 
       // Act: Fit the carpet and the cube.
@@ -737,7 +737,7 @@ public sealed class DrawnFitTests
       var editor = Room(0.5f);
       var decal = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "decal", BoxMin = new Vector3(-0.25f, -0.25f, 0f), BoxMax = new Vector3(0.25f, 0.25f, 0f), Occupancy = EnOccupancy.Surface,
+        Key = "decal", Box = new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0f)), Occupancy = EnOccupancy.Surface,
       });
 
       // Act: Fit the decal.
@@ -806,7 +806,7 @@ public sealed class DrawnFitTests
       var editor = Room(0.5f);
       var marker = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "marker", BoxMin = new Vector3(-HalfWidth, 0f, -HalfHeight), BoxMax = new Vector3(HalfWidth, 0.02f, HalfHeight),
+        Key = "marker", Box = new(new Vector3(-HalfWidth, 0f, -HalfHeight), new Vector3(HalfWidth, 0.02f, HalfHeight)),
       });
       var corner = new Vector3(HalfWidth, 0f, 1.5f);
 

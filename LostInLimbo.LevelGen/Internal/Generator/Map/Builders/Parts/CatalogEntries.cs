@@ -30,12 +30,9 @@ internal static class CatalogEntries
     return editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = KeyTable.SpellingIn(catalog.Assets.Assets, key),
-      BoxMin = asset.BoxMin!.Value, // a checked catalog has both corners of every entity's box
-      BoxMax = asset.BoxMax!.Value,
-      InnerMin = asset.InnerMin,
-      InnerMax = asset.InnerMax,
-      MapCollisionMin = asset.MapCollisionMin,
-      MapCollisionMax = asset.MapCollisionMax,
+      Box = asset.Box!, // a checked catalog has one for every entity
+      InnerBox = asset.InnerBox,
+      MapCollisions = asset.MapCollisions,
       Occupancy = asset.Occupancy,
       Surfaces = asset.Surfaces.Select(surface => new LilEntitySurface(surface.Min, surface.Max, surface.Face)).ToArray(),
       RestFaces = AssetRules.RestFacesOf(asset),

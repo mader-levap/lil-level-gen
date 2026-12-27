@@ -245,7 +245,7 @@ internal static class PlaceholderFurnishing
   private static LilEntityTypeSpec ClimbClearance(string key, int length) => new()
   {
     Key = DebugKeys.EntityPrefix + key, Occupancy = EnOccupancy.Body,
-    BoxMin = new Vector3(-HalfCell, -length / 2f, 0), BoxMax = new Vector3(HalfCell, length / 2f, MapBuilderPlaceholder.InsideHeight - ClearanceInset),
+    Box = new(new Vector3(-HalfCell, -length / 2f, 0), new Vector3(HalfCell, length / 2f, MapBuilderPlaceholder.InsideHeight - ClearanceInset)),
   };
 
   #endregion
@@ -267,7 +267,7 @@ internal static class PlaceholderFurnishing
   /// <returns>Its floor area, in cells.</returns>
   internal static int FloorArea(LilEntityType item)
   {
-    var size = item.BoxMax - item.BoxMin;
+    var size = item.Box.Max - item.Box.Min;
     return CellsSpanned(size.X) * CellsSpanned(size.Y);
   }
 
@@ -660,7 +660,7 @@ internal static class PlaceholderFurnishing
       var twist = Random.NextFloat(-MaxSurfaceItemTwist, MaxSurfaceItemTwist);
       var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, quarter + twist);
       var relative = Quaternion.Concatenate(StackingRules.RestRotation(face), turn); // rest face down, then the turn
-      var (min, max) = StackingRules.TurnedBounds(type.BoxMin, type.BoxMax, relative);
+      var (min, max) = StackingRules.TurnedBounds(type.Box.Min, type.Box.Max, relative);
       var (surfaceMin, surfaceMax) = SupportFrame.SurfaceBounds(surface);
       // Open surfaces: the box may reach past each edge by the share that may overhang (the rule decides per spot).
       var overhang = surface.IsOpenAbove ? 1f - StackingRules.MinContactFraction : 0f;
@@ -704,7 +704,7 @@ internal static class PlaceholderFurnishing
     {
       var quarter = Random.NextInt(4);
       var type = TypeOf(item);
-      var size = type.BoxMax - type.BoxMin;
+      var size = type.Box.Max - type.Box.Min;
       var (spanX, spanY) = quarter % 2 == 0
         ? (CellsSpanned(size.X), CellsSpanned(size.Y))
         : (CellsSpanned(size.Y), CellsSpanned(size.X));
@@ -723,7 +723,7 @@ internal static class PlaceholderFurnishing
       var column = _columns[Random.NextInt(_columns.Count)];
       var cell = CellBeside(column, Room.Min.Z);
       var type = TypeOf(item);
-      var halfDepth = (type.BoxMax.Y - type.BoxMin.Y) / 2;
+      var halfDepth = (type.Box.Max.Y - type.Box.Min.Y) / 2;
       return Spec(item, OnWall(column, cell.Z) + InwardNormal(column.Wall) * halfDepth, cell, EnMount.Floor, FacingRoom(column.Wall));
     }
 
@@ -742,7 +742,7 @@ internal static class PlaceholderFurnishing
       if (item.SlidesAlongWall)
       {
         var type = TypeOf(item);
-        var width = type.BoxMax.X - type.BoxMin.X;
+        var width = type.Box.Max.X - type.Box.Min.X;
         var reach = (1f - StackingRules.MinContactFraction) * width;
         var along = column.U - reach + width / 2 + Random.NextFloat(0f, 1f - width + 2 * reach);
         position = column.Wall.Axis == EnDimension.X ? position with { Y = along } : position with { X = along };

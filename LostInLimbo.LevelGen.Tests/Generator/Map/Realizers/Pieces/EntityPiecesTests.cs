@@ -146,7 +146,7 @@ public sealed class EntityPiecesTests
     {
       var piece = PieceOf(map, EnPieceSource.Entity, entityId);
       var type = map.EntityTypes[map.Entities[entityId - 1].Type];
-      return (piece.Position + type.BoxMin, piece.Position + type.BoxMax);
+      return (piece.Position + type.Box.Min, piece.Position + type.Box.Max);
     }
 
     [Fact]
@@ -232,7 +232,7 @@ public sealed class EntityPiecesTests
       var plan = new ThemePlan(Catalog(scope));
       var type = plan.Editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = key, BoxMin = new(-0.2f, -0.2f, 0), BoxMax = new(0.2f, 0.2f, 0.9f), Occupancy = EnOccupancy.Body,
+        Key = key, Box = new(new(-0.2f, -0.2f, 0), new(0.2f, 0.2f, 0.9f)), Occupancy = EnOccupancy.Body,
       });
       for (var room = 0; room < Rooms; room++)
       {

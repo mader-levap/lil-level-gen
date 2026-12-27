@@ -27,7 +27,7 @@ public sealed class EntityFootprintTests
 
   /// <summary>Entity type with a local box.</summary>
   private static LilEntityType Type(Vector3 min, Vector3 max, EnOccupancy occupancy) =>
-    new() { Id = 1, Key = 1, BoxMin = min, BoxMax = max, Occupancy = occupancy };
+    new() { Id = 1, Key = 1, Box = new(min, max), Occupancy = occupancy };
 
   /// <summary>Cell box from min corner and size.</summary>
   private static LilBox Cells(int x, int y, int z, int sizeX = 1, int sizeY = 1, int sizeZ = 1) =>

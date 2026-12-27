@@ -176,7 +176,7 @@ internal static class BathroomFixtures
     if (!planner.Random.NextBool(MathF.Min(chance, planner.Tuning.MostLargeMirrorChance))) return null;
     var spots = planner.ShuffledWideWallSpots();
     foreach (var mirror in planner.FirstDrawn(candidates))
-      if (planner.HangAtFirst([mirror], spots, LargeMirrorBottom - mirror.Entry.BoxMin!.Value.Z) is { } id) return id;
+      if (planner.HangAtFirst([mirror], spots, LargeMirrorBottom - mirror.Entry.Box!.Min.Z) is { } id) return id;
     return null;
   }
 
@@ -190,10 +190,10 @@ internal static class BathroomFixtures
     {
       if (planner.WallBehind(toilet) is not { } wall || planner.Choose([PaperHolder]) is not [var holder, ..]) continue;
       var root = DrawnFit.Of(planner.Context.Map, toilet).Shift + toilet.Position;
-      var width = holder.Entry.BoxMax!.Value.X - holder.Entry.BoxMin!.Value.X;
+      var width = holder.Entry.Box!.Max.X - holder.Entry.Box.Min.X;
       var middle = DrawnFit.Get(root, WallFrame.Along(wall));
-      var beside = (asset.BoxMax!.Value.X - asset.BoxMin!.Value.X + width) / 2 + PaperGap;
-      var front = root + WallFrame.Turn(wall, new Vector3(0, asset.BoxMax.Value.Y + width / 2 + PaperGap, 0));
+      var beside = (asset.Box!.Max.X - asset.Box.Min.X + width) / 2 + PaperGap;
+      var front = root + WallFrame.Turn(wall, new Vector3(0, asset.Box.Max.Y + width / 2 + PaperGap, 0));
       List<WallSpot> spots = [new(wall, toilet.Anchor, middle - beside), new(wall, toilet.Anchor, middle + beside)];
       foreach (var side in WallFrame.Walls)
         if (WallFrame.Along(side) != WallFrame.Along(wall) && planner.Room.WallDepth(toilet.Anchor, side) is not null)

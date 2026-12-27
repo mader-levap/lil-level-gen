@@ -110,8 +110,8 @@ internal sealed class OpeningPieces
 
     var asset = drawn.Asset!; // a fitting one exists
     var (isWide, isHigh) = ((asset.Stretch & EnThmAxes.X) != 0, (asset.Stretch & EnThmAxes.Z) != 0);
-    var size = asset is { BoxMin: { } min, BoxMax: { } max } ? max - min : Vector3.One;
-    var low = asset.BoxMin ?? Vector3.Zero;
+    var box = asset.Box ?? UnitBox;
+    var (size, low) = (box.Max - box.Min, box.Min);
     var scale = new Vector3(isWide ? layout.Clear.SizeU / size.X : 1f, 1f, isHigh ? layout.Clear.SizeV / size.Z : 1f);
     // Along a stretched axis its box starts at the clear area's edge, wherever the pivot is.
     var anchor = asset.Anchor ?? new Vector2(0.5f, 0.5f);
@@ -120,6 +120,9 @@ internal sealed class OpeningPieces
     return new PieceData(drawn.KeyId, PieceVariants.Shared(asset, look), layout.PositionAt(n, isTurned, share),
       PanelFrame.Rotation(layout.Normal, isTurned), scale, default);
   }
+
+  /// <summary>The box of a dressing that has none.</summary>
+  private static readonly LilLocalBox UnitBox = new(Vector3.Zero, Vector3.One);
 
   /// <summary>Whether an asset can dress an opening of a kind.</summary>
   private static bool IsFitting(PieceAsset asset, EnOpeningKind kind) =>

@@ -321,7 +321,7 @@ Both tests pin today's behaviour; C1 turns them into refusals.
 Clipping into level geometry (walls, slabs) is acceptable. Clipping into other drawn things, or through a wall so it shows on the far side, never is. When even the inner box can't fit, the thing is refused.
 
 **Data.**
-- `LilEntityType` gains `InnerMin`, `InnerMax` (`Vector3`, local frame, metres). In `LilEntityTypeSpec` they are nullable; omitted means equal to the box, so nothing clips unless a type opts in. The type always stores both: a spec without them stores the box itself. `MapEntityTypeBoxInvalid` gains: finite, min ≤ max, inside the outer box; entry 0 all zero.
+- `LilEntityType` gains `InnerMin`, `InnerMax` (`Vector3`, local frame, metres; one `InnerBox` since 2026-12-27). In `LilEntityTypeSpec` they are nullable; omitted means equal to the box, so nothing clips unless a type opts in. The type always stores both: a spec without them stores the box itself. `MapEntityTypeBoxInvalid` gains: finite, min ≤ max, inside the outer box; entry 0 all zero.
 - `LilFeature` gains the same two fields (user decision: more kinds of feature will come), relative to the box's minimum corner in world axes, since a feature's box is axis-aligned and unrotated. So a builder sets them per `Direction` (across a flight heading N is along X, heading E along Y). Its outer box is its box (until M1, which gives it one of its own). Nullable in `LilFeatureSpec`, omitted meaning the whole box. Extents on axes a kind doesn't fit are ignored. A new `MapFeatureInnerInvalid`: non-finite, min > max, or outside `[0, box size]`.
 - Both are carried by the binary format and `WorldCopy`.
 

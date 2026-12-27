@@ -28,7 +28,7 @@ public sealed class LevelMapEditorDrawnFitTests
   /// <summary>Add a 1 × 1 m rug type, 0.01 m thick, that may not clip into walls.</summary>
   private static ushort AddRug(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
   {
-    Key = "test.rug", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0.01f), Occupancy = EnOccupancy.Surface,
+    Key = "test.rug", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0.01f)), Occupancy = EnOccupancy.Surface,
   });
 
   /// <summary>The face subject of an issue (its last subject).</summary>
@@ -90,7 +90,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var half = new Vector3(axis == EnDimension.X ? 0.5f : 0.4f, axis == EnDimension.Y ? 0.5f : 0.4f, 0f);
       var body = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.across", BoxMin = -half, BoxMax = half with { Z = axis == EnDimension.Z ? 1.8f : 0.5f }, Occupancy = EnOccupancy.Body,
+        Key = "test.across", Box = new(-half, half with { Z = axis == EnDimension.Z ? 1.8f : 0.5f }), Occupancy = EnOccupancy.Body,
       });
       AddWall(editor, new LilFaceRect(axis, 1, 0, 0, 1, 1));
       AddWall(editor, new LilFaceRect(axis, 1, 2, 0, 1, 1));
@@ -124,7 +124,7 @@ public sealed class LevelMapEditorDrawnFitTests
       };
       var body = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.across", BoxMin = -half, BoxMax = half with { Z = axis == EnDimension.Z ? 1.5f : 0.5f }, Occupancy = EnOccupancy.Body,
+        Key = "test.across", Box = new(-half, half with { Z = axis == EnDimension.Z ? 1.5f : 0.5f }), Occupancy = EnOccupancy.Body,
       });
       var (spec, spill, after) = axis switch
       {
@@ -217,7 +217,7 @@ public sealed class LevelMapEditorDrawnFitTests
     /// <summary>Add a body type standing on its pivot.</summary>
     private static ushort AddBox(LevelMapEditor editor, float width, float height) => editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.box", BoxMin = new Vector3(-width / 2, -width / 2, 0f), BoxMax = new Vector3(width / 2, width / 2, height), Occupancy = EnOccupancy.Body,
+      Key = "test.box", Box = new(new Vector3(-width / 2, -width / 2, 0f), new Vector3(width / 2, width / 2, height)), Occupancy = EnOccupancy.Body,
       RestFaces = EnRestFaces.Bottom,
     });
 
@@ -374,7 +374,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var editor = CreateEditor(3);
       var wide = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.wide", BoxMin = new Vector3(-0.59f, -0.3f, 0f), BoxMax = new Vector3(0.59f, 0.3f, 0.5f), Occupancy = EnOccupancy.Body,
+        Key = "test.wide", Box = new(new Vector3(-0.59f, -0.3f, 0f), new Vector3(0.59f, 0.3f, 0.5f)), Occupancy = EnOccupancy.Body,
       });
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(0, 0, 0, 0));
 
@@ -394,7 +394,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var editor = CreateEditor(3);
       var plank = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.plank", BoxMin = new Vector3(-1.7f, -0.1f, 0f), BoxMax = new Vector3(1.7f, 0.1f, 0.3f), Occupancy = EnOccupancy.Body,
+        Key = "test.plank", Box = new(new Vector3(-1.7f, -0.1f, 0f), new Vector3(1.7f, 0.1f, 0.3f)), Occupancy = EnOccupancy.Body,
       });
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 0, 0, 3, 3), new LilFace(0, 0, 0, 0));
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(Slab, 0, 0, 0));
@@ -424,8 +424,8 @@ public sealed class LevelMapEditorDrawnFitTests
       var isAcrossX = axis == EnDimension.X;
       var cupboard = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.cupboard", BoxMin = isAcrossX ? new Vector3(0f, -0.2f, -0.8f) : new Vector3(-0.2f, 0f, -0.8f),
-        BoxMax = isAcrossX ? new Vector3(0.1f, 0.2f, 0.8f) : new Vector3(0.2f, 0.1f, 0.8f), Occupancy = EnOccupancy.Body,
+        Key = "test.cupboard", Box = new(isAcrossX ? new Vector3(0f, -0.2f, -0.8f) : new Vector3(-0.2f, 0f, -0.8f),
+          isAcrossX ? new Vector3(0.1f, 0.2f, 0.8f) : new Vector3(0.2f, 0.1f, 0.8f)), Occupancy = EnOccupancy.Body,
       });
 
       // Act: Ask about the cupboard.
@@ -444,7 +444,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var editor = CreateEditor(1);
       var post = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.post", BoxMin = new Vector3(-0.2f, -0.2f, 0f), BoxMax = new Vector3(0.2f, 0.2f, 1f), Occupancy = EnOccupancy.Surface,
+        Key = "test.post", Box = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 1f)), Occupancy = EnOccupancy.Surface,
       });
 
       // Act: Ask about the item in the middle of the storey.
@@ -491,7 +491,7 @@ public sealed class LevelMapEditorDrawnFitTests
       var before = editor.FindEntityConflicts(spec);
       var cell = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.Body,
+        Key = "test.reserve", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)), Occupancy = EnOccupancy.Body,
       });
       var reserve = editor.AddEntity(Grid(cell, new Vector3(1.5f, 1.5f, 0f), new LilPoint(1, 1, 0)) with { Kind = EnEntityKind.Reserve });
 

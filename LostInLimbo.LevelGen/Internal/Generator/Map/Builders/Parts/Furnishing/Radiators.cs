@@ -48,7 +48,7 @@ internal static class Radiators
     {
       foreach (var radiator in radiators)
       {
-        var height = RadiatorGap + (radiator.Entry.BoxMax!.Value.Z - radiator.Entry.BoxMin!.Value.Z) / 2;
+        var height = RadiatorGap + (radiator.Entry.Box!.Max.Z - radiator.Entry.Box.Min.Z) / 2;
         var id = index < windows.Count ? planner.HangAtFirst([radiator], [windows[index]], height) : null;
         id ??= planner.HangAtFirst([radiator], others.Value, height);
         if (id is null) continue;
@@ -78,7 +78,7 @@ internal static class Radiators
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var spots = planner.ShuffledWallSpots();
     foreach (var asset in planner.Choose([role]))
-      if (planner.HangAtFirst([asset], spots, bottom + (asset.Entry.BoxMax!.Value.Z - asset.Entry.BoxMin!.Value.Z) / 2) is { } id) return id;
+      if (planner.HangAtFirst([asset], spots, bottom + (asset.Entry.Box!.Max.Z - asset.Entry.Box.Min.Z) / 2) is { } id) return id;
     return null;
   }
 

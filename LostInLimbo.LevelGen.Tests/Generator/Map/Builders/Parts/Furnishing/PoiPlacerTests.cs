@@ -233,7 +233,7 @@ public sealed class PoiPlacerTests
     // Arrange: A small exit that could stand on furniture.
     var catalog = ChangedHome.Change("g.poi.exit", asset => asset with
     {
-      BoxMin = new(-0.15f, -0.15f, 0), BoxMax = new(0.15f, 0.15f, 0.3f), RestFaces = EnRestFaces.Bottom,
+      Box = new(new(-0.15f, -0.15f, 0), new(0.15f, 0.15f, 0.3f)), RestFaces = EnRestFaces.Bottom,
     });
     for (var seed = 0; seed < Seeds; seed++)
     {

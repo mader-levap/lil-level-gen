@@ -209,7 +209,7 @@ internal static class StackingRules
     var cap = SupportFrame.CompartmentCap(map, support, up);
     if (float.IsPositiveInfinity(cap)) return null;
     var top = float.NegativeInfinity;
-    foreach (var corner in Corners(type.BoxMin, type.BoxMax))
+    foreach (var corner in Corners(type.Box.Min, type.Box.Max))
       top = MathF.Max(top, Vector3.Dot(Vector3.Transform(corner, entity.Rotation) + entity.Position, up));
     return top <= cap + MapTolerances.PositionEpsilon ? null
       : Invariant($"its top rises {top - cap:0.###} m above a compartment a support below it stands in");
@@ -235,7 +235,7 @@ internal static class StackingRules
     var toFrame = Quaternion.Inverse(SupportFrame.Frame(support, face));
     var min = new Vector3(float.PositiveInfinity);
     var max = new Vector3(float.NegativeInfinity);
-    foreach (var corner in Corners(type.BoxMin, type.BoxMax))
+    foreach (var corner in Corners(type.Box.Min, type.Box.Max))
     {
       var local = Vector3.Transform(Vector3.Transform(corner, entity.Rotation) + entity.Position - support.Position, toFrame);
       min = Vector3.Min(min, local);
@@ -393,7 +393,7 @@ internal static class StackingRules
       if (z < lowestZ) (lowest, lowestZ) = (candidate, z);
     }
 
-    var (boxMin, boxMax) = (type.BoxMin, type.BoxMax);
+    var (boxMin, boxMax) = type.Box;
     var normal = lowest.Normal;
     // The face's plane on its axis, then its rectangle walked around on the other two axes.
     var axis = normal.X != 0 ? 0 : normal.Y != 0 ? 1 : 2;
@@ -465,7 +465,7 @@ internal static class StackingRules
   /// <param name="type">The entity type.</param>
   /// <param name="rotation">The rotation.</param>
   /// <returns>Minimum and maximum corner, meters, relative to the pivot.</returns>
-  public static (Vector3 Min, Vector3 Max) TurnedBounds(LilEntityType type, Quaternion rotation) => TurnedBounds(type.BoxMin, type.BoxMax, rotation);
+  public static (Vector3 Min, Vector3 Max) TurnedBounds(LilEntityType type, Quaternion rotation) => TurnedBounds(type.Box.Min, type.Box.Max, rotation);
 
   /// <summary>Bounds of a local box turned by a rotation about its pivot (no move).</summary>
   /// <param name="boxMin">Minimum corner of the box, meters, relative to the pivot.</param>

@@ -305,7 +305,7 @@ public sealed class MapRulesTests
     {
       // Arrange: A map with one usable type (index 1), and an entity of the "none" type or one past the table, inside its anchor cell.
       var map = new LilMap();
-      map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 1, BoxMax = Vector3.One, Occupancy = EnOccupancy.Body });
+      map.EntityTypes.Add(new LilEntityType { Id = 1, Key = 1, Box = new(Vector3.Zero, Vector3.One), Occupancy = EnOccupancy.Body });
       var entity = new LilEntity { Id = 2, Type = type, SpaceId = 1, Position = new Vector3(0.5f), Rotation = Quaternion.Identity };
 
       // Act: Placed on the grid, and carried by entity 1.

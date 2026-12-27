@@ -127,7 +127,7 @@ internal static partial class TestMaps
       // A flat surface-only entity type with an asymmetric box, so the table carries every field kind.
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "decal.stain", BoxMin = new Vector3(-0.5f, -0.25f, 0f), BoxMax = new Vector3(0.5f, 0.75f, 0f), Occupancy = EnOccupancy.Surface,
+        Key = "decal.stain", Box = new(new Vector3(-0.5f, -0.25f, 0f), new Vector3(0.5f, 0.75f, 0f)), Occupancy = EnOccupancy.Surface,
       });
       editor.FillCells(MainSpace, Box(-18, -2, -3, 3, 1, -1), LilCell.Solid(1));
       editor.FillFaces(MainSpace, new LilFaceRect(EnDimension.Z, 0, -18, -2, 22, 4), new LilFace(slab, 0, plaster, 0));
@@ -197,9 +197,9 @@ internal static partial class TestMaps
       editor.AddLink(new LilObjectLinkSpec { Kind = EnObjectLinkKind.Bound, A = LilMapObjectRef.Entity(1), B = LilMapObjectRef.Entity(bed) });
       var cup = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "prop.cup", BoxMin = new Vector3(-0.05f, -0.05f, 0f), BoxMax = new Vector3(0.05f, 0.05f, 0.1f), Occupancy = EnOccupancy.Body,
-        InnerMin = new Vector3(-0.04f, -0.04f, 0f), InnerMax = new Vector3(0.04f, 0.04f, 0.1f),
-        MapCollisionMin = new Vector3(-0.05f, -0.06f, 0f), MapCollisionMax = new Vector3(0.07f, 0.05f, 0.15f),
+        Key = "prop.cup", Box = new(new Vector3(-0.05f, -0.05f, 0f), new Vector3(0.05f, 0.05f, 0.1f)), Occupancy = EnOccupancy.Body,
+        InnerBox = new(new Vector3(-0.04f, -0.04f, 0f), new Vector3(0.04f, 0.04f, 0.1f)),
+        MapCollisions = [new(new Vector3(-0.05f, -0.06f, 0f), new Vector3(0.07f, 0.05f, 0.15f))],
         RestFaces = EnRestFaces.Bottom | EnRestFaces.Top,
       });
       editor.AddEntity(new LilEntitySpec
@@ -213,7 +213,7 @@ internal static partial class TestMaps
     private static ushort BedType(LevelMapEditor editor) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "prop.bed", BoxMin = DefaultEntityBox.Min, BoxMax = DefaultEntityBox.Max, Occupancy = EnOccupancy.Body,
+        Key = "prop.bed", Box = new(DefaultEntityBox.Min, DefaultEntityBox.Max), Occupancy = EnOccupancy.Body,
         Surfaces = [new LilEntitySurface(new Vector3(-0.25f, -0.25f, 0.5f), new Vector3(0.25f, 0.25f, 0.5f))],
       });
 

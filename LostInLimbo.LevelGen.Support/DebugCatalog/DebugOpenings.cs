@@ -80,13 +80,13 @@ internal static class DebugOpenings
     yield return new(DebugKeys.Curtain, new ThmAsset
     {
       Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Stretch = EnThmAxes.X | EnThmAxes.Z,
-      BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, DressingDepth, 1f),
+      Box = new(Vector3.Zero, new Vector3(1f, DressingDepth, 1f)),
       Fits = new ThmFits { Dresses = [EnOpeningKind.Window] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Curtain),
     });
     yield return new(DebugKeys.Lock, new ThmAsset
     {
       Kind = EnThmAssetKind.Dressing, Tags = [DebugKeys.OriginTag], Anchor = new Vector2(0.5f, 0.5f),
-      BoxMin = new Vector3(-LockSize / 2, 0f, -LockSize / 2), BoxMax = new Vector3(LockSize / 2, DressingDepth, LockSize / 2),
+      Box = new(new Vector3(-LockSize / 2, 0f, -LockSize / 2), new Vector3(LockSize / 2, DressingDepth, LockSize / 2)),
       Fits = new ThmFits { Dresses = [EnOpeningKind.Doorway, EnOpeningKind.Hatch] }, MaterialSlots = DebugMaterials.Fixed(DebugMaterials.Lock),
     });
   }
@@ -119,7 +119,7 @@ internal static class DebugOpenings
     const float front = FrameProtrusion - DoorLeafSetback;
     return Part(DoorLeafDepth, EnThmAxes.None) with
     {
-      BoxMin = new Vector3(0f, front - DoorLeafDepth, 0f), BoxMax = new Vector3(DoorClearWidth, front, DoorClearHeight),
+      Box = new(new Vector3(0f, front - DoorLeafDepth, 0f), new Vector3(DoorClearWidth, front, DoorClearHeight)),
     };
   }
 

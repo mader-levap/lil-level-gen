@@ -74,7 +74,7 @@ internal static partial class TestMaps
   /// <param name="key">Semantic key, e.g. "prop.crate".</param>
   /// <returns>Its index in the entity type table.</returns>
   public static ushort EntityType(LevelMapEditor editor, string key) =>
-    editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = DefaultEntityBox.Min, BoxMax = DefaultEntityBox.Max, Occupancy = EnOccupancy.Body });
+    editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(DefaultEntityBox.Min, DefaultEntityBox.Max), Occupancy = EnOccupancy.Body });
 
   /// <summary>
   /// Add (or find) a point entity type (zero box, claims nothing) under the given key: for test entities

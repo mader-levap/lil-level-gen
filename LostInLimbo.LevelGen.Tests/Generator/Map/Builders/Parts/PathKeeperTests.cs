@@ -99,8 +99,8 @@ public sealed class PathKeeperTests
       var type = map.EntityTypes[reservation.Type];
       var inset = PathKeeper.Inset;
       Assert.True(type.Occupancy == EnOccupancy.Body, $"Occupancy {type.Occupancy}.");
-      Assert.True(Near(type.BoxMin, new(-0.5f + inset, -SizeX / 2f + inset, inset)) && Near(type.BoxMax, new(0.5f - inset, SizeX / 2f - inset, 2 - inset)),
-        $"Box {type.BoxMin}..{type.BoxMax}.");
+      Assert.True(Near(type.Box.Min, new(-0.5f + inset, -SizeX / 2f + inset, inset)) && Near(type.Box.Max, new(0.5f - inset, SizeX / 2f - inset, 2 - inset)),
+        $"Box {type.Box}.");
       Assert.True(Near(reservation.Position, new(SizeX / 2f, 2.5f, 0f)) && reservation.Anchor == At(SizeX / 2, 2) && reservation.Mount == EnMount.None,
         $"Position {reservation.Position}, anchor {reservation.Anchor}, mount {reservation.Mount}.");
       var along = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitY, reservation.Rotation);
@@ -249,7 +249,7 @@ public sealed class PathKeeperTests
       editor.FillFaces(Space, new LilFaceRect(EnDimension.Y, 0, 3, 0, 1, SizeZ), new LilFace(wall, 0, 0, 0));
       var deep = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "path.box.deep", BoxMin = new System.Numerics.Vector3(-0.45f, -0.5f, 0f), BoxMax = new System.Numerics.Vector3(0.45f, 0.5f, 0.9f),
+        Key = "path.box.deep", Box = new(new System.Numerics.Vector3(-0.45f, -0.5f, 0f), new System.Numerics.Vector3(0.45f, 0.5f, 0.9f)),
         Occupancy = EnOccupancy.Body,
       });
       editor.AddEntity(OnFloor(deep, At(3, 0)));
@@ -306,8 +306,8 @@ public sealed class PathKeeperTests
       var isAcrossX = wallSide is EnMount.XMinus or EnMount.XPlus;
       var box = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "path.box.deep", BoxMin = isAcrossX ? new Vector3(-0.5f, -0.45f, 0f) : new Vector3(-0.45f, -0.5f, 0f),
-        BoxMax = isAcrossX ? new Vector3(0.5f, 0.45f, 0.9f) : new Vector3(0.45f, 0.5f, 0.9f), Occupancy = EnOccupancy.Body,
+        Key = "path.box.deep", Box = new(isAcrossX ? new Vector3(-0.5f, -0.45f, 0f) : new Vector3(-0.45f, -0.5f, 0f),
+          isAcrossX ? new Vector3(0.5f, 0.45f, 0.9f) : new Vector3(0.45f, 0.5f, 0.9f)), Occupancy = EnOccupancy.Body,
       });
       var (cell, from, to) = wallSide switch
       {
@@ -654,8 +654,8 @@ public sealed class PathKeeperTests
       // Assert: One run, one cell high.
       var reservation = Assert.Single(Reservations(map));
       var type = map.EntityTypes[reservation.Type];
-      Assert.True(KeyOf(map, reservation) == "test.reserve.path.len7.z1" && MathF.Abs(type.BoxMax.Z - (1 - PathKeeper.Inset)) <= Tolerance,
-        $"{KeyOf(map, reservation)}, box top {type.BoxMax.Z}.");
+      Assert.True(KeyOf(map, reservation) == "test.reserve.path.len7.z1" && MathF.Abs(type.Box.Max.Z - (1 - PathKeeper.Inset)) <= Tolerance,
+        $"{KeyOf(map, reservation)}, box top {type.Box.Max.Z}.");
     }
 
     [Fact]

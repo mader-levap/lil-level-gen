@@ -174,8 +174,8 @@ internal static class MapIntegrity
   }
 
   /// <summary>
-  /// Reports objects whose id is not index + 1 and table entries whose id is not their index; also entity types whose
-  /// surface list is <see langword="null"/>.
+  /// Reports objects whose id is not index + 1 and table entries whose id is not their index; also entity types with a
+  /// <see langword="null"/> box or list.
   /// </summary>
   private static void CheckDenseIds(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
@@ -202,8 +202,16 @@ internal static class MapIntegrity
     {
       if (entry.Id != index)
         issues.Error(EnIssueCode.MapIdNotDense, Invariant($"Entity type at index {index} has id {entry.Id}."), LilIssueSubject.EntityType(index));
-      if (entry.Surfaces is null)
-        issues.Error(EnIssueCode.MapListNull, Invariant($"Entity type {index} Surfaces is null."), LilIssueSubject.EntityType(index));
+      foreach (var (name, value) in new (string, object?)[]
+        { ("Box", entry.Box), ("InnerBox", entry.InnerBox), ("MapCollisions", entry.MapCollisions), ("Surfaces", entry.Surfaces) })
+      {
+        if (value is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Entity type {index} {name} is null."), LilIssueSubject.EntityType(index));
+      }
+      for (var box = 0; box < entry.MapCollisions?.Count; box++)
+      {
+        if (entry.MapCollisions[box] is null)
+          issues.Error(EnIssueCode.MapEntryNull, Invariant($"Entity type {index} map collision box {box} is null."), LilIssueSubject.EntityType(index));
+      }
     });
   }
 

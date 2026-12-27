@@ -50,7 +50,7 @@ internal static class BathroomMats
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var choice = planner.Choose([BathMat]);
     foreach (var (bath, asset) in planner.Find(BathroomFixtures.Tub).Concat(planner.Find(ShowerSet.Shower)))
-      LayBefore(planner, bath, asset, choice, mat => BathGap - mat.BoxMin!.Value.Y);
+      LayBefore(planner, bath, asset, choice, mat => BathGap - mat.Box!.Min.Y);
   }
 
   /// <summary>Lay the first mat that fits in front of a piece of furniture, in the middle.</summary>
@@ -63,7 +63,7 @@ internal static class BathroomMats
   private static void LayBefore(PlacementPlanner planner, LilEntity entity, ThmAsset asset, IReadOnlyList<ThmCandidate<ThmAsset>> choice,
     Func<ThmAsset, float> distance, int coveredBy = 0)
   {
-    var (min, max) = (asset.BoxMin!.Value, asset.BoxMax!.Value);
+    var (min, max) = asset.Box!;
     var drawnAt = entity.Position + DrawnFit.Of(planner.Context.Map, entity).Shift;
     foreach (var mat in choice)
     {

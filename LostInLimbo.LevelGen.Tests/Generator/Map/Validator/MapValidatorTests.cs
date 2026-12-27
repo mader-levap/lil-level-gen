@@ -1256,15 +1256,30 @@ public sealed class MapValidatorTests
         LilIssueSubject.Entity(TestMaps.Stacking.LampId), LilIssueSubject.Entity(TestMaps.Stacking.NightstandId));
     }
 
-    [Fact]
-    public void Validate_NullSurfaces_ReportsMapListNull()
-    {
-      // Arrange: A type without its surface list.
-      var map = TestMaps.Stacking.Create();
-      map.EntityTypes[TestMaps.Stacking.Lamp].Surfaces = null!;
+    /// <summary>Ways to take something from an entity type that it must have, and the issue.</summary>
+    private static readonly (string Name, Action<LilEntityType> Take, EnIssueCode Code)[] Missing =
+    [
+      ("surfaces", type => type.Surfaces = null!, EnIssueCode.MapListNull),
+      ("box", type => type.Box = null!, EnIssueCode.MapListNull),
+      ("inner box", type => type.InnerBox = null!, EnIssueCode.MapListNull),
+      ("map collision boxes", type => type.MapCollisions = null!, EnIssueCode.MapListNull),
+      ("one map collision box", type => type.MapCollisions = [null!], EnIssueCode.MapEntryNull),
+    ];
 
-      // Act/Assert: A fundamental issue.
-      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapListNull, LilIssueSubject.EntityType(TestMaps.Stacking.Lamp));
+    [Fact]
+    public void Validate_EntityTypeWithoutAListOrBox_ReportsIt()
+    {
+      foreach (var (name, take, code) in Missing)
+      {
+        // Arrange: A type without it.
+        var map = TestMaps.Stacking.Create();
+        take(map.EntityTypes[TestMaps.Stacking.Lamp]);
+
+        // Act/Assert: One fundamental issue.
+        var issues = Validate(map).Issues;
+        Assert.True(issues.Count == 1 && issues[0].Code == code && issues[0].Subjects.SequenceEqual([LilIssueSubject.EntityType(TestMaps.Stacking.Lamp)]),
+          $"{name}: {string.Join("; ", issues.Select(issue => issue.Message))}");
+      }
     }
   }
 }

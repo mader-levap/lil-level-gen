@@ -23,8 +23,8 @@ public sealed class FixtureLayoutTests
   private static LayoutItem Item(string key, float width, float depth)
   {
     var (half, front) = (width / 2, 1 - depth / 2);
-    return new LayoutItem(key, new Vector3(-half, -depth / 2, 0), new Vector3(half, depth / 2, 0.8f),
-      [(new Vector3(-half, front + 0.15f, 0.15f), new Vector3(half, front + 0.85f, 0.85f))]);
+    return new LayoutItem(key, new(new Vector3(-half, -depth / 2, 0), new Vector3(half, depth / 2, 0.8f)),
+      [new(new Vector3(-half, front + 0.15f, 0.15f), new Vector3(half, front + 0.85f, 0.85f))]);
   }
 
   /// <summary>A room of some cells: outer walls on the low sides, inner ones on the others.</summary>

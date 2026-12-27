@@ -422,7 +422,7 @@ public sealed class LevelMapEditorStackingTests
       var editor = WithTable(out var table);
       var marker = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "stack.marker", BoxMin = new Vector3(-0.1f, -0.1f, 0f), BoxMax = new Vector3(0.1f, 0.1f, 0.2f), Occupancy = EnOccupancy.None,
+        Key = "stack.marker", Box = new(new Vector3(-0.1f, -0.1f, 0f), new Vector3(0.1f, 0.1f, 0.2f)), Occupancy = EnOccupancy.None,
         RestFaces = EnRestFaces.Bottom,
       });
       editor.AddEntity(OnTable(table, bodyFirst ? Vase : marker, 1.5f, 1.5f));
@@ -514,7 +514,7 @@ public sealed class LevelMapEditorStackingTests
       var across = Half * (Vector3.One - Vector3.Abs(up));
       var cube = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.cube", BoxMin = Half * up - new Vector3(Half), BoxMax = Half * up + new Vector3(Half), Occupancy = EnOccupancy.Body, RestFaces = side,
+        Key = "test.cube", Box = new(Half * up - new Vector3(Half), Half * up + new Vector3(Half)), Occupancy = EnOccupancy.Body, RestFaces = side,
         Surfaces = [new LilEntitySurface(2 * Half * up - across, 2 * Half * up + across, side)],
       });
       var rotation = Quaternion.CreateFromAxisAngle(Vector3.Cross(up, Vector3.UnitZ), MathF.PI / 2);
@@ -577,7 +577,7 @@ public sealed class LevelMapEditorStackingTests
       var table = editor.AddEntity(Grid(Table, new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0)));
       var far = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.far", BoxMin = new Vector3(1.9f, -0.1f, 0f), BoxMax = new Vector3(2.1f, 0.1f, 0.2f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+        Key = "test.far", Box = new(new Vector3(1.9f, -0.1f, 0f), new Vector3(2.1f, 0.1f, 0.2f)), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
       });
 
       // Act/Assert: It would lie on the table, but its position is in a cell it doesn't fill.

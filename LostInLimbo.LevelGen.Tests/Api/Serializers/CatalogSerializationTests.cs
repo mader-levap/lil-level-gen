@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Api.Serializers;
@@ -86,7 +87,7 @@ public sealed class CatalogSerializationTests
       var json = Compact(LevelGenSerializer.SerializeAssets(TestCatalogs.Assets()));
 
       // Assert: Three numbers, two numbers, joined flags and enum keys.
-      Assert.Contains("\"boxMin\":[-0.5,0.1,0.2]", json);
+      Assert.Contains("\"box\":{\"min\":[-0.5,0.1,0.2],\"max\":[0.5,0.4,2.1]}", json);
       Assert.Contains("\"anchor\":[0.5,1]", json);
       Assert.Contains("\"stretch\":\"X,Z\"", json);
       Assert.Contains("\"Window\":[\"Wall\"]", json);
@@ -130,7 +131,8 @@ public sealed class CatalogSerializationTests
     public void Serialize_WithInfiniteVector_ThrowsNamingParameter()
     {
       // Arrange: An asset with an infinite corner.
-      var assets = new ThmAssets { Assets = new Dictionary<string, ThmAsset> { ["a"] = new() { BoxMin = new Vector3(0f, float.PositiveInfinity, 0f) } } };
+      var asset = new ThmAsset { Box = new(new Vector3(0f, float.PositiveInfinity, 0f), Vector3.Zero) };
+      var assets = new ThmAssets { Assets = new Dictionary<string, ThmAsset> { ["a"] = asset } };
 
       // Act/Assert: Rejected, since reading would reject it too.
       Assert.Throws<ArgumentException>("assets", () => LevelGenSerializer.SerializeAssets(assets));
@@ -160,8 +162,7 @@ public sealed class CatalogSerializationTests
       Assert.Equal("wp_floral_green", assets.Materials["wallpaper.floral.green"].Params["texture"]);
       var television = assets.Assets["home.tv.crt"];
       Assert.Equal(EnThmAssetKind.Entity, television.Kind);
-      Assert.Equal(new Vector3(-0.3f, 0f, 0f), television.BoxMin);
-      Assert.Equal(new Vector3(0.3f, 0.45f, 0.5f), television.BoxMax);
+      Assert.Equal(new LilLocalBox(new Vector3(-0.3f, 0f, 0f), new Vector3(0.3f, 0.45f, 0.5f)), television.Box);
       Assert.Equal(EnOccupancy.Body, television.Occupancy);
       Assert.Equal(EnThmMount.Floor, television.Mount);
       Assert.Equal("plastic.beige", television.MaterialSlots[0].Material);
@@ -359,26 +360,61 @@ public sealed class CatalogSerializationTests
     }
 
     [Theory]
-    [InlineData("boxMin", "[1, 2]")]
-    [InlineData("boxMin", "[1, 2, 3, 4]")]
-    [InlineData("boxMin", "[]")]
-    [InlineData("boxMin", "[1, 2, \"3\"]")]
-    [InlineData("boxMin", "[1, 2, null]")]
-    [InlineData("boxMin", "[1, 2, 1e99]")]
-    [InlineData("boxMin", "[1, 2, [3]]")]
-    [InlineData("boxMin", "{ \"x\": 1, \"y\": 2, \"z\": 3 }")]
-    [InlineData("boxMin", "1")]
+    [InlineData("min", "[1, 2]")]
+    [InlineData("min", "[1, 2, 3, 4]")]
+    [InlineData("min", "[]")]
+    [InlineData("min", "[1, 2, \"3\"]")]
+    [InlineData("min", "[1, 2, null]")]
+    [InlineData("min", "[1, 2, 1e99]")]
+    [InlineData("min", "[1, 2, [3]]")]
+    [InlineData("min", "{ \"x\": 1, \"y\": 2, \"z\": 3 }")]
+    [InlineData("min", "1")]
     [InlineData("anchor", "[1]")]
     [InlineData("anchor", "[1, 2, 3]")]
     public void DeserializeAssets_WithBadVector_ThrowsWrappingJsonException(string property, string vector)
     {
       // Act: Read an asset with the vector.
-      var json = $$"""{ "assets": { "a": { "{{property}}": {{vector}} } } }""";
+      var asset = $"\"{property}\": {vector}";
+      if (property == "min") asset = $$""" "box": { {{asset}}, "max": [1, 1, 1] } """;
+      var json = $$"""{ "assets": { "a": { {{asset}} } } }""";
       var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeAssets(json));
 
       // Assert: The cause is inside and tells where it is.
       var cause = Assert.IsType<JsonException>(exception.InnerException);
       Assert.Contains(property, cause.Path);
+    }
+
+    [Theory]
+    [InlineData("""{ "box": { "max": [1, 1, 1] } }""", "min")]
+    [InlineData("""{ "box": { "min": [0, 0, 0] } }""", "max")]
+    [InlineData("""{ "innerBox": { "min": [0, 0, 0] } }""", "max")]
+    [InlineData("""{ "clearance": [{ "box": { "max": [1, 1, 1] } }] }""", "min")]
+    [InlineData("""{ "clearance": [{ "occupancy": "Surface" }] }""", "box")]
+    [InlineData("""{ "mapCollisions": [{ "max": [1, 1, 1] }] }""", "min")]
+    [InlineData("""{ "mapCollisions": [{ "min": [0, 0, 0] }] }""", "max")]
+    [InlineData("""{ "boxMin": [0, 0, 0], "boxMax": [1, 1, 1] }""", "boxMin")]
+    [InlineData("""{ "mapCollisionMax": [1, 1, 1] }""", "mapCollisionMax")]
+    public void DeserializeAssets_WithACornerMissing_OrAnOldName_ThrowsNamingIt(string asset, string name)
+    {
+      // Act: Read an asset whose box lacks a corner, whose clearance lacks its box, or that still has fields of the old format.
+      var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeAssets($$"""{ "assets": { "a": {{asset}} } }"""));
+
+      // Assert: Never silently a corner at zero.
+      var cause = Assert.IsType<JsonException>(exception.InnerException);
+      Assert.Contains($"'{name}'", cause.Message);
+    }
+
+    [Theory]
+    [InlineData("""{ "clearance": [{ "box": null }] }""", "Clearance[0].Box")]
+    [InlineData("""{ "mapCollisions": [null] }""", "MapCollisions[0]")]
+    [InlineData("""{ "mapCollisions": null }""", "MapCollisions")]
+    public void DeserializeAssets_WithNullForABox_ThrowsNamingThePlace(string asset, string path)
+    {
+      // Act: Read it.
+      var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeAssets($$"""{ "assets": { "a": {{asset}} } }"""));
+
+      // Assert: The message starts with the path.
+      Assert.StartsWith($"Assets[a].{path} must not be null", exception.Message);
     }
   }
 }

@@ -54,9 +54,9 @@ public sealed class CultureTests
   private static readonly Dictionary<string, Action<LilMap>> Breaks = new()
   {
     ["boundary thickness"] = map => map.BoundaryTypes[1].Thickness = 1.5f,
-    ["entity type box"] = map => map.EntityTypes[1].BoxMin = new Vector3(5.5f, 0f, 0f),
-    ["entity type inner box"] = map => map.EntityTypes[1].InnerMin = new Vector3(-5.5f, 0f, 0f),
-    ["entity type map collision box"] = map => map.EntityTypes[1].MapCollisionMin = new Vector3(-5.5f, 0f, 0f),
+    ["entity type box"] = map => map.EntityTypes[1].Box = map.EntityTypes[1].Box with { Min = new Vector3(5.5f, 0f, 0f) },
+    ["entity type inner box"] = map => map.EntityTypes[1].InnerBox = map.EntityTypes[1].Box with { Min = new Vector3(-5.5f, 0f, 0f) },
+    ["entity type map collision box"] = map => map.EntityTypes[1].MapCollisions = [new(new Vector3(-5.5f, 0f, 0f), map.EntityTypes[1].Box.Max)],
     ["inset"] = map => map.Openings.First(opening => !opening.Removed).Inset = new LilInset(-0.5f, 0f, 0f, 0f),
     ["frame protrusion"] = map => map.Openings.First(opening => !opening.Removed).FrameProtrusion = 5.5f,
     ["dressing depth"] = map => map.Openings.First(opening => !opening.Removed && opening.DressingFront != 0).DressingFrontDepth = 5.5f,
@@ -102,7 +102,7 @@ public sealed class CultureTests
     editor.FillFaces(TestMaps.Thickness.Space, new LilFaceRect(EnDimension.Z, 0, 1, 1, 1, 1), new LilFace(0, 0, 0, 0));
     var wide = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.wide", BoxMin = new Vector3(-0.59f, -0.3f, 0f), BoxMax = new Vector3(0.59f, 0.3f, 0.5f), Occupancy = EnOccupancy.Body,
+      Key = "test.wide", Box = new(new Vector3(-0.59f, -0.3f, 0f), new Vector3(0.59f, 0.3f, 0.5f)), Occupancy = EnOccupancy.Body,
     });
     var specs = new[]
     {
@@ -133,7 +133,7 @@ public sealed class CultureTests
     }),
     ["entity type box"] = () => TestMaps.Thickness.CreateEditor(3).AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.box", BoxMin = new Vector3(0.5f), BoxMax = new Vector3(-0.5f), Occupancy = EnOccupancy.Body,
+      Key = "test.box", Box = new(new Vector3(0.5f), new Vector3(-0.5f)), Occupancy = EnOccupancy.Body,
     }),
     ["position"] = () => TestMaps.Thickness.CreateEditor(3).AddEntity(
       TestMaps.Thickness.Grid(TestMaps.Thickness.Dresser, new Vector3(-1.5f, 1.5f, 0f), new LilPoint(1, 1, 0), EnMount.Floor)),

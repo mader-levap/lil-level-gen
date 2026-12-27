@@ -415,7 +415,7 @@ public sealed class PieceHiddenSidesTests
       plan.Cut(new LilFaceRect(EnDimension.Y, 0, 1, 1, 1, 1), new LilInset(0.05f, 0.05f, 0.05f, 0.05f));
       var crate = plan.Editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "crate", BoxMin = new(-0.3f, -0.3f, 0), BoxMax = new(0.3f, 0.3f, 0.6f), Occupancy = EnOccupancy.Body,
+        Key = "crate", Box = new(new(-0.3f, -0.3f, 0), new(0.3f, 0.3f, 0.6f)), Occupancy = EnOccupancy.Body,
       });
       plan.Editor.AddEntity(new LilEntitySpec
       {

@@ -21,7 +21,7 @@ internal static class SurfacePlacing
   public static List<EnRestFaces> FittingFaces(LilEntityType item, float headroom) =>
     StackingRules.Faces(item.RestFaces).Where(face =>
     {
-      var (min, max) = StackingRules.TurnedBounds(item.BoxMin, item.BoxMax, StackingRules.RestRotation(face));
+      var (min, max) = StackingRules.TurnedBounds(item.Box.Min, item.Box.Max, StackingRules.RestRotation(face));
       return max.Z - min.Z <= headroom + MapTolerances.PositionEpsilon;
     }).ToList();
 

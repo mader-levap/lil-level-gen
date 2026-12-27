@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Reflection;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
@@ -124,8 +125,7 @@ internal static partial class TestCatalogs
     Description = "An old door.",
     TopDown = "rect 0 0 1 1",
     Tags = List("t.door", "c.old"),
-    BoxMin = new Vector3(-0.5f, 0.1f, 0.2f),
-    BoxMax = new Vector3(0.5f, 0.4f, 2.1f),
+    Box = new(new Vector3(-0.5f, 0.1f, 0.2f), new Vector3(0.5f, 0.4f, 2.1f)),
     Stretch = EnThmAxes.X | EnThmAxes.Z,
     MaterialSlots = List(
       new ThmMaterialSlot { Slot = "body", From = EnThmMaterialSource.Piece, Material = "paint.a", Index = 2 },
@@ -144,14 +144,12 @@ internal static partial class TestCatalogs
     },
     Model = "props/test",
     Occupancy = EnOccupancy.Body | EnOccupancy.Surface,
-    InnerMin = new Vector3(-0.4f, 0.15f, 0.3f),
-    InnerMax = new Vector3(0.4f, 0.35f, 2f),
-    MapCollisionMin = new Vector3(-0.7f, 0f, 0f),
-    MapCollisionMax = new Vector3(0.7f, 0.6f, 2.4f),
+    InnerBox = new(new Vector3(-0.4f, 0.15f, 0.3f), new Vector3(0.4f, 0.35f, 2f)),
+    MapCollisions = List(new LilMapCollision(new Vector3(-0.7f, 0f, 0f), new Vector3(0.7f, 0.6f, 2.4f))),
     Surfaces = List(new ThmSurface { Min = new Vector3(-0.3f, 0.2f, 1f), Max = new Vector3(0.3f, 0.3f, 1.1f), Face = EnRestFaces.Top }),
     RestFaces = EnRestFaces.Bottom | EnRestFaces.YPlus,
     Mount = EnThmMount.Wall,
-    Clearance = List(new ThmClearance { BoxMin = new Vector3(-1f, 0.4f, 0.1f), BoxMax = new Vector3(1f, 1.4f, 2f), Occupancy = EnOccupancy.Surface }),
+    Clearance = List(new ThmClearance { Box = new(new Vector3(-1f, 0.4f, 0.1f), new Vector3(1f, 1.4f, 2f)), Occupancy = EnOccupancy.Surface }),
     Fits = new ThmFits
     {
       BoundaryTypes = List("wall.a"),

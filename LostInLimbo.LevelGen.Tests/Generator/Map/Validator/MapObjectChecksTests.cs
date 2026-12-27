@@ -2218,7 +2218,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The chest box reaches 0.1 m into unowned cell (−1, 0, 0).
       var map = Storey.Create();
-      ChestType(map).BoxMin = ChestType(map).MapCollisionMin = new Vector3(-0.6f, -0.25f, 0);
+      ChestType(map).Box = ChestType(map).Box with { Min = new Vector3(-0.6f, -0.25f, 0) };
 
       // Act/Assert: Reported with that cell.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(1), LilIssueSubject.Cell(1, new LilPoint(-1, 0, 0)));
@@ -2240,7 +2240,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The chest box widened to x 0.25..2.1, through the wall on plane X = 2.
       var map = Storey.Create();
-      ChestType(map).BoxMax = ChestType(map).MapCollisionMax = new Vector3(1.6f, 0.25f, 0.5f);
+      ChestType(map).Box = ChestType(map).Box with { Max = new Vector3(1.6f, 0.25f, 0.5f) };
 
       // Act/Assert: The wall face is named.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityCrossesBoundary,
@@ -2299,7 +2299,7 @@ public sealed class MapObjectChecksTests
     {
       // Arrange: The chest widened over cells (0..1, 0, 0), then cell (1, 0, 0) filled solid behind the editor's back.
       var map = Storey.Create();
-      ChestType(map).BoxMax = new Vector3(0.9f, 0.25f, 0.5f);
+      ChestType(map).Box = ChestType(map).Box with { Max = new Vector3(0.9f, 0.25f, 0.5f) };
       map.Spaces[0].WriteCell(new LilPoint(1, 0, 0), LilCell.Solid(0));
 
       // Act/Assert: The footprint problem is among the issues.
@@ -2517,8 +2517,7 @@ public sealed class MapObjectChecksTests
       var index = (ushort)map.EntityTypes.Count;
       map.EntityTypes.Add(new LilEntityType
       {
-        Id = index, Key = map.Strings.Count - 1, BoxMin = chest.BoxMin, BoxMax = chest.BoxMax,
-        MapCollisionMin = chest.BoxMin, MapCollisionMax = chest.BoxMax, Occupancy = occupancy,
+        Id = index, Key = map.Strings.Count - 1, Box = chest.Box, Occupancy = occupancy,
       });
       return index;
     }
@@ -3100,7 +3099,7 @@ public sealed class MapObjectChecksTests
         : (new Vector3(-width / 2, 0f, -0.3f), new Vector3(width / 2, 0.05f, 0.3f));
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.wide", BoxMin = min, BoxMax = max, InnerMin = min + new Vector3(margin, 0f, 0f), InnerMax = max - new Vector3(margin, 0f, 0f),
+        Key = "test.wide", Box = new(min, max), InnerBox = new(min + new Vector3(margin, 0f, 0f), max - new Vector3(margin, 0f, 0f)),
         Occupancy = EnOccupancy.Surface,
       });
       var spec = isRug
@@ -3135,7 +3134,7 @@ public sealed class MapObjectChecksTests
       });
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.wide", BoxMin = new Vector3(-0.42f, 0f, -0.3f), BoxMax = new Vector3(0.42f, 0.05f, 0.3f), Occupancy = EnOccupancy.Surface,
+        Key = "test.wide", Box = new(new Vector3(-0.42f, 0f, -0.3f), new Vector3(0.42f, 0.05f, 0.3f)), Occupancy = EnOccupancy.Surface,
       });
       var editorIssues = AddRaw(editor, Thickness.Grid(type, new Vector3(3.5f, 0f, 1.5f), new LilPoint(3, 0, 1), EnMount.YMinus));
 

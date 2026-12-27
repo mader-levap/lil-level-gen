@@ -193,8 +193,7 @@ public sealed class MapGeometryChecksTests
     {
       // Arrange: The box and occupancy.
       var map = Annexed.Create();
-      map.EntityTypes[index].BoxMin = min;
-      map.EntityTypes[index].BoxMax = max;
+      map.EntityTypes[index].Box = new(min, max);
       map.EntityTypes[index].Occupancy = occupancy;
 
       // Act/Assert: Reported.
@@ -217,9 +216,8 @@ public sealed class MapGeometryChecksTests
       // Arrange: A valid 0.5 × 0.5 × 0.5 m body box (entry 0: its zero box) with a bad inner box.
       var map = Annexed.Create();
       var entry = map.EntityTypes[index];
-      if (index != 0) (entry.BoxMin, entry.BoxMax, entry.Occupancy) = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
-      entry.InnerMin = innerMin;
-      entry.InnerMax = innerMax;
+      if (index != 0) (entry.Box, entry.Occupancy) = (new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f)), EnOccupancy.Body);
+      entry.InnerBox = new(innerMin, innerMax);
 
       // Act/Assert: Reported as a bad box.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
@@ -231,7 +229,7 @@ public sealed class MapGeometryChecksTests
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, float.NaN) },              // not finite
       { 1, new Vector3(-0.2f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f) },                    // smaller than the box on X
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 1.6f) },                   // more than 1 m above it
-      { 0, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, 0.1f) },                                 // entry 0 not zero
+      { 0, Vector3.Zero, Vector3.Zero },                                                         // entry 0 has none
     };
 
     [Theory]
@@ -243,10 +241,10 @@ public sealed class MapGeometryChecksTests
       var entry = map.EntityTypes[index];
       if (index != 0)
       {
-        (entry.BoxMin, entry.BoxMax, entry.Occupancy) = (new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body);
-        (entry.InnerMin, entry.InnerMax) = (entry.BoxMin, entry.BoxMax);
+        (entry.Box, entry.Occupancy) = (new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.5f)), EnOccupancy.Body);
+        entry.InnerBox = entry.Box;
       }
-      (entry.MapCollisionMin, entry.MapCollisionMax) = (collisionMin, collisionMax);
+      entry.MapCollisions = [new(collisionMin, collisionMax)];
 
       // Act/Assert: Reported as a bad box.
       IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityTypeBoxInvalid, LilIssueSubject.EntityType(index));
@@ -277,8 +275,8 @@ public sealed class MapGeometryChecksTests
       map.Strings.Add("decal");
       map.EntityTypes.Add(new LilEntityType
       {
-        Id = 2, Key = map.Strings.Count - 1, BoxMin = new Vector3(-0.5f, -0.5f, 0), BoxMax = new Vector3(0.5f, 0.5f, 0),
-        MapCollisionMin = new Vector3(-0.5f, -0.5f, 0), MapCollisionMax = new Vector3(0.5f, 0.5f, 0), Occupancy = EnOccupancy.Surface,
+        Id = 2, Key = map.Strings.Count - 1, Box = new(new Vector3(-0.5f, -0.5f, 0), new Vector3(0.5f, 0.5f, 0)),
+        Occupancy = EnOccupancy.Surface,
       });
       map.Strings.Add("marker");
       map.EntityTypes.Add(new LilEntityType { Id = 3, Key = map.Strings.Count - 1 });

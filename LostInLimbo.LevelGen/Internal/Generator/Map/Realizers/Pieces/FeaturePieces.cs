@@ -119,10 +119,10 @@ internal sealed class FeaturePieces
   {
     var area = _context.FacesOf(feature.SpaceId).AreaAt(baseCell);
     var piece = new PieceData(_context.Assets.Missing.KeyId, 0, point, rotation, size, default);
-    if (area?.Look.FeatureOf(feature.Kind, feature.Shape) is { Asset: { BoxMin: { } min, BoxMax: { } max } model } asset
-      && IsFitting(model, feature) && ScaleOf(model, max - min, size) is { } scale)
+    if (area?.Look.FeatureOf(feature.Kind, feature.Shape) is { Asset: { Box: { } box } model } asset
+      && IsFitting(model, feature) && ScaleOf(model, box.Max - box.Min, size) is { } scale)
     {
-      var pivot = new Vector3((min.X + max.X) / 2, min.Y, min.Z);
+      var pivot = new Vector3((box.Min.X + box.Max.X) / 2, box.Min.Y, box.Min.Z);
       var look = _context.LookOf(asset, area.Leaf, PieceContext.SourceOf(feature.Id, 0));
       var position = pivot == Vector3.Zero ? point : point - Vector3.Transform(pivot * scale, rotation);
       piece = piece with { KeyId = asset.KeyId, Variant = look, Position = position, Scale = scale };

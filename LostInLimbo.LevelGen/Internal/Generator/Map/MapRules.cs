@@ -493,21 +493,23 @@ internal static class MapRules
   public const float MaxMapCollisionReach = 1f;
 
   /// <summary>
-  /// Whether an entity type's map collision box is valid: zero on entry 0; otherwise finite corners, holding the type's box and
-  /// reaching at most <see cref="MaxMapCollisionReach"/> past it on each side (within <see cref="MapTolerances.PositionEpsilon"/>).
+  /// What is wrong with an entity type's map collision boxes, or null. Entry 0 has none; another entry has at most one, with finite
+  /// corners, holding the type's box and reaching at most <see cref="MaxMapCollisionReach"/> past it on each side (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>).
   /// </summary>
-  /// <param name="boxMin">Minimum corner of the type's box.</param>
-  /// <param name="boxMax">Maximum corner of the type's box.</param>
-  /// <param name="collisionMin">Minimum corner of the map collision box.</param>
-  /// <param name="collisionMax">Maximum corner of the map collision box.</param>
+  /// <param name="box">The type's box.</param>
+  /// <param name="collisions">The map collision boxes; none is null.</param>
   /// <param name="isEntryZero">Whether the entity type is entry 0.</param>
-  /// <returns><see langword="true"/> when the map collision box is valid.</returns>
-  public static bool IsValidMapCollisionBox(Vector3 boxMin, Vector3 boxMax, Vector3 collisionMin, Vector3 collisionMax, bool isEntryZero)
+  /// <returns>The problem, to be put into a sentence, or null.</returns>
+  public static string? MapCollisionProblem(LilLocalBox box, IReadOnlyList<LilMapCollision> collisions, bool isEntryZero)
   {
-    if (isEntryZero) return collisionMin == Vector3.Zero && collisionMax == Vector3.Zero;
+    if (collisions.Count == 0) return null;
+    if (isEntryZero) return "entry 0 has none";
+    if (collisions.Count > 1) return Invariant($"there are {collisions.Count} of them, but at most one is allowed");
     var reach = new Vector3(MaxMapCollisionReach);
-    return IsFinite(collisionMin) && IsFinite(collisionMax)
-      && IsWithin(collisionMin, boxMin - reach, boxMin) && IsWithin(collisionMax, boxMax, boxMax + reach);
+    var (min, max) = (collisions[0].Min, collisions[0].Max);
+    return IsFinite(min) && IsFinite(max) && IsWithin(min, box.Min - reach, box.Min) && IsWithin(max, box.Max, box.Max + reach) ? null
+      : Invariant($"{collisions[0]} must have finite corners, hold the box {box} and reach at most {MaxMapCollisionReach} m past it");
   }
 
   /// <summary>An entity type's map collision box; its box when it needs no more, or when the map collision box is invalid (a broken map).</summary>
@@ -515,10 +517,10 @@ internal static class MapRules
   /// <returns>The corners in the local frame, meters, and whether the box is larger than the type's own.</returns>
   public static (Vector3 Min, Vector3 Max, bool IsLarger) MapCollisionBoxOf(LilEntityType type)
   {
-    var (min, max) = (type.MapCollisionMin, type.MapCollisionMax);
-    return (min != type.BoxMin || max != type.BoxMax) && IsValidMapCollisionBox(type.BoxMin, type.BoxMax, min, max, isEntryZero: false)
-      ? (Vector3.Min(min, type.BoxMin), Vector3.Max(max, type.BoxMax), true)
-      : (type.BoxMin, type.BoxMax, false);
+    var box = type.Box;
+    if (type.MapCollisions.Count == 0 || MapCollisionProblem(box, type.MapCollisions, isEntryZero: false) is not null) return (box.Min, box.Max, false);
+    var (min, max) = (type.MapCollisions[0].Min, type.MapCollisions[0].Max);
+    return min != box.Min || max != box.Max ? (Vector3.Min(min, box.Min), Vector3.Max(max, box.Max), true) : (box.Min, box.Max, false);
   }
 
   /// <summary>

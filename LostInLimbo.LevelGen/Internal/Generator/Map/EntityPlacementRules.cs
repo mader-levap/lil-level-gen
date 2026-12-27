@@ -120,7 +120,7 @@ internal static class EntityPlacementRules
     public static Drawn Of(LilEntity entity, LilEntityType type, LilBox footprint, Vector3 shift)
     {
       var (min, max) = EntityFootprint.WorldBox(entity, type);
-      var (innerMin, innerMax) = StackingRules.TurnedBounds(type.InnerMin, type.InnerMax, entity.Rotation);
+      var (innerMin, innerMax) = StackingRules.TurnedBounds(type.InnerBox.Min, type.InnerBox.Max, entity.Rotation);
       var (drawnMin, drawnMax) = (min + shift, max + shift);
       return new Drawn(shift, drawnMin, drawnMax, innerMin + entity.Position + shift, innerMax + entity.Position + shift,
         DrawnCells(footprint, drawnMin, drawnMax));
@@ -434,7 +434,7 @@ internal static class EntityPlacementRules
     }
 
     // The face's plane on its local axis, then its rectangle walked around on the other two.
-    var (min, max) = (type.BoxMin, type.BoxMax);
+    var (min, max) = type.Box;
     var local = bestNormal.X != 0 ? 0 : bestNormal.Y != 0 ? 1 : 2;
     var level = Component(bestNormal, local) < 0 ? Component(min, local) : Component(max, local);
     var (first, second) = ((local + 1) % 3, (local + 2) % 3);

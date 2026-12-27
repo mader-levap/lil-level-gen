@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -36,7 +37,7 @@ public sealed record ThmAsset
   /// <para><c>rect minX minY maxX maxY</c>, perhaps with rounded corners: <c>r0.04</c> for all, or <c>r0.03/0.18</c> for the back
   /// (toward -Y) and the front ones (toward +Y).</para>
   /// <para><c>ellipse minX minY maxX maxY</c></para>
-  /// <para>Numbers are meters in the local frame, as in <see cref="BoxMin"/>, and stay within the box.</para>
+  /// <para>Numbers are meters in the local frame, as in <see cref="Box"/>, and stay within the box.</para>
   /// </remarks>
   public string? TopDown { get; init; }
 
@@ -44,13 +45,10 @@ public sealed record ThmAsset
   public IReadOnlyList<string> Tags { get; init; } = [];
 
   /// <summary>
-  /// Minimum corner of the model's box at scale 1, relative to the pivot. Required for <see cref="EnThmAssetKind.Entity"/>
-  /// and <see cref="EnThmAssetKind.Feature"/>; for other kinds only previews use it.
+  /// The model's box at scale 1, relative to the pivot. Required for <see cref="EnThmAssetKind.Entity"/> and
+  /// <see cref="EnThmAssetKind.Feature"/>; for other kinds only previews use it.
   /// </summary>
-  public Vector3? BoxMin { get; init; }
-
-  /// <summary>Maximum corner of the model's box (see <see cref="BoxMin"/>).</summary>
-  public Vector3? BoxMax { get; init; }
+  public LilLocalBox? Box { get; init; }
 
   /// <summary>
   /// Local axes the realizer may scale: Y for a two-sided panel and a component standing
@@ -87,24 +85,18 @@ public sealed record ThmAsset
   public EnOccupancy Occupancy { get; init; }
 
   /// <summary>
-  /// Minimum corner of the inner box: how far the drawn box may clip into walls and slabs. Within the box; null means
-  /// <see cref="BoxMin"/>, so nothing clips. <see cref="EnThmAssetKind.Entity"/> only.
+  /// The inner box: how far the drawn box may clip into walls and slabs. Within the box; null means <see cref="Box"/>, so nothing
+  /// clips. <see cref="EnThmAssetKind.Entity"/> only.
   /// </summary>
-  public Vector3? InnerMin { get; init; }
-
-  /// <summary>Maximum corner of the inner box (see <see cref="InnerMin"/>); null means <see cref="BoxMax"/>.</summary>
-  public Vector3? InnerMax { get; init; }
+  public LilLocalBox? InnerBox { get; init; }
 
   /// <summary>
-  /// Minimum corner of the map collision box: the space other things leave free, e.g. room to open a lid. Null means
-  /// <see cref="BoxMin"/>. Holds the box and reaches at most 1 m past it on each side. Only for placing things while a map is
-  /// generated and checked: it is not the collision of the asset itself, and walls, openings and kept space go by the real box.
+  /// The space other things leave free, e.g. room to open a lid; not null. Empty means <see cref="Box"/>. At most one entry, which
+  /// holds the box and reaches at most 1 m past it on each side. Only for placing things while a map is generated and checked: it is
+  /// not the collision of the asset itself, and walls, openings and kept space go by the real box.
   /// <see cref="EnThmAssetKind.Entity"/> only.
   /// </summary>
-  public Vector3? MapCollisionMin { get; init; }
-
-  /// <summary>Maximum corner of the map collision box (see <see cref="MapCollisionMin"/>); null means <see cref="BoxMax"/>.</summary>
-  public Vector3? MapCollisionMax { get; init; }
+  public IReadOnlyList<LilMapCollision> MapCollisions { get; init; } = [];
 
   /// <summary>
   /// Places where carried entities may stand; not null. <see cref="EnThmAssetKind.Entity"/> with

@@ -77,7 +77,7 @@ internal static class DebugItems
     // Flat enough to lie under bodies.
     var carpet = OnFloor(2.0f, 2.0f, 0.01f, EnOccupancy.Surface, DebugMaterials.Carpet);
     var clip = new Vector3(CarpetClip, CarpetClip, 0f);
-    yield return new(DebugKeys.Carpet, carpet with { InnerMin = carpet.BoxMin + clip, InnerMax = carpet.BoxMax - clip });
+    yield return new(DebugKeys.Carpet, carpet with { InnerBox = new(carpet.Box!.Min + clip, carpet.Box.Max - clip) });
 
     yield return new(DebugKeys.WallClock, OnWall(0.3f, 0.05f, 0.3f, EnOccupancy.Surface, DebugMaterials.WallClock));
     yield return new(DebugKeys.Painting, OnWall(0.8f, 0.05f, 0.6f, EnOccupancy.Surface, DebugMaterials.Painting));
@@ -99,7 +99,7 @@ internal static class DebugItems
   /// <summary>An entity asset.</summary>
   private static ThmAsset Item(EnThmMount mount, Vector3 min, Vector3 max, EnOccupancy occupancy, string material) => new()
   {
-    Kind = EnThmAssetKind.Entity, Tags = [DebugKeys.OriginTag], Mount = mount, BoxMin = min, BoxMax = max, Occupancy = occupancy,
+    Kind = EnThmAssetKind.Entity, Tags = [DebugKeys.OriginTag], Mount = mount, Box = new(min, max), Occupancy = occupancy,
     MaterialSlots = DebugMaterials.Fixed(material),
   };
 
@@ -118,7 +118,7 @@ internal static class DebugItems
     const float width = 0.7f;
     const float inset = 0.15f;
     var start = 1f - depth / 2;
-    return new ThmClearance { BoxMin = new Vector3(-width / 2, start + inset, inset), BoxMax = new Vector3(width / 2, start + 1f - inset, 2f - inset) };
+    return new ThmClearance { Box = new(new Vector3(-width / 2, start + inset, inset), new Vector3(width / 2, start + 1f - inset, 2f - inset)) };
   }
 
   /// <summary>Light of a lamp.</summary>

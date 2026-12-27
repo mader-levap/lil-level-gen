@@ -475,7 +475,7 @@ public sealed class MapRealizerTests
     {
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "cube", BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), InnerMin = new Vector3(-0.3f), InnerMax = new Vector3(0.3f),
+        Key = "cube", Box = new(new Vector3(-0.5f), new Vector3(0.5f)), InnerBox = new(new Vector3(-0.3f), new Vector3(0.3f)),
         Occupancy = EnOccupancy.Body,
       });
       return editor.AddEntity(new LilEntitySpec
@@ -562,7 +562,7 @@ public sealed class MapRealizerTests
       var map = editor.Map;
       var benchType = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "bench", BoxMin = new(-1.5f, -0.25f, 0), BoxMax = new(1.5f, 0.25f, 0.5f), InnerMin = new(-1.3f, -0.25f, 0), InnerMax = new(1.3f, 0.25f, 0.5f),
+        Key = "bench", Box = new(new(-1.5f, -0.25f, 0), new(1.5f, 0.25f, 0.5f)), InnerBox = new(new(-1.3f, -0.25f, 0), new(1.3f, 0.25f, 0.5f)),
         Occupancy = EnOccupancy.Body, Surfaces = [new LilEntitySurface(new Vector3(-1.5f, -0.25f, 0.5f), new Vector3(1.5f, 0.25f, 0.5f))],
       });
       var (_, keysType) = AddStackTypes(editor, new(-0.1f, -0.1f, 0), new(0.1f, 0.1f, 0.1f));
@@ -624,7 +624,7 @@ public sealed class MapRealizerTests
       var (benchType, keysType) = AddStackTypes(editor, new(-0.9f, -0.25f, 0), new(0.9f, 0.25f, 0.5f));
       var trayType = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "tray", BoxMin = new(-0.1f, -0.1f, 0), BoxMax = new(0.1f, 0.1f, 0.02f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+        Key = "tray", Box = new(new(-0.1f, -0.1f, 0), new(0.1f, 0.1f, 0.02f)), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
         Surfaces = [new LilEntitySurface(new Vector3(-0.1f, -0.1f, 0.02f), new Vector3(0.1f, 0.1f, 0.02f))],
       });
       var bench = editor.AddEntity(new LilEntitySpec

@@ -53,11 +53,11 @@ internal static partial class TestMaps
 
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "path.crate", BoxMin = new Vector3(-0.45f, -0.45f, 0f), BoxMax = new Vector3(0.45f, 0.45f, 0.9f), Occupancy = EnOccupancy.Body,
+        Key = "path.crate", Box = new(new Vector3(-0.45f, -0.45f, 0f), new Vector3(0.45f, 0.45f, 0.9f)), Occupancy = EnOccupancy.Body,
       });
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "path.rug", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface,
+        Key = "path.rug", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f)), Occupancy = EnOccupancy.Surface,
       });
       EntityType(editor, "path.chair");
       return editor;

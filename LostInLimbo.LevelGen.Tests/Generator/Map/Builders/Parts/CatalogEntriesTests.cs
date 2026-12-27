@@ -39,8 +39,8 @@ public sealed class CatalogEntriesTests
 
     // Assert: Field by field.
     Assert.Equal("shelf", editor.Map.Strings[type.Key]);
-    Assert.Equal((asset.BoxMin, asset.BoxMax, asset.InnerMin, asset.InnerMax), (type.BoxMin, type.BoxMax, type.InnerMin, type.InnerMax));
-    Assert.Equal((asset.MapCollisionMin, asset.MapCollisionMax), (type.MapCollisionMin, type.MapCollisionMax));
+    Assert.Equal((asset.Box, asset.InnerBox), (type.Box, type.InnerBox));
+    Assert.Equal(asset.MapCollisions, type.MapCollisions);
     Assert.Equal((asset.Occupancy, EnRestFaces.YPlus), (type.Occupancy, type.RestFaces));
     Assert.Equal(asset.Surfaces.Select(surface => new LilEntitySurface(surface.Min, surface.Max, surface.Face)), type.Surfaces);
   }
@@ -57,10 +57,10 @@ public sealed class CatalogEntriesTests
 
     // Assert: Never the editor's own default by accident; without an inner box nothing clips.
     Assert.Equal(expected, type.RestFaces);
-    Assert.Equal((type.BoxMin, type.BoxMax), (type.InnerMin, type.InnerMax));
+    Assert.Equal(type.Box, type.InnerBox);
 
-    // Assert: Without a map collision box, others leave no more free than the box.
-    Assert.Equal((type.BoxMin, type.BoxMax), (type.MapCollisionMin, type.MapCollisionMax));
+    // Assert: Without a map collision box there is none, so others leave the box free.
+    Assert.Empty(type.MapCollisions);
   }
 
   [Fact]

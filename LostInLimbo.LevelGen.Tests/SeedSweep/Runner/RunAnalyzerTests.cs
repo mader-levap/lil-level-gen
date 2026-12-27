@@ -675,7 +675,7 @@ public sealed class RunAnalyzerTests
       var body = TestMaps.EntityType(editor, "prop.crate");
       var carpet = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "prop.carpet", BoxMin = new Vector3(-0.4f, -0.4f, 0), BoxMax = new Vector3(0.4f, 0.4f, 0.02f), Occupancy = EnOccupancy.Surface,
+        Key = "prop.carpet", Box = new(new Vector3(-0.4f, -0.4f, 0), new Vector3(0.4f, 0.4f, 0.02f)), Occupancy = EnOccupancy.Surface,
       });
       var reserve = TestMaps.EntityType(editor, "reserve.clear");
       void Add(EnEntityKind kind, ushort type, int x, int y, int z, EnMount mount = EnMount.None) =>

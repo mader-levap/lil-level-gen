@@ -1,5 +1,6 @@
-using System.Numerics;
+using System.Text.Json.Serialization;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 
@@ -9,11 +10,9 @@ namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 /// </summary>
 public sealed record ThmClearance
 {
-  /// <summary>Minimum corner in the asset's frame, meters, relative to the pivot.</summary>
-  public Vector3 BoxMin { get; init; }
-
-  /// <summary>Maximum corner in the asset's frame, meters, relative to the pivot.</summary>
-  public Vector3 BoxMax { get; init; }
+  /// <summary>The box in the asset's frame, meters, relative to the pivot; not null. Required in JSON.</summary>
+  [JsonRequired]
+  public LilLocalBox Box { get; init; } = LilLocalBox.Zero;
 
   /// <summary>What is kept clear: the volume, the surfaces it touches, or both; never none.</summary>
   public EnOccupancy Occupancy { get; init; } = EnOccupancy.Body;

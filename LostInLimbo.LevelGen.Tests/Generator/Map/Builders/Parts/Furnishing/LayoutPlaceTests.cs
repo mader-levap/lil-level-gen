@@ -14,8 +14,8 @@ public sealed class LayoutPlaceTests
   private const float Tolerance = 1e-4f;
 
   /// <summary>A bench 1.6 m wide and 0.4 m deep whose pivot is in the middle of its back, with the cells in front of it kept clear.</summary>
-  private static readonly LayoutItem Bench = new("bench", new Vector3(-0.8f, 0, 0), new Vector3(0.8f, 0.4f, 0.5f),
-    [(new Vector3(-0.8f, 1.15f, 0), new Vector3(0.8f, 1.85f, 1))]);
+  private static readonly LayoutItem Bench = new("bench", new(new Vector3(-0.8f, 0, 0), new Vector3(0.8f, 0.4f, 0.5f)),
+    [new(new Vector3(-0.8f, 1.15f, 0), new Vector3(0.8f, 1.85f, 1))]);
 
   [Theory]
   [InlineData(EnMount.XMinus, 2, 2.1f, 3, 2.5f, 4.6f, 2, 3)]
@@ -56,14 +56,14 @@ public sealed class LayoutPlaceTests
   [Fact]
   public void Item_TakesItsMapCollisionBoxFromItsAsset()
   {
-    // Act: Items of an asset with one corner of it, and with none.
-    var asset = new ThmAsset { Kind = EnThmAssetKind.Entity, BoxMin = Vector3.Zero, BoxMax = Vector3.One };
+    // Act: Items of an asset with one, and without.
+    var asset = new ThmAsset { Kind = EnThmAssetKind.Entity, Box = new(Vector3.Zero, Vector3.One) };
     var plain = LayoutItem.Of("box", asset);
-    var wide = LayoutItem.Of("box", asset with { MapCollisionMax = 1.5f * Vector3.One });
+    var wide = LayoutItem.Of("box", asset with { MapCollisions = [new(-Vector3.One / 2, 1.5f * Vector3.One)] });
 
-    // Assert: What isn't given is that of the box.
-    Assert.Equal((Vector3.Zero, Vector3.One), (plain.MapCollisionMin, plain.MapCollisionMax));
-    Assert.Equal((Vector3.Zero, 1.5f * Vector3.One), (wide.MapCollisionMin, wide.MapCollisionMax));
+    // Assert: Without one, it is the box.
+    Assert.Equal(asset.Box, plain.MapCollision);
+    Assert.Equal(new LilLocalBox(-Vector3.One / 2, 1.5f * Vector3.One), wide.MapCollision);
   }
 
   [Theory]
@@ -72,7 +72,7 @@ public sealed class LayoutPlaceTests
   public void FitsBeside_KeepsMapCollisionBoxesApart(float from, bool fits)
   {
     // Arrange: A bench from 2 to 3.6 m that needs 0.4 m more at its end, and a plain one further along the wall.
-    var wide = Bench with { MapCollisionMax = Bench.BoxMax + new Vector3(0.4f, 0, 0) };
+    var wide = Bench with { MapCollision = Bench.Box with { Max = Bench.Box.Max + new Vector3(0.4f, 0, 0) } };
     var first = new LayoutPlace(wide, EnMount.YMinus, 0, 0, 2, 0.1f, false);
     var second = new LayoutPlace(Bench, EnMount.YMinus, 0, 0, from, 0.1f, false);
 
@@ -90,9 +90,9 @@ public sealed class LayoutPlaceTests
   {
     // Arrange: A stool 0.6 m wide that keeps a box as wide as itself clear, at the start of a cell or 0.05 m further; and a cabinet 0.9 m
     // deep in the next cell, whose wall pushes it 0.15 m further, to 1.05 m. Its own cells aren't those kept clear.
-    var stool = new LayoutItem("stool", new Vector3(-0.3f, 0, 0), new Vector3(0.3f, 0.4f, 0.5f),
-      [(new Vector3(-0.3f, 1.1f, 0.15f), new Vector3(0.3f, 1.8f, 0.85f))]);
-    var cabinet = new LayoutItem("cabinet", new Vector3(-0.4f, 0, 0), new Vector3(0.4f, 0.9f, 1.9f), []);
+    var stool = new LayoutItem("stool", new(new Vector3(-0.3f, 0, 0), new Vector3(0.3f, 0.4f, 0.5f)),
+      [new(new Vector3(-0.3f, 1.1f, 0.15f), new Vector3(0.3f, 1.8f, 0.85f))]);
+    var cabinet = new LayoutItem("cabinet", new(new Vector3(-0.4f, 0, 0), new Vector3(0.4f, 0.9f, 1.9f)), []);
     var sitting = new LayoutPlace(stool, EnMount.YMinus, 0, 0, from, 0.1f, false);
     var pushed = new LayoutPlace(cabinet, EnMount.XMinus, 0, 0, 1.1f, 0.15f, false);
 

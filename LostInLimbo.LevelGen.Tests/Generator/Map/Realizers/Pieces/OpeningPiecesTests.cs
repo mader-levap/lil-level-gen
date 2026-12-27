@@ -792,7 +792,7 @@ public sealed class OpeningPiecesTests
       // at a quarter of its width.
       var catalog = new Catalog().Change(Catalog.Bar, bar => bar with
       {
-        BoxMin = new Vector3(-0.1f, 0f, -0.25f), BoxMax = new Vector3(0.1f, 0.05f, 1.75f), Stretch = EnThmAxes.Z, Anchor = new Vector2(0.25f, 0.9f),
+        Box = new(new Vector3(-0.1f, 0f, -0.25f), new Vector3(0.1f, 0.05f, 1.75f)), Stretch = EnThmAxes.Z, Anchor = new Vector2(0.25f, 0.9f),
       });
       var plan = WithFloors(Wall(catalog: catalog));
       var door = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), change: spec => spec with

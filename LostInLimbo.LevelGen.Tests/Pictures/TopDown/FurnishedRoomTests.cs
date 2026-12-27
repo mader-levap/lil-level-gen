@@ -47,7 +47,7 @@ public sealed class FurnishedRoomTests
     var asset = HomeCatalog.Shared.Assets.Assets["home.bath.toilet.enclosed"];
     var type = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "home.bath.toilet.enclosed", BoxMin = asset.BoxMin!.Value, BoxMax = asset.BoxMax!.Value, Occupancy = EnOccupancy.Body,
+      Key = "home.bath.toilet.enclosed", Box = new(asset.Box!.Min, asset.Box!.Max), Occupancy = EnOccupancy.Body,
     });
     editor.AddEntity(new LilEntitySpec
     {
@@ -61,7 +61,7 @@ public sealed class FurnishedRoomTests
     // Assert: The toilet is a shape and not a box; only the floor is.
     var thing = Assert.Single(plan.Shapes);
     Assert.Single(plan.Boxes);
-    Assert.True(IsNear(thing.Top, asset.BoxMax.Value.Z), $"Its top is at {thing.Top}.");
+    Assert.True(IsNear(thing.Top, asset.Box.Max.Z), $"Its top is at {thing.Top}.");
     Assert.Equal("#123456", thing.Color);
 
     // Assert: All of it fills the turned box, and the box that hides the cistern lies at its back.

@@ -116,8 +116,9 @@ public sealed class WorldCopyTests
     Assert.True(copy.Map.Features.Any(feature => feature.InnerMin == new Vector3(0f, 0.1f, 0f)), "The stairs' inner box must be copied.");
     Assert.True(copy.Map.Features.Any(feature => feature.OuterMin == new Vector3(0f, 0.05f, 0f) && feature.OuterMax == new Vector3(2f, 0.95f, 2f)),
       "The stairs' outer box must be copied.");
-    Assert.True(copy.Map.EntityTypes.Any(type => type.InnerMin == new Vector3(-0.04f, -0.04f, 0f)), "The cup's inner box must be copied.");
-    Assert.True(copy.Map.EntityTypes.Any(type => type.MapCollisionMax == new Vector3(0.07f, 0.05f, 0.15f)), "The cup's map collision box must be copied.");
+    Assert.True(copy.Map.EntityTypes.Any(type => type.InnerBox.Min == new Vector3(-0.04f, -0.04f, 0f)), "The cup's inner box must be copied.");
+    Assert.True(copy.Map.EntityTypes.Any(type => type.MapCollisions.Any(box => box.Max == new Vector3(0.07f, 0.05f, 0.15f))),
+      "The cup's map collision box must be copied.");
   }
 
   [Fact]

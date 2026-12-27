@@ -13,7 +13,7 @@ using static LostInLimbo.LevelGen.Tests.Helpers.TestMaps.Drawn;
 namespace LostInLimbo.LevelGen.Tests.Api.Editor;
 
 /// <summary>
-/// Tests of map collision boxes (<see cref="LilEntityType.MapCollisionMin"/>): other things leave them free, walls, openings and
+/// Tests of map collision boxes (<see cref="LilEntityType.MapCollisions"/>): other things leave them free, walls, openings and
 /// reservations don't care. Each case asks the editor and the validator. Room and types: <see cref="TestMaps.Drawn"/>, whose floor and
 /// ceiling reach 0.1 m into it, so things on the floor are drawn 0.1 m higher.
 /// </summary>
@@ -30,14 +30,14 @@ public sealed class LevelMapEditorMapCollisionTests
     var (min, max) = (new Vector3(-0.2f, -0.15f, 0f), new Vector3(0.2f, 0.15f, 0.55f));
     return editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.basket", BoxMin = min, BoxMax = max, MapCollisionMin = min - below, MapCollisionMax = max + above, Occupancy = EnOccupancy.Body,
+      Key = "test.basket", Box = new(min, max), MapCollisions = [new(min - below, max + above)], Occupancy = EnOccupancy.Body,
     });
   }
 
   /// <summary>Add a small thing for a wall, 0.14 × 0.12 × 0.14 m, its pivot in the middle of its back.</summary>
   private static ushort AddHolder(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
   {
-    Key = "test.holder", BoxMin = new Vector3(-0.07f, 0f, -0.07f), BoxMax = new Vector3(0.07f, 0.12f, 0.07f), Occupancy = EnOccupancy.Surface,
+    Key = "test.holder", Box = new(new Vector3(-0.07f, 0f, -0.07f), new Vector3(0.07f, 0.12f, 0.07f)), Occupancy = EnOccupancy.Surface,
   });
 
   /// <summary>Add one thing, ask the editor about another, add that unchecked and ask the validator. Both must find just the expected issue.</summary>
@@ -104,7 +104,7 @@ public sealed class LevelMapEditorMapCollisionTests
     var basket = OnFloor(AddBasket(editor, Vector3.Zero, new Vector3(0f, 0f, 0.35f)), 1.5f, 1.5f);
     var lamp = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.hovering", BoxMin = new Vector3(-0.07f), BoxMax = new Vector3(0.07f), Occupancy = EnOccupancy.Body,
+      Key = "test.hovering", Box = new(new Vector3(-0.07f), new Vector3(0.07f)), Occupancy = EnOccupancy.Body,
     });
 
     // Act/Assert: Only above that.
@@ -145,8 +145,8 @@ public sealed class LevelMapEditorMapCollisionTests
       var editor = CreateEditor();
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.mirror", BoxMin = new Vector3(-0.2f, 0f, -0.3f), BoxMax = new Vector3(0.2f, 0.01f, 0.3f),
-        MapCollisionMax = new Vector3(0.2f, 0.01f + room, 0.3f), Occupancy = EnOccupancy.Surface,
+        Key = "test.mirror", Box = new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f, 0.3f)),
+        MapCollisions = [new(new Vector3(-0.2f, 0f, -0.3f), new Vector3(0.2f, 0.01f + room, 0.3f))], Occupancy = EnOccupancy.Surface,
       });
       var (picture, cabinet) = (OnSouthWall(type, 1.5f, 1.5f, 1), OnSouthWall(WallCabinet, 1.5f, 1.5f, 1));
 
@@ -176,8 +176,8 @@ public sealed class LevelMapEditorMapCollisionTests
     var editor = CreateEditor();
     var cup = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.cup", BoxMin = new Vector3(-0.05f, -0.05f, 0f), BoxMax = new Vector3(0.05f, 0.05f, 0.1f),
-      MapCollisionMin = new Vector3(-0.05f - room, -0.05f, -room), MapCollisionMax = new Vector3(0.05f + room, 0.05f, 0.1f), Occupancy = EnOccupancy.Body,
+      Key = "test.cup", Box = new(new Vector3(-0.05f, -0.05f, 0f), new Vector3(0.05f, 0.05f, 0.1f)),
+      MapCollisions = [new(new Vector3(-0.05f - room, -0.05f, -room), new Vector3(0.05f + room, 0.05f, 0.1f))], Occupancy = EnOccupancy.Body,
     });
     var table = editor.AddEntity(OnFloor(Table, 1.5f, 1.5f));
     LilEntitySpec Cup(float x) => On(table, cup, new Vector3(x, 1.5f, TableTop), new LilPoint(1, 1, 0));

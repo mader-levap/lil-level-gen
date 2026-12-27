@@ -268,8 +268,7 @@ internal static class PathKeeper
     var type = editor.AddEntityType(new LilEntityTypeSpec
     {
       Key = TypeKey(typeKeyPrefix, length, run.Height),
-      BoxMin = new Vector3(-halfWidth, -halfLength, Inset),
-      BoxMax = new Vector3(halfWidth, halfLength, run.Height - Inset),
+      Box = new(new Vector3(-halfWidth, -halfLength, Inset), new Vector3(halfWidth, halfLength, run.Height - Inset)),
       Occupancy = EnOccupancy.Body,
     });
     return new LilEntitySpec

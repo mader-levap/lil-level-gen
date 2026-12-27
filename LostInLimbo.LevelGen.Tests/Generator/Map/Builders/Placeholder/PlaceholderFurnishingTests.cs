@@ -207,8 +207,8 @@ public sealed class PlaceholderFurnishingTests
       {
         Assert.True(types.TryGetValue(item.Key, out var type), $"Missing type {item.Key}.");
         var asset = DebugThemeCatalog.Shared.Assets.Assets[item.Key];
-        Assert.True((type!.BoxMin, type.BoxMax, type.Occupancy) == (asset.BoxMin, asset.BoxMax, asset.Occupancy),
-          $"{item.Key}: {type.BoxMin}..{type.BoxMax} {type.Occupancy}.");
+        Assert.True((type!.Box, type.Occupancy) == (asset.Box, asset.Occupancy),
+          $"{item.Key}: {type.Box} {type.Occupancy}.");
         Assert.True(type.Surfaces.Select(surface => (surface.Min, surface.Max, surface.Face)).SequenceEqual(asset.Surfaces.Select(surface => (surface.Min, surface.Max, surface.Face))),
           $"{item.Key}: surfaces {string.Join(", ", type.Surfaces)}.");
       }
@@ -219,12 +219,13 @@ public sealed class PlaceholderFurnishingTests
     {
       // Arrange/Act/Assert: The table has its top; the bookcase four 0.4 m compartments and its top; the book its cover,
       // offered while it lies; only surface items may be carried (book lying or on its edge, vase upright).
-      Assert.True(TypeOf(Table).Surfaces.Count == 1 && TypeOf(Table).Surfaces[0].IsOpenAbove && TypeOf(Table).Surfaces[0].Min.Z == TypeOf(Table).BoxMax.Z, "Table top.");
+      Assert.True(TypeOf(Table).Surfaces.Count == 1 && TypeOf(Table).Surfaces[0].IsOpenAbove &&
+        TypeOf(Table).Surfaces[0].Min.Z == TypeOf(Table).Box.Max.Z, "Table top.");
       Assert.True(TypeOf(Bookcase).Surfaces.Count == 5
         && TypeOf(Bookcase).Surfaces.Take(4).All(surface => MathF.Abs(surface.Max.Z - surface.Min.Z - CompartmentHeight) <= Tolerance)
-        && TypeOf(Bookcase).Surfaces[4].IsOpenAbove && TypeOf(Bookcase).Surfaces[4].Min.Z == TypeOf(Bookcase).BoxMax.Z, "Bookcase compartments and top.");
+        && TypeOf(Bookcase).Surfaces[4].IsOpenAbove && TypeOf(Bookcase).Surfaces[4].Min.Z == TypeOf(Bookcase).Box.Max.Z, "Bookcase compartments and top.");
       Assert.True(TypeOf(Book).Surfaces.Count == 1 && TypeOf(Book).Surfaces[0].IsOpenAbove && TypeOf(Book).Surfaces[0].Face == EnRestFaces.Bottom
-        && TypeOf(Book).Surfaces[0].Min.Z == TypeOf(Book).BoxMax.Z, "Book cover.");
+        && TypeOf(Book).Surfaces[0].Min.Z == TypeOf(Book).Box.Max.Z, "Book cover.");
       Assert.True(Items.Except([Table, Bookcase, Book]).All(item => TypeOf(item).Surfaces.Count == 0), "Only the table, the bookcase and the book have surfaces.");
       Assert.True((TypeOf(Book).RestFaces, TypeOf(Vase).RestFaces) == (EnRestFaces.Bottom | EnRestFaces.XMinus, EnRestFaces.Bottom), "Rest faces of book and vase.");
       Assert.True(Items.Except(SurfaceItems).All(item => TypeOf(item).RestFaces == EnRestFaces.None), "Only surface items may be carried.");
@@ -236,9 +237,10 @@ public sealed class PlaceholderFurnishingTests
     {
       // Arrange/Act/Assert: Floor items pivot at the bottom center, wall items at the back center, the ceiling lamp at the
       // top center.
-      Assert.True((TypeOf(Table).BoxMin, TypeOf(Table).BoxMax) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
-      Assert.True((TypeOf(Painting).BoxMin, TypeOf(Painting).BoxMax) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
-      Assert.True((TypeOf(LampCeiling).BoxMin, TypeOf(LampCeiling).BoxMax) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)), "Ceiling lamp box.");
+      Assert.True((TypeOf(Table).Box.Min, TypeOf(Table).Box.Max) == (new Vector3(-0.8f, -0.4f, 0), new Vector3(0.8f, 0.4f, 0.75f)), "Table box.");
+      Assert.True((TypeOf(Painting).Box.Min, TypeOf(Painting).Box.Max) == (new Vector3(-0.4f, 0, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), "Painting box.");
+      Assert.True((TypeOf(LampCeiling).Box.Min, TypeOf(LampCeiling).Box.Max) == (new Vector3(-0.25f, -0.25f, -0.4f), new Vector3(0.25f, 0.25f, 0)),
+        "Ceiling lamp box.");
       Assert.True(Items.All(item => item.Key.StartsWith("debug.ent.", StringComparison.Ordinal)), "Every key has the debug prefix.");
     }
   }
@@ -405,7 +407,7 @@ public sealed class PlaceholderFurnishingTests
       });
       var reserve = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.cell", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 0.85f), Occupancy = EnOccupancy.Body,
+        Key = "test.reserve.cell", Box = new(new Vector3(-0.35f, -0.35f, 0.15f), new Vector3(0.35f, 0.35f, 0.85f)), Occupancy = EnOccupancy.Body,
       });
       foreach (var cell in SpawnRoomBox.Cells().Where(cell => cell.Z == 0 && !free.Contains(cell)))
       {
@@ -415,7 +417,7 @@ public sealed class PlaceholderFurnishingTests
           Anchor = cell, Rotation = Quaternion.Identity,
         });
       }
-      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = Spawn.Key, BoxMin = TypeOf(Spawn).BoxMin, BoxMax = TypeOf(Spawn).BoxMax, Occupancy = TypeOf(Spawn).Occupancy });
+      var type = editor.AddEntityType(new LilEntityTypeSpec { Key = Spawn.Key, Box = TypeOf(Spawn).Box, Occupancy = TypeOf(Spawn).Occupancy });
       var spec = new LilEntitySpec
       {
         Kind = EnEntityKind.Spawn, Type = type, SpaceId = TestMaps.Paths.Space, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4),
@@ -1161,7 +1163,7 @@ public sealed class PlaceholderFurnishingTests
     [Fact]
     public void Pictures_StayClearOfTheOpeningBesideThem_AndMayReachPastTheirCell()
     {
-      var half = (TypeOf(Picture).BoxMax.X - TypeOf(Picture).BoxMin.X) / 2;
+      var half = (TypeOf(Picture).Box.Max.X - TypeOf(Picture).Box.Min.X) / 2;
       var kept = new HashSet<(EnMount Mount, int Step)>();
       var reaching = new HashSet<(EnMount Mount, int Step)>();
       foreach (var (sizeX, sizeY) in Sizes)
@@ -1318,7 +1320,7 @@ public sealed class PlaceholderFurnishingTests
         // Assert: Only the carpet's inner box is smaller than its box, by half the thick wall on X and Y.
         var key = map.Strings[type.Key];
         var clip = key == Carpet.Key ? new Vector3(ThickWallThickness / 2, ThickWallThickness / 2, 0f) : Vector3.Zero;
-        Assert.True(type.InnerMin == type.BoxMin + clip && type.InnerMax == type.BoxMax - clip, $"{key}: inner {type.InnerMin}..{type.InnerMax}.");
+        Assert.True(type.InnerBox.Min == type.Box.Min + clip && type.InnerBox.Max == type.Box.Max - clip, $"{key}: inner {type.InnerBox}.");
       }
     }
 
@@ -1485,7 +1487,7 @@ public sealed class PlaceholderFurnishingTests
     /// <param name="tags">Tags of that book.</param>
     private static ThmCatalog WithSecondBook(params string[] tags) => CatalogWith(assets => assets[SecondBook] = assets[DebugKeys.Book] with
     {
-      Tags = tags, BoxMax = new Vector3(0.125f, 0.09f, 0.02f),
+      Tags = tags, Box = assets[DebugKeys.Book].Box! with { Max = new Vector3(0.125f, 0.09f, 0.02f) },
       Surfaces = [new ThmSurface { Min = new Vector3(-0.125f, -0.09f, 0.02f), Max = new Vector3(0.125f, 0.09f, 0.02f) }],
     });
 
@@ -1608,7 +1610,7 @@ public sealed class PlaceholderFurnishingTests
           else if (map.EntityTypes[standing.Support.Type].Surfaces[standing.Surface].IsOpenAbove) onBookcaseTops++;
           else inCompartments++;
           if (ItemOf(map, entity) == Vase) vases++;
-          else if (standing.Height > TypeOf(Book).BoxMax.Z + Tolerance) standingBooks++;
+          else if (standing.Height > TypeOf(Book).Box.Max.Z + Tolerance) standingBooks++;
           else lying++;
         }
         var supports = EntitiesOf(map, Table, Bookcase);

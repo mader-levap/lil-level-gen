@@ -65,12 +65,10 @@ internal static class MapBinaryReader
       entityTypes.Add(new LilEntityType
       {
         Id = (ushort)index,
-        BoxMin = ReadVector3(reader),
-        BoxMax = ReadVector3(reader),
-        InnerMin = ReadVector3(reader),
-        InnerMax = ReadVector3(reader),
-        MapCollisionMin = ReadVector3(reader),
-        MapCollisionMax = ReadVector3(reader),
+        Box = new(ReadVector3(reader), ReadVector3(reader)),
+        InnerBox = new(ReadVector3(reader), ReadVector3(reader)),
+        MapCollisions = ReadList(reader, "entity map collision box", MapCollisionSize, itemReader =>
+          new LilMapCollision(ReadVector3(itemReader), ReadVector3(itemReader))),
         Occupancy = ReadFlags<EnOccupancy>(reader, "entity occupancy"),
         RestFaces = ReadFlags<EnRestFaces>(reader, "entity rest faces"),
         Key = reader.ReadInt32(),

@@ -62,7 +62,7 @@ public sealed class LevelMapEditorFeatureConflictTests
   {
     var type = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "crate.small", BoxMin = new Vector3(-0.25f, -0.25f, 0f), BoxMax = new Vector3(0.25f, 0.25f, 0.8f), Occupancy = EnOccupancy.Body,
+      Key = "crate.small", Box = new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.8f)), Occupancy = EnOccupancy.Body,
     });
     return editor.AddEntity(new LilEntitySpec
     {
@@ -76,7 +76,7 @@ public sealed class LevelMapEditorFeatureConflictTests
   {
     var type = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "reserve.cell", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.Body,
+      Key = "reserve.cell", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)), Occupancy = EnOccupancy.Body,
     });
     return editor.AddEntity(new LilEntitySpec
     {

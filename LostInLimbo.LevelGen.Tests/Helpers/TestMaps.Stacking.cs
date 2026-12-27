@@ -106,7 +106,7 @@ internal static partial class TestMaps
         case "position": root.Position = root.Position with { X = float.NaN }; break;
         case "rotation": root.Rotation = new Quaternion(float.NaN, 0f, 0f, 1f); break;
         case "type": root.Type = 0; break;
-        case "box": map.EntityTypes[Table].BoxMin = new Vector3(1f, -0.3f, 0f); break; // past BoxMax
+        case "box": map.EntityTypes[Table].Box = map.EntityTypes[Table].Box with { Min = new Vector3(1f, -0.3f, 0f) }; break; // past the max
         case "space": root.SpaceId = other; break;
         default: throw new ArgumentException($"Unknown fault {fault}.", nameof(fault));
       }
@@ -149,7 +149,7 @@ internal static partial class TestMaps
       AddItem(editor, "stack.statue", new Vector3(-0.1f, -0.1f, 0f), new Vector3(0.1f, 0.1f, 0.3f), EnRestFaces.None);
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "stack.rug", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface,
+        Key = "stack.rug", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f)), Occupancy = EnOccupancy.Surface,
       });
       AddFurniture(editor, "stack.crate", new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.6f),
         Open(new Vector3(-0.3f, -0.3f, 0.6f), new Vector3(0.3f, 0.3f, 0.6f)));
@@ -180,17 +180,17 @@ internal static partial class TestMaps
 
     /// <summary>Add a body type with surfaces, carried upright.</summary>
     private static void AddFurniture(LevelMapEditor editor, string key, Vector3 min, Vector3 max, params LilEntitySurface[] surfaces) =>
-      editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces });
+      editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(min, max), Occupancy = EnOccupancy.Body, Surfaces = surfaces });
 
     /// <summary>Add a body type with surfaces that may itself be carried.</summary>
     private static void AddCarrier(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces, params LilEntitySurface[] surfaces) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces, RestFaces = restFaces,
+        Key = key, Box = new(min, max), Occupancy = EnOccupancy.Body, Surfaces = surfaces, RestFaces = restFaces,
       });
 
     /// <summary>Add a body type without surfaces.</summary>
     private static void AddItem(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnRestFaces restFaces) =>
-      editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, RestFaces = restFaces });
+      editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(min, max), Occupancy = EnOccupancy.Body, RestFaces = restFaces });
   }
 }

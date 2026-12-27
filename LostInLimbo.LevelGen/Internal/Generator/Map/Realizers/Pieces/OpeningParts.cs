@@ -47,7 +47,7 @@ internal static class OpeningParts
   /// <summary>How far a dressing stands out of the wall's surface, meters: its model stands on it with its back, facing away.</summary>
   /// <param name="dressing">The dressing drawn.</param>
   /// <returns>How far its box reaches along +Y; 0 without a box.</returns>
-  public static float DressingDepth(ThmAsset dressing) => dressing.BoxMax is { } max ? MathF.Max(max.Y, 0f) : 0f;
+  public static float DressingDepth(ThmAsset dressing) => dressing.Box is { } box ? MathF.Max(box.Max.Y, 0f) : 0f;
 
   /// <summary>How far a chosen dressing stands out of the wall's surface, by the part or twin that is really drawn there.</summary>
   /// <param name="assets">Assets by key.</param>

@@ -16,7 +16,7 @@ internal static class HandWrittenCatalog
       "assets": {
         "home.tv.crt": {
           "kind": "Entity", "tags": ["o.home", "t.furniture", "t.electronics", "t.tv", "t.tabletop", "c.cheap", "c.old"],
-          "boxMin": [-0.3, 0, 0], "boxMax": [0.3, 0.45, 0.5], "occupancy": "Body", "mount": "Floor",
+          "box": { "min": [-0.3, 0, 0], "max": [0.3, 0.45, 0.5] }, "occupancy": "Body", "mount": "Floor",
           "materialSlots": [ { "slot": "body", "from": "Fixed", "material": "plastic.beige" } ],
           "variants": [ { "weight": 1, "tags": ["w.worn"], "materials": { "body": "plastic.beige.dirty" } } ],
           "model": "props/home/tv_crt"

@@ -684,32 +684,28 @@
       "kind": "Seam",
       "description": "Flat, narrow strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "boxMin": [0, 0, -0.03],
-      "boxMax": [1, 0.01, 0.03],
+      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
       "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
     },
     "home.geo.seam.wall": {
       "kind": "Seam",
       "description": "Flat, narrow strip on a wall that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "boxMin": [0, 0, -0.03],
-      "boxMax": [1, 0.01, 0.03],
+      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
       "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
     },
     "home.geo.seam.ceiling": {
       "kind": "Seam",
       "description": "Flat, narrow strip on the ceiling that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "boxMin": [0, 0, -0.03],
-      "boxMax": [1, 0.01, 0.03],
+      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
       "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
     },
     "home.geo.seam.threshold": {
       "kind": "Seam",
       "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.5, 0],
-      "boxMax": [1, 0.5, 1],
+      "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },
       "stretch": "X, Y, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.threshold.wood" }]
     },
@@ -798,8 +794,7 @@
       "kind": "OpeningPart",
       "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.035, 0],
-      "boxMax": [0.74, 0.005, 2.0],
+      "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
@@ -814,8 +809,7 @@
       "kind": "OpeningPart",
       "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home"],
-      "boxMin": [-0.74, -0.035, 0],
-      "boxMax": [0, 0.005, 2.0],
+      "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
@@ -830,8 +824,7 @@
       "kind": "OpeningPart",
       "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.035, 0],
-      "boxMax": [0.74, 0.005, 2.0],
+      "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
         { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
@@ -849,8 +842,7 @@
       "kind": "OpeningPart",
       "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home"],
-      "boxMin": [-0.74, -0.035, 0],
-      "boxMax": [0, 0.005, 2.0],
+      "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
         { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
@@ -868,8 +860,7 @@
       "kind": "OpeningPart",
       "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home"],
-      "boxMin": [0.565, -0.09, 0.985],
-      "boxMax": [0.685, 0.06, 1.015],
+      "box": { "min": [0.565, -0.09, 0.985], "max": [0.685, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle",
       "depth": 0.15
@@ -878,8 +869,7 @@
       "kind": "OpeningPart",
       "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home"],
-      "boxMin": [-0.685, -0.09, 0.985],
-      "boxMax": [-0.565, 0.06, 1.015],
+      "box": { "min": [-0.685, -0.09, 0.985], "max": [-0.565, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_mirrored",
       "depth": 0.15
@@ -888,8 +878,7 @@
       "kind": "OpeningPart",
       "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home"],
-      "boxMin": [0.565, -0.09, 0.905],
-      "boxMax": [0.685, 0.06, 1.015],
+      "box": { "min": [0.565, -0.09, 0.905], "max": [0.685, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom",
       "depth": 0.15
@@ -898,8 +887,7 @@
       "kind": "OpeningPart",
       "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home"],
-      "boxMin": [-0.685, -0.09, 0.905],
-      "boxMax": [-0.565, 0.06, 1.015],
+      "box": { "min": [-0.685, -0.09, 0.905], "max": [-0.565, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom_mirrored",
       "depth": 0.15
@@ -1039,8 +1027,7 @@
       "kind": "OpeningPart",
       "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.1, 0],
-      "boxMax": [0.84, 0.02, 0.03],
+      "box": { "min": [0, -0.1, 0], "max": [0.84, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
@@ -1054,8 +1041,7 @@
       "kind": "OpeningPart",
       "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.1, 0],
-      "boxMax": [1.0, 0.02, 0.03],
+      "box": { "min": [0, -0.1, 0], "max": [1.0, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
@@ -1088,8 +1074,7 @@
       "kind": "OpeningPart",
       "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
       "tags": ["o.home"],
-      "boxMin": [0, -0.1, 0],
-      "boxMax": [1.7, 0.02, 0.03],
+      "box": { "min": [0, -0.1, 0], "max": [1.7, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
@@ -1139,8 +1124,7 @@
       "kind": "Dressing",
       "description": "Open curtains: a gathered length of cloth at each side of the window, straight folds from top to bottom, the middle free. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": ["o.home", "t.curtains", "f.living", "f.bedroom", "f.dining", "f.study"],
-      "boxMin": [0, 0, 0],
-      "boxMax": [1, 0.1, 1],
+      "box": { "min": [0, 0, 0], "max": [1, 0.1, 1] },
       "stretch": "X, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.cloth.beige" }],
       "variants": [
@@ -1158,8 +1142,7 @@
       "kind": "Dressing",
       "description": "Venetian blinds, lowered, with the slats half open: a narrow box at the top, level slats and a rail at the bottom. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": ["o.home", "t.blinds", "f.kitchen", "f.study"],
-      "boxMin": [0, 0, 0],
-      "boxMax": [1, 0.05, 1],
+      "box": { "min": [0, 0, 0], "max": [1, 0.05, 1] },
       "stretch": "X, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.blind.white" }],
       "variants": [
@@ -1173,8 +1156,7 @@
       "kind": "Dressing",
       "description": "Roller blind of fabric, rolled up to a third of the window: a round roll at the top and a flat length of cloth with a thin rail. It is stretched in width and height, so nothing on it may look wrong when stretched.",
       "tags": ["o.home", "t.blinds", "f.kitchen", "f.bedroom"],
-      "boxMin": [0, 0, 0],
-      "boxMax": [1, 0.05, 1],
+      "box": { "min": [0, 0, 0], "max": [1, 0.05, 1] },
       "stretch": "X, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.roller.beige" }],
       "variants": [
@@ -1189,8 +1171,7 @@
       "description": "Toilet with its bowl on the floor and a low cistern behind it, lid closed. The cistern touches the wall.",
       "topDown": "rect -0.19 -0.35 0.19 -0.17 r0.04; rect -0.18 -0.17 0.18 0.35 r0.03/0.18",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern"],
-      "boxMin": [-0.2, -0.35, 0],
-      "boxMax": [0.2, 0.35, 0.8],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1199,15 +1180,14 @@
       "model": "props/home/toilet",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.toilet.highcistern": {
       "kind": "Entity",
       "description": "Old toilet: a bowl on the floor and an iron cistern high on the wall, with a pipe between them and a chain to pull.",
       "topDown": "rect -0.18 -0.25 0.18 0.35 r0.06/0.18; rect -0.16 -0.35 0.16 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
-      "boxMin": [-0.2, -0.35, 0],
-      "boxMax": [0.2, 0.35, 1.9],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1216,15 +1196,14 @@
       "model": "props/home/toilet_highcistern",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.toilet.enclosed": {
       "kind": "Entity",
       "description": "Modern toilet: a bowl hung on a slim box that hides the cistern, with a flush plate on its front and a ledge on top.",
       "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.18 -0.2 0.18 0.35 r0.03/0.18",
       "tags": ["o.home", "t.toilet", "t.sanitary", "c.modern"],
-      "boxMin": [-0.2, -0.35, 0],
-      "boxMax": [0.2, 0.35, 1],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
         { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" },
@@ -1239,15 +1218,14 @@
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1] }],
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.2, 0.8, 0.15], "boxMax": [0.2, 1.5, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.sink": {
       "kind": "Entity",
       "description": "Bathroom sink on a pedestal, with one tap and a flat rim on both sides to put things on.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.21 -0.11 0.21 0.18; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
-      "boxMin": [-0.3, -0.225, 0],
-      "boxMax": [0.3, 0.225, 0.85],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1257,15 +1235,14 @@
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.3, 0.925, 0.15], "boxMax": [0.3, 1.625, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.sink.cabinet": {
       "kind": "Entity",
       "description": "Bathroom sink set into a low cabinet with two plain doors, with one tap and room beside the basin.",
       "topDown": "rect -0.3 -0.225 0.3 0.225; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.02 -0.19 0.02 -0.05",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
-      "boxMin": [-0.3, -0.225, 0],
-      "boxMax": [0.3, 0.225, 0.85],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1275,15 +1252,14 @@
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.3, 0.925, 0.15], "boxMax": [0.3, 1.625, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.handbasin": {
       "kind": "Entity",
       "description": "Very small hand basin for a WC, on a thin pedestal, with one cold tap.",
       "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.12 -0.07 0.12 0.12; rect -0.02 -0.13 0.02 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
-      "boxMin": [-0.18, -0.15, 0],
-      "boxMax": [0.18, 0.15, 0.8],
+      "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1292,16 +1268,15 @@
       "model": "props/home/handbasin",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.18, 1.0, 0.15], "boxMax": [0.18, 1.7, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.18, 1.0, 0.15], "max": [0.18, 1.7, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.tub": {
       "kind": "Entity",
       "description": "Built-in bathtub with a tiled or enamelled apron in front; the tap is at one end. Its long side stands against the wall.",
       "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
       "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
-      "boxMin": [-0.85, -0.375, 0],
-      "boxMax": [0.85, 0.375, 0.55],
-      "mapCollisionMax": [0.85, 0.375, 0.9],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.9] }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.enamel.white.worn" } },
@@ -1310,15 +1285,14 @@
       "model": "props/home/tub",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.85, 0.775, 0.15], "boxMax": [0.85, 1.475, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.shower.tray": {
       "kind": "Entity",
       "description": "Low, square shower tray with a drain in the middle. What goes around it is an asset of its own.",
       "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
-      "boxMin": [-0.4, -0.4, 0],
-      "boxMax": [0.4, 0.4, 0.12],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 0.12] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
@@ -1328,14 +1302,13 @@
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.4, 0.75, 0.15], "boxMax": [0.4, 1.45, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.4, 0.75, 0.15], "max": [0.4, 1.45, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.shower.screen": {
       "kind": "Entity",
       "description": "Glass around a shower tray on two sides, with a sliding door in front, and the shower head with its tap on the wall behind. Open at the top; at its back and one side there is only a thin metal profile.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
-      "boxMin": [-0.4, -0.4, 0],
-      "boxMax": [0.4, 0.4, 1.9],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
@@ -1350,8 +1323,7 @@
       "kind": "Entity",
       "description": "Shower curtain half closed on a bent rail around a shower tray, and the shower head with its tap on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
-      "boxMin": [-0.4, -0.4, 0],
-      "boxMax": [0.4, 0.4, 1.9],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "curtain": "home.mat.curtain.shower.worn" } },
@@ -1367,8 +1339,7 @@
       "description": "Shower cabin in one piece: tray, glass walls, sliding door and roof, with the shower head inside.",
       "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
-      "boxMin": [-0.45, -0.45, 0],
-      "boxMax": [0.45, 0.45, 2.0],
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
@@ -1377,15 +1348,14 @@
       "model": "props/home/shower_cabin",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.45, 0.7, 0.15], "boxMax": [0.45, 1.4, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.washingmachine": {
       "kind": "Entity",
       "description": "Washing machine that is loaded from the front: a round door, a drawer for powder and one dial.",
       "topDown": "rect -0.3 -0.3 0.3 0.26; rect -0.3 0.17 0.3 0.26; rect -0.17 0.26 0.17 0.3 r0/0.04",
       "tags": ["o.home", "t.washingmachine"],
-      "boxMin": [-0.3, -0.3, 0],
-      "boxMax": [0.3, 0.3, 0.85],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.85] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.plastic.white.worn" } },
@@ -1395,16 +1365,15 @@
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.3, 0.85], "max": [0.3, 0.3, 0.85] }],
       "mount": "Floor",
-      "clearance": [{ "boxMin": [-0.3, 0.85, 0.15], "boxMax": [0.3, 1.55, 0.85], "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.3, 0.85, 0.15], "max": [0.3, 1.55, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.laundrybasket": {
       "kind": "Entity",
       "description": "Laundry basket with a lid, half full; an edge of cloth hangs out.",
       "topDown": "rect -0.2 -0.15 0.2 0.15 r0.08; rect -0.16 -0.11 0.16 0.11 r0.06; rect -0.05 -0.02 0.05 0.02 r0.02",
       "tags": ["o.home", "t.laundrybasket"],
-      "boxMin": [-0.2, -0.15, 0],
-      "boxMax": [0.2, 0.15, 0.55],
-      "mapCollisionMax": [0.2, 0.15, 0.9],
+      "box": { "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] },
+      "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.9] }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } },
@@ -1419,8 +1388,7 @@
       "description": "Heated towel rail: a ladder of thin tubes on the wall, with one towel over it.",
       "topDown": "rect -0.22 0 -0.18 0.06; rect 0.18 0 0.22 0.06; rect -0.25 0.03 0.25 0.07 r0.02; rect -0.13 0 0.13 0.1 r0.03",
       "tags": ["o.home", "t.towelrail"],
-      "boxMin": [-0.25, 0, -0.4],
-      "boxMax": [0.25, 0.1, 0.4],
+      "box": { "min": [-0.25, 0, -0.4], "max": [0.25, 0.1, 0.4] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "towel", "from": "Fixed", "material": "home.mat.cloth.beige" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "towel": "home.mat.cloth.grey" } },
@@ -1437,9 +1405,8 @@
       "description": "Tall, narrow design radiator for bathrooms: six flat upright bars on two cross tubes, with a valve at the bottom.",
       "topDown": "rect -0.18 0 -0.14 0.05; rect 0.14 0 0.18 0.05; rect -0.225 0.03 0.225 0.08 r0.02",
       "tags": ["o.home", "t.radiator.bath", "c.modern"],
-      "boxMin": [-0.225, 0, -0.75],
-      "boxMax": [0.225, 0.08, 0.75],
-      "mapCollisionMax": [0.225, 0.3, 0.75],
+      "box": { "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] },
+      "mapCollisions": [{ "min": [-0.225, 0, -0.75], "max": [0.225, 0.3, 0.75] }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
@@ -1453,9 +1420,8 @@
       "kind": "Entity",
       "description": "Plain rectangular mirror without a frame, on small clips.",
       "tags": ["o.home", "t.mirror"],
-      "boxMin": [-0.2, 0, -0.3],
-      "boxMax": [0.2, 0.01, 0.3],
-      "mapCollisionMax": [0.2, 0.3, 0.3],
+      "box": { "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] },
+      "mapCollisions": [{ "min": [-0.2, 0, -0.3], "max": [0.2, 0.3, 0.3] }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
@@ -1469,9 +1435,8 @@
       "kind": "Entity",
       "description": "Small upright mirror without a frame, for the space over a hand basin.",
       "tags": ["o.home", "t.mirror"],
-      "boxMin": [-0.15, 0, -0.25],
-      "boxMax": [0.15, 0.01, 0.25],
-      "mapCollisionMax": [0.15, 0.3, 0.25],
+      "box": { "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] },
+      "mapCollisions": [{ "min": [-0.15, 0, -0.25], "max": [0.15, 0.3, 0.25] }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
@@ -1486,8 +1451,7 @@
       "description": "Large square mirror in a slim frame, as high as a person, for a free wall.",
       "topDown": "rect -0.9 0 0.9 0.04",
       "tags": ["o.home", "t.mirror.large", "c.luxury"],
-      "boxMin": [-0.9, 0, -0.9],
-      "boxMax": [0.9, 0.04, 0.9],
+      "box": { "min": [-0.9, 0, -0.9], "max": [0.9, 0.04, 0.9] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.furniture.brown" } },
@@ -1502,8 +1466,7 @@
       "kind": "Entity",
       "description": "Small medicine cabinet with one door and a round knob.",
       "tags": ["o.home", "t.wallcabinet"],
-      "boxMin": [-0.2, 0, -0.25],
-      "boxMax": [0.2, 0.15, 0.25],
+      "box": { "min": [-0.2, 0, -0.25], "max": [0.2, 0.15, 0.25] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
@@ -1518,8 +1481,7 @@
       "kind": "Entity",
       "description": "Narrow open shelf, as wide as a toilet: one board on two brackets.",
       "tags": ["o.home", "t.wallshelf"],
-      "boxMin": [-0.2, 0, -0.1],
-      "boxMax": [0.2, 0.18, 0.1],
+      "box": { "min": [-0.2, 0, -0.1], "max": [0.2, 0.18, 0.1] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
@@ -1535,8 +1497,7 @@
       "kind": "Entity",
       "description": "Small open shelf: one board on two brackets.",
       "tags": ["o.home", "t.wallshelf"],
-      "boxMin": [-0.25, 0, -0.1],
-      "boxMax": [0.25, 0.18, 0.1],
+      "box": { "min": [-0.25, 0, -0.1], "max": [0.25, 0.18, 0.1] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
@@ -1552,8 +1513,7 @@
       "kind": "Entity",
       "description": "Holder with a half-used roll of toilet paper.",
       "tags": ["o.home", "t.paperholder"],
-      "boxMin": [-0.07, 0, -0.07],
-      "boxMax": [0.07, 0.12, 0.07],
+      "box": { "min": [-0.07, 0, -0.07], "max": [0.07, 0.12, 0.07] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } }
@@ -1567,8 +1527,7 @@
       "description": "Fluffy bath mat with rounded corners, to step on after a bath.",
       "topDown": "rect -0.35 -0.22 0.35 0.22 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
-      "boxMin": [-0.35, -0.22, 0],
-      "boxMax": [0.35, 0.22, 0.01],
+      "box": { "min": [-0.35, -0.22, 0], "max": [0.35, 0.22, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
@@ -1584,8 +1543,7 @@
       "description": "Small, round, fluffy bath mat.",
       "topDown": "ellipse -0.25 -0.25 0.25 0.25",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
-      "boxMin": [-0.25, -0.25, 0],
-      "boxMax": [0.25, 0.25, 0.01],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
@@ -1601,8 +1559,7 @@
       "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet.",
       "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet"],
-      "boxMin": [-0.25, -0.25, 0],
-      "boxMax": [0.25, 0.25, 0.01],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
@@ -1618,8 +1575,7 @@
       "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
       "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet"],
-      "boxMin": [-0.2, -0.25, 0],
-      "boxMax": [0.2, 0.25, 0.01],
+      "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
@@ -1634,8 +1590,7 @@
       "kind": "Entity",
       "description": "Round, flat ceiling lamp of milk glass, close to the ceiling.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling"],
-      "boxMin": [-0.17, -0.17, -0.09],
-      "boxMax": [0.17, 0.17, 0],
+      "box": { "min": [-0.17, -0.17, -0.09], "max": [0.17, 0.17, 0] },
       "materialSlots": [{ "slot": "base", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
@@ -1650,8 +1605,7 @@
       "kind": "Entity",
       "description": "Lamp with a wide cloth or metal shade hanging from the ceiling on a cable.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
-      "boxMin": [-0.2, -0.2, -0.6],
-      "boxMax": [0.2, 0.2, 0],
+      "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
       "materialSlots": [{ "slot": "shade", "from": "Fixed", "material": "home.mat.cloth.beige" }, { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" }],
       "variants": [
         { "tags": ["c.soviet"], "materials": { "shade": "home.mat.cloth.patterned" } },
@@ -1667,8 +1621,7 @@
       "kind": "Entity",
       "description": "Wall lamp: a short arm with a small round glass shade.",
       "tags": ["o.home", "t.lamp", "t.lamp.wall"],
-      "boxMin": [-0.09, 0, -0.12],
-      "boxMax": [0.09, 0.2, 0.12],
+      "box": { "min": [-0.09, 0, -0.12], "max": [0.09, 0.2, 0.12] },
       "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
@@ -1683,8 +1636,7 @@
       "kind": "Entity",
       "description": "Flat panel radiator with a grille on top and a valve at one end.",
       "tags": ["o.home", "t.radiator", "c.modern"],
-      "boxMin": [-0.4, 0, -0.3],
-      "boxMax": [0.4, 0.1, 0.3],
+      "box": { "min": [-0.4, 0, -0.3], "max": [0.4, 0.1, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
@@ -1698,8 +1650,7 @@
       "kind": "Entity",
       "description": "Cast-iron radiator of eight thick ribs, painted many times, with a pipe at one end.",
       "tags": ["o.home", "t.radiator", "c.soviet", "c.old"],
-      "boxMin": [-0.35, 0, -0.3],
-      "boxMax": [0.35, 0.16, 0.3],
+      "box": { "min": [-0.35, 0, -0.3], "max": [0.35, 0.16, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
       "variants": [
         { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
@@ -1713,8 +1664,7 @@
       "kind": "Entity",
       "description": "Where the player starts; the box has the player's size. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
       "tags": ["g.poi.start"],
-      "boxMin": [-0.3, -0.3, 0],
-      "boxMax": [0.3, 0.3, 1.8],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 1.8] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.start" }],
       "occupancy": "Body",
       "mount": "Floor"
@@ -1723,8 +1673,7 @@
       "kind": "Entity",
       "description": "Where the player leaves the level. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
       "tags": ["g.poi.exit"],
-      "boxMin": [-0.3, -0.3, 0],
-      "boxMax": [0.3, 0.3, 0.6],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.6] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.exit" }],
       "occupancy": "Body",
       "mount": "Floor"
@@ -1733,8 +1682,7 @@
       "kind": "Entity",
       "description": "Something the player has to reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
       "tags": ["g.poi.goal"],
-      "boxMin": [-0.15, -0.15, 0],
-      "boxMax": [0.15, 0.15, 0.3],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.goal" }],
       "occupancy": "Body",
       "mount": "Floor",
@@ -1744,8 +1692,7 @@
       "kind": "Entity",
       "description": "Something the player may reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
       "tags": ["g.poi.optional"],
-      "boxMin": [-0.15, -0.15, 0],
-      "boxMax": [0.15, 0.15, 0.3],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.optional" }],
       "occupancy": "Body",
       "mount": "Floor",
@@ -1755,8 +1702,7 @@
       "kind": "Entity",
       "description": "What opens a lock. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
       "tags": ["g.poi.solution"],
-      "boxMin": [-0.15, -0.15, 0],
-      "boxMax": [0.15, 0.15, 0.3],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.solution" }],
       "occupancy": "Body",
       "mount": "Floor",
@@ -1766,8 +1712,7 @@
       "kind": "Dressing",
       "description": "Marks a locked opening. A marker for now, not a thing in the level: a sphere in front of the wall, in the middle of the opening. Drawn in code, needs no model.",
       "tags": ["g.marker.lock"],
-      "boxMin": [-0.15, 0, -0.15],
-      "boxMax": [0.15, 0.3, 0.15],
+      "box": { "min": [-0.15, 0, -0.15], "max": [0.15, 0.3, 0.15] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.marker.lock" }],
       "fits": { "dresses": ["Doorway", "Hole", "Vent", "Hatch"] },
       "anchor": [0.5, 0.5]

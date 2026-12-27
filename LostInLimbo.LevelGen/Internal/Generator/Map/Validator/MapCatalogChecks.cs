@@ -212,13 +212,13 @@ internal sealed partial class MapCatalogChecks
         subjects);
       return;
     }
-    if (asset.BoxMin is not { } min || asset.BoxMax is not { } max || !IsNear(type.BoxMin, min) || !IsNear(type.BoxMax, max))
+    if (asset.Box is not { } box || !IsNear(type.Box.Min, box.Min) || !IsNear(type.Box.Max, box.Max))
       _issues.Error(EnIssueCode.MapEntityTypeDiffers,
-        Invariant($"Entity type {entity.Type} \"{key}\" has the box {type.BoxMin}..{type.BoxMax}, its asset {asset.BoxMin}..{asset.BoxMax}."), subjects);
-    else if (!IsNear(type.MapCollisionMin, asset.MapCollisionMin ?? min) || !IsNear(type.MapCollisionMax, asset.MapCollisionMax ?? max))
+        $"Entity type {entity.Type} \"{key}\" has the box {type.Box}, its asset {asset.Box}.", subjects);
+    else if (!AreNear(type.MapCollisions, asset.MapCollisions))
       _issues.Error(EnIssueCode.MapEntityTypeDiffers,
-        Invariant($"Entity type {entity.Type} \"{key}\" has the map collision box {type.MapCollisionMin}..{type.MapCollisionMax}, ") +
-          Invariant($"its asset {asset.MapCollisionMin ?? min}..{asset.MapCollisionMax ?? max}."), subjects);
+        $"Entity type {entity.Type} \"{key}\" has the map collision boxes [{string.Join(", ", type.MapCollisions)}], " +
+          $"its asset [{string.Join(", ", asset.MapCollisions)}].", subjects);
     if (asset.Occupancy != type.Occupancy)
       _issues.Error(EnIssueCode.MapEntityTypeDiffers, $"Entity type {entity.Type} \"{key}\" has occupancy {type.Occupancy}, its asset {asset.Occupancy}.", subjects);
   }
@@ -276,6 +276,15 @@ internal sealed partial class MapCatalogChecks
 
   /// <summary>Whether two corners are the same within the tolerance.</summary>
   private static bool IsNear(Vector3 a, Vector3 b) => IsNear(a.X, b.X) && IsNear(a.Y, b.Y) && IsNear(a.Z, b.Z);
+
+  /// <summary>Whether two lists of map collision boxes are the same, box by box, within the tolerance.</summary>
+  private static bool AreNear(IReadOnlyList<LilMapCollision> a, IReadOnlyList<LilMapCollision> b)
+  {
+    if (a.Count != b.Count) return false;
+    for (var index = 0; index < a.Count; index++)
+      if (!IsNear(a[index].Min, b[index].Min) || !IsNear(a[index].Max, b[index].Max)) return false;
+    return true;
+  }
 
   /// <summary>Whether two lengths are the same within the tolerance; false for NaN.</summary>
   private static bool IsNear(float a, float b) => MathF.Abs(a - b) <= MapTolerances.PositionEpsilon;

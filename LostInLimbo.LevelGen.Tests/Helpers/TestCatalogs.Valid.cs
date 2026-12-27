@@ -110,16 +110,16 @@ internal static partial class TestCatalogs
       ["sofa"] = new()
       {
         Kind = EnThmAssetKind.Entity, Tags = ["t.seat", "c.modern"], Occupancy = EnOccupancy.Body, Mount = EnThmMount.Floor,
-        BoxMin = new Vector3(-1f, 0f, 0f), BoxMax = new Vector3(1f, 0.8f, 0.9f),
+        Box = new(new Vector3(-1f, 0f, 0f), new Vector3(1f, 0.8f, 0.9f)),
         MaterialSlots = [new ThmMaterialSlot { Slot = "body", Material = "wood" }],
         Variants = [new ThmVariant { Tags = ["w.worn"], Materials = new Dictionary<string, string> { ["body"] = "paint.red" } }],
-        Clearance = [new ThmClearance { BoxMin = new Vector3(-0.8f, 0.8f, 0.1f), BoxMax = new Vector3(0.8f, 1.5f, 1.8f) }],
+        Clearance = [new ThmClearance { Box = new(new Vector3(-0.8f, 0.8f, 0.1f), new Vector3(0.8f, 1.5f, 1.8f)) }],
       },
       ["sofa.old"] = Box("t.seat", "c.old"),
       ["shelf"] = Box("t.storage") with
       {
-        InnerMin = new Vector3(-0.4f, 0f, 0f), InnerMax = new Vector3(0.4f, 0.4f, 1f),
-        MapCollisionMin = new Vector3(-0.6f, 0f, 0f), MapCollisionMax = new Vector3(0.6f, 0.7f, 1.3f),
+        InnerBox = new(new Vector3(-0.4f, 0f, 0f), new Vector3(0.4f, 0.4f, 1f)),
+        MapCollisions = [new(new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0.7f, 1.3f))],
         Surfaces = [new ThmSurface { Min = new Vector3(-0.4f, 0f, 1f), Max = new Vector3(0.4f, 0.4f, 1f) }],
       },
       ["book"] = Box("t.book") with
@@ -133,7 +133,7 @@ internal static partial class TestCatalogs
       {
         Light = new ThmLight { Kind = EnThmLightKind.Spot, Color = "#ffEE00", Range = 4f, Direction = -Vector3.UnitZ, Angle = 60f },
       },
-      ["start"] = new() { Kind = EnThmAssetKind.Entity, Tags = ["g.poi.start"], BoxMin = Vector3.Zero, BoxMax = Vector3.Zero },
+      ["start"] = new() { Kind = EnThmAssetKind.Entity, Tags = ["g.poi.start"], Box = new(Vector3.Zero, Vector3.Zero )},
       ["panel"] = new()
       {
         Kind = EnThmAssetKind.Panel, Stretch = EnThmAxes.Y, Fits = new ThmFits { BoundaryKinds = [EnBoundaryKind.Wall, EnBoundaryKind.Slab] },
@@ -160,12 +160,12 @@ internal static partial class TestCatalogs
       ["threshold"] = new() { Kind = EnThmAssetKind.Seam, MaterialSlots = PieceSlots(2), Stretch = EnThmAxes.X | EnThmAxes.Y | EnThmAxes.Z },
       ["stairs"] = new()
       {
-        Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X, BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, 3f, 3f),
+        Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.X, Box = new(Vector3.Zero, new Vector3(1f, 3f, 3f)),
         Fits = new ThmFits { FeatureKinds = [EnFeatureKind.Stairs], Shapes = [EnFeatureShape.Straight] },
       },
       ["ladder"] = new()
       {
-        Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.Z, BoxMin = Vector3.Zero, BoxMax = new Vector3(0.5f, 0.1f, 3f),
+        Kind = EnThmAssetKind.Feature, Stretch = EnThmAxes.Z, Box = new(Vector3.Zero, new Vector3(0.5f, 0.1f, 3f)),
         Fits = new ThmFits { FeatureKinds = [EnFeatureKind.Ladder] },
       },
       ["door"] = Door(new LilInset(0.1f, 0f, 0.12f, 0.1f)) with { Mirror = "door.mirrored" },
@@ -191,7 +191,7 @@ internal static partial class TestCatalogs
     /// <summary>A piece of furniture 1 m wide, 0.4 m deep and 1 m high.</summary>
     private static ThmAsset Box(params string[] tags) => new()
     {
-      Kind = EnThmAssetKind.Entity, Tags = tags, Occupancy = EnOccupancy.Body, BoxMin = new Vector3(-0.5f, 0f, 0f), BoxMax = new Vector3(0.5f, 0.4f, 1f),
+      Kind = EnThmAssetKind.Entity, Tags = tags, Occupancy = EnOccupancy.Body, Box = new(new Vector3(-0.5f, 0f, 0f), new Vector3(0.5f, 0.4f, 1f)),
     };
 
     /// <summary>A door with a back face, a lining and a leaf.</summary>

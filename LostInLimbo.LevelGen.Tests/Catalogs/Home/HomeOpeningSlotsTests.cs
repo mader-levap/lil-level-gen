@@ -109,12 +109,12 @@ public sealed class HomeOpeningSlotsTests
     var hinge = component.Anchor!.Value.X * door.Clear!.Value.Width;
 
     // Act/Assert: Exactly as large as the clear area, and movable.
-    Assert.Equal((0f, door.Clear.Value.Width), (hinge + leaf.BoxMin!.Value.X, hinge + leaf.BoxMax!.Value.X));
-    Assert.Equal((0f, door.Clear.Value.Height), (leaf.BoxMin.Value.Z, leaf.BoxMax.Value.Z));
+    Assert.Equal((0f, door.Clear.Value.Width), (hinge + leaf.Box!.Min.X, hinge + leaf.Box!.Max.X));
+    Assert.Equal((0f, door.Clear.Value.Height), (leaf.Box.Min.Z, leaf.Box.Max.Z));
     Assert.True(component.Moves, "The leaf doesn't move.");
 
     // Assert: Behind the front of the frame, and inside even the thinnest wall.
-    Assert.True(leaf.BoxMax.Value.Y < door.FrameProtrusion, "The leaf stands out of the frame.");
-    Assert.True(leaf.BoxMin.Value.Y > -HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness, "The leaf stands out of the wall's back.");
+    Assert.True(leaf.Box.Max.Y < door.FrameProtrusion, "The leaf stands out of the frame.");
+    Assert.True(leaf.Box.Min.Y > -HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness, "The leaf stands out of the wall's back.");
   }
 }

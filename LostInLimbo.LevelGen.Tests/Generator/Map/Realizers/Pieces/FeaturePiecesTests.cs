@@ -544,7 +544,7 @@ public sealed class FeaturePiecesTests
       // Act/Assert: A rigid one of the right length is used.
       Assert.Equal(OtherStairs, KeyOfDefault(OtherStairs, asset => asset with
       {
-        Stretch = EnThmAxes.X | EnThmAxes.Z, BoxMin = new Vector3(-0.5f, 0, 0), BoxMax = new Vector3(0.5f, Length, 1),
+        Stretch = EnThmAxes.X | EnThmAxes.Z, Box = new(new Vector3(-0.5f, 0, 0), new Vector3(0.5f, Length, 1)),
       }));
     }
 
@@ -563,7 +563,7 @@ public sealed class FeaturePiecesTests
       var own = PieceOf(editor.Map, EnPieceSource.Feature, id);
       var (min, max) = (new Vector3(-1.5f, 0.25f, -0.5f), new Vector3(-0.5f, 2.25f, 3.5f));
       var key = DebugKeys.Stairs(EnFeatureShape.Straight);
-      catalog.Change(key, asset => asset with { BoxMin = min, BoxMax = max });
+      catalog.Change(key, asset => asset with { Box = new(min, max) });
 
       // Act: Realize the same map with the other model.
       var piece = PieceOf(FullyRealized(editor.Map, catalog.Create()), EnPieceSource.Feature, id);

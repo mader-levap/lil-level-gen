@@ -209,7 +209,7 @@ Pictures go to `LostInLimbo.LevelGen.Pictures/Out/` (gitignored) unless `--out` 
 - Shapes are separated by `;`, and later ones cover earlier ones.
 - `rect minX minY maxX maxY` is a rectangle. `r0.04` after it rounds all corners, `r0.03/0.18` the back ones and the front ones.
 - `ellipse minX minY maxX maxY` is an ellipse that fills this rectangle.
-- Numbers are meters in the asset's own frame, like `boxMin`: the back is toward -Y, the front toward +Y. They must stay within the asset's box.
+- Numbers are meters in the asset's own frame, like `box`: the back is toward -Y, the front toward +Y. They must stay within the asset's box.
 - The colour still comes from `RoomFurniture`.
 
 **Before and after** (isometric only): the tool can be built against another version of the library, for example in a git worktree, to save its boxes:

@@ -47,7 +47,7 @@ internal sealed class ShowerSet
     return _planner.Editor.FindEntityConflicts(new LilEntitySpec
     {
       Kind = EnEntityKind.Prop, Type = type, SpaceId = _planner.SpaceId, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None,
-      Position = place.Position + new Vector3(0, 0, place.Item.BoxMax.Z),
+      Position = place.Position + new Vector3(0, 0, place.Item.Box.Max.Z),
     }).Count == 0;
   }
 
@@ -61,7 +61,7 @@ internal sealed class ShowerSet
     _planner.Add(enclosure.Key, new LilEntitySpec
     {
       Kind = EnEntityKind.Prop, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None, Support = id.Value,
-      Position = place.Position + new Vector3(0, 0, place.Item.BoxMax.Z),
+      Position = place.Position + new Vector3(0, 0, place.Item.Box.Max.Z),
     });
     return id;
   }
@@ -74,7 +74,7 @@ internal sealed class ShowerSet
     ThmCandidate<ThmAsset>? drawn = null;
     if (asset.Tags.Contains(Tray))
     {
-      var size = asset.BoxMax!.Value - asset.BoxMin!.Value;
+      var size = asset.Box!.Max - asset.Box.Min;
       drawn = _planner.Choose([Enclosure], size with { Z = float.MaxValue }) is [var first, ..] ? first : null;
     }
     _enclosures.Add(key, drawn);

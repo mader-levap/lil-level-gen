@@ -88,8 +88,8 @@ public sealed class DebugThemeCatalogTests
     Assert.Equal((DebugKeys.DoorLeaf, Vector2.Zero), (component.Asset, component.Anchor));
 
     // Act/Assert: As large as the clear area.
-    Assert.True(leaf is { BoxMin: not null, BoxMax: not null }, "The leaf has no box.");
-    var (min, max) = (leaf.BoxMin!.Value, leaf.BoxMax!.Value);
+    Assert.True(leaf.Box is not null, "The leaf has no box.");
+    var (min, max) = leaf.Box!;
     Assert.Equal((0f, 0f), (min.X, min.Z));
     Assert.Equal((door.Clear!.Value.Width, door.Clear.Value.Height), (max.X, max.Z));
 

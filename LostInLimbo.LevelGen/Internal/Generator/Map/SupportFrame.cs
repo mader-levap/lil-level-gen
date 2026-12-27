@@ -124,6 +124,6 @@ internal static class SupportFrame
   private static bool IsReadable(LilMap map, LilEntity entity) =>
     !entity.Removed && entity.Type >= 1 && entity.Type < map.EntityTypes.Count && MapRules.IsUnitRotation(entity.Rotation)
     && CoordinateLimits.IsPositionInLimits(entity.Position)
-    && StackingRules.TypeProblem(map.EntityTypes[entity.Type].BoxMin, map.EntityTypes[entity.Type].BoxMax, map.EntityTypes[entity.Type].Occupancy,
+    && StackingRules.TypeProblem(map.EntityTypes[entity.Type].Box.Min, map.EntityTypes[entity.Type].Box.Max, map.EntityTypes[entity.Type].Occupancy,
       map.EntityTypes[entity.Type].Surfaces, map.EntityTypes[entity.Type].RestFaces, isEntryZero: false) is null;
 }

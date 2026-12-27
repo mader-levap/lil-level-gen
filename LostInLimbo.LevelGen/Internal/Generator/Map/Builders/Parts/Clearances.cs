@@ -107,7 +107,7 @@ internal static class Clearances
   /// <summary>The reservation of one box beside an item.</summary>
   private static LilEntitySpec ItemReservation(LevelMapEditor editor, LilEntitySpec item, ThmClearance clearance, string key)
   {
-    var pivot = (clearance.BoxMin + clearance.BoxMax) / 2;
+    var pivot = (clearance.Box.Min + clearance.Box.Max) / 2;
     var mount = (clearance.Occupancy & EnOccupancy.Surface) != 0 ? item.Mount : EnMount.None;
     if (mount != EnMount.None)
     {
@@ -130,7 +130,7 @@ internal static class Clearances
       Kind = EnEntityKind.Reserve,
       Type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = key, BoxMin = clearance.BoxMin - pivot, BoxMax = clearance.BoxMax - pivot, Occupancy = clearance.Occupancy,
+        Key = key, Box = new(clearance.Box.Min - pivot, clearance.Box.Max - pivot), Occupancy = clearance.Occupancy,
       }),
       SpaceId = item.SpaceId, Position = position, Rotation = item.Rotation, Anchor = anchor, Mount = mount,
     };
@@ -241,8 +241,8 @@ internal static class Clearances
       Kind = EnEntityKind.Reserve,
       Type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = string.Format(CultureInfo.InvariantCulture, "{0}{1}x{2}x{3}", OpeningKeyPrefix, x, y, z), BoxMin = Vector3.Zero,
-        BoxMax = new Vector3(x, y, z) / MillimetersPerMeter, Occupancy = EnOccupancy.Body | EnOccupancy.Exact,
+        Key = string.Format(CultureInfo.InvariantCulture, "{0}{1}x{2}x{3}", OpeningKeyPrefix, x, y, z),
+        Box = new(Vector3.Zero, new Vector3(x, y, z) / MillimetersPerMeter), Occupancy = EnOccupancy.Body | EnOccupancy.Exact,
       }),
       SpaceId = spaceId, Position = min, Mount = EnMount.None,
       Anchor = new LilPoint((int)MathF.Floor(min.X), (int)MathF.Floor(min.Y), (int)MathF.Floor(min.Z)),

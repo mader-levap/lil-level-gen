@@ -37,7 +37,7 @@ public sealed class LevelMapEditorOpeningOutlineTests
   /// <summary>Add a body type standing on its pivot, as deep as wide.</summary>
   private static ushort AddBox(LevelMapEditor editor, float width, float height) => editor.AddEntityType(new LilEntityTypeSpec
   {
-    Key = "test.box", BoxMin = new Vector3(-width / 2, -width / 2, 0f), BoxMax = new Vector3(width / 2, width / 2, height), Occupancy = EnOccupancy.Body,
+    Key = "test.box", Box = new(new Vector3(-width / 2, -width / 2, 0f), new Vector3(width / 2, width / 2, height)), Occupancy = EnOccupancy.Body,
   });
 
   /// <summary>Assert what editor and validator say about a thing beside an opening.</summary>
@@ -138,7 +138,7 @@ public sealed class LevelMapEditorOpeningOutlineTests
 
     /// <summary>Add a type.</summary>
     private static ushort Add(LevelMapEditor editor, Vector3 min, Vector3 max, EnOccupancy occupancy) =>
-      editor.AddEntityType(new LilEntityTypeSpec { Key = "test.thing", BoxMin = min, BoxMax = max, Occupancy = occupancy });
+      editor.AddEntityType(new LilEntityTypeSpec { Key = "test.thing", Box = new(min, max), Occupancy = occupancy });
 
     /// <summary>Something 0.4 m wide on the wall on plane X = 3, seen from its middle.</summary>
     private static LilEntitySpec OnWall(LevelMapEditor editor, float y, float z, float height, EnOccupancy occupancy) =>
@@ -213,7 +213,7 @@ public sealed class LevelMapEditorOpeningOutlineTests
     private static LilEntitySpec Keep(LevelMapEditor editor, Vector3 min, Vector3 max, EnOccupancy occupancy = EnOccupancy.Body | EnOccupancy.Exact) => new()
     {
       Kind = EnEntityKind.Reserve, SpaceId = Space, Position = min, Anchor = new LilPoint((int)min.X, (int)min.Y, (int)min.Z), Mount = EnMount.None,
-      Type = editor.AddEntityType(new LilEntityTypeSpec { Key = "reserve.test", BoxMin = Vector3.Zero, BoxMax = max - min, Occupancy = occupancy }),
+      Type = editor.AddEntityType(new LilEntityTypeSpec { Key = "reserve.test", Box = new(Vector3.Zero, max - min), Occupancy = occupancy }),
     };
 
     /// <summary>The space kept clear in cells (2, 1, 0..2).</summary>
@@ -222,7 +222,7 @@ public sealed class LevelMapEditorOpeningOutlineTests
     /// <summary>A cabinet 0.4 m wide on the wall on plane X = 3, over a height.</summary>
     private static LilEntitySpec Cabinet(LevelMapEditor editor, float bottom) => Grid(editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.cabinet", BoxMin = new Vector3(-0.3f, -0.2f, 0f), BoxMax = new Vector3(0f, 0.2f, 0.3f), Occupancy = EnOccupancy.Body,
+      Key = "test.cabinet", Box = new(new Vector3(-0.3f, -0.2f, 0f), new Vector3(0f, 0.2f, 0.3f)), Occupancy = EnOccupancy.Body,
     }), new Vector3(3f, 1.5f, bottom), new LilPoint(2, 1, (int)bottom), EnMount.XPlus);
 
     /// <summary>Assert what editor and validator say about a thing and a reservation, whichever comes first.</summary>
@@ -304,7 +304,7 @@ public sealed class LevelMapEditorOpeningOutlineTests
       // Act/Assert: Drawn from 0.125 to 0.225 m, so into the box, but it claims only the floor.
       AssertTogether(DoorSpace, editor => Grid(editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.rug", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, 0.1f), Occupancy = EnOccupancy.Surface,
+        Key = "test.rug", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, 0.1f)), Occupancy = EnOccupancy.Surface,
       }), new Vector3(2.5f, 1.5f, 0f), new LilPoint(2, 1, 0), EnMount.Floor), overlaps: false);
 
     [Theory]

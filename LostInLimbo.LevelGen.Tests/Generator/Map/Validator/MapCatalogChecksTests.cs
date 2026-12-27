@@ -272,11 +272,10 @@ public sealed class MapCatalogChecksTests
     /// <summary>The chair's type.</summary>
     private static LilEntityType TypeOf(ThemePlan plan) => plan.Map.EntityTypes[plan.Map.Entities[Chair - 1].Type];
 
-    /// <summary>Give the chair's type another box, with a map collision box as large.</summary>
+    /// <summary>Give the chair's type another box.</summary>
     private static void SetBox(ThemePlan plan, Vector3 min, Vector3 max)
     {
-      var type = TypeOf(plan);
-      (type.BoxMin, type.BoxMax, type.MapCollisionMin, type.MapCollisionMax) = (min, max, min, max);
+      TypeOf(plan).Box = new(min, max);
     }
 
     [Theory]
@@ -297,7 +296,7 @@ public sealed class MapCatalogChecksTests
     {
       // Arrange: Texts of the asset's box.
       var asset = DebugThemeCatalogShared.Assets.Assets[DebugKeys.Chair];
-      var (min, max) = (asset.BoxMin!.Value, asset.BoxMax!.Value);
+      var (min, max) = asset.Box!;
       var higher = max with { Z = max.Z + 0.1f };
 
       // Act/Assert: Another box; another occupancy; a difference within rounding.
@@ -306,16 +305,12 @@ public sealed class MapCatalogChecksTests
         plan => SetBox(plan, min, higher));
       AssertError(EnIssueCode.MapEntityTypeDiffers, $"Entity type 1 \"{DebugKeys.Chair}\" has occupancy Surface, its asset Body.",
         plan => TypeOf(plan).Occupancy = EnOccupancy.Surface);
-      AssertIssues(plan => TypeOf(plan).BoxMax = max with { Z = max.Z + 0.0005f }, null);
+      AssertIssues(plan => TypeOf(plan).Box = TypeOf(plan).Box with { Max = max with { Z = max.Z + 0.0005f } }, null);
 
       // Act/Assert: The right box, but another map collision box, at either corner.
       AssertError(EnIssueCode.MapEntityTypeDiffers,
-        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision box {min}..{higher}, its asset {min}..{max}."),
-        plan => TypeOf(plan).MapCollisionMax = higher);
-      AssertError(EnIssueCode.MapEntityTypeDiffers,
-        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision box {min - Vector3.UnitZ}..{max}, its asset {min}..{max}."),
-        plan => TypeOf(plan).MapCollisionMin = min - Vector3.UnitZ);
-
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the map collision boxes [{min}..{higher}], its asset []."),
+        plan => TypeOf(plan).MapCollisions = [new(min, higher)]);
       // Act/Assert: Either corner, on every axis; a lower bottom would reach through the floor, which is another error.
       foreach (var step in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
       {
@@ -610,7 +605,7 @@ public sealed class MapCatalogChecksTests
       static void Split(Catalog catalog)
       {
         var curtain = DebugThemeCatalog.Shared.Assets.Assets[DebugKeys.Curtain];
-        catalog.Assets["test.curtain.left"] = curtain with { Parts = null, BoxMax = curtain.BoxMax!.Value with { Y = 0.1f } };
+        catalog.Assets["test.curtain.left"] = curtain with { Parts = null, Box = curtain.Box! with { Max = curtain.Box.Max with { Y = 0.1f } } };
         catalog.Assets["test.curtain.other"] = curtain with { Parts = null };
         catalog.Change(DebugKeys.Curtain, asset => asset with
         {

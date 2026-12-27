@@ -37,7 +37,7 @@ internal sealed class PoiPlacer
   private sealed record Marker(LilPoi Poi, string Key, ThmAsset Asset)
   {
     /// <summary>Size of its box, meters.</summary>
-    public Vector3 Size => Asset.BoxMax!.Value - Asset.BoxMin!.Value;
+    public Vector3 Size => Asset.Box!.Max - Asset.Box.Min;
 
     /// <summary>Whether it has to stand on the floor in a cell of its own.</summary>
     public bool NeedsFloor => Poi.Type is EnPoiType.Start or EnPoiType.Exit;
@@ -201,7 +201,7 @@ internal sealed class PoiPlacer
       Kind = EnEntityKind.Reserve,
       Type = _planner.Editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = Invariant($"{KeyPrefix}{height}"), BoxMin = inset, BoxMax = new Vector3(1, 1, height) - inset, Occupancy = EnOccupancy.Body,
+        Key = Invariant($"{KeyPrefix}{height}"), Box = new(inset, new Vector3(1, 1, height) - inset), Occupancy = EnOccupancy.Body,
       }),
       SpaceId = _planner.SpaceId, Position = DrawnFit.ToVector(cell), Anchor = cell, Mount = EnMount.None,
     };
@@ -282,7 +282,7 @@ internal sealed class PoiPlacer
     var (min, max) = SupportFrame.SurfaceBounds(surface);
     var frame = SupportFrame.Frame(support, surface.Face);
     var cells = EntityFootprint.Cells(support, _planner.Context.Map.EntityTypes[support.Type]);
-    var (boxMin, size) = (marker.Asset.BoxMin!.Value, marker.Size);
+    var (boxMin, size) = (marker.Asset.Box!.Min, marker.Size);
     var middle = new Vector2((min.X + max.X) / 2, (min.Y + max.Y) / 2);
     var row = Steps(min.X, max.X, size.X).SelectMany(_ => Steps(min.Y, max.Y, size.Y), (x, y) => new Vector2(x, y));
     foreach (var point in startsInMiddle ? row.Prepend(middle) : row.Append(middle))

@@ -14,14 +14,14 @@ public sealed class StackingRulesTests
   /// <summary>A crate type: 1 × 1 × 0.5 m, its top open at 0.5 m.</summary>
   private static readonly LilEntityType CrateType = new()
   {
-    Id = 1, Key = 1, BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0.5f), Occupancy = EnOccupancy.Body,
+    Id = 1, Key = 1, Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0.5f)), Occupancy = EnOccupancy.Body,
     Surfaces = [new LilEntitySurface(new Vector3(-0.5f, -0.5f, 0.5f), new Vector3(0.5f, 0.5f, 0.5f))], RestFaces = EnRestFaces.Bottom,
   };
 
   /// <summary>A brick type: 0.2 × 0.1 × 0.05 m, pivot at its bottom center, resting on any face.</summary>
   private static readonly LilEntityType BrickType = new()
   {
-    Id = 2, Key = 2, BoxMin = new Vector3(-0.1f, -0.05f, 0f), BoxMax = new Vector3(0.1f, 0.05f, 0.05f), Occupancy = EnOccupancy.Body,
+    Id = 2, Key = 2, Box = new(new Vector3(-0.1f, -0.05f, 0f), new Vector3(0.1f, 0.05f, 0.05f)), Occupancy = EnOccupancy.Body,
     RestFaces = EnRestFaces.Bottom | EnRestFaces.Top | EnRestFaces.XMinus | EnRestFaces.XPlus | EnRestFaces.YMinus | EnRestFaces.YPlus,
   };
 
@@ -40,8 +40,8 @@ public sealed class StackingRulesTests
     var lowest = float.PositiveInfinity;
     for (var corner = 0; corner < 8; corner++)
     {
-      var local = new Vector3((corner & 1) == 0 ? BrickType.BoxMin.X : BrickType.BoxMax.X, (corner & 2) == 0 ? BrickType.BoxMin.Y : BrickType.BoxMax.Y,
-        (corner & 4) == 0 ? BrickType.BoxMin.Z : BrickType.BoxMax.Z);
+      var local = new Vector3((corner & 1) == 0 ? BrickType.Box.Min.X : BrickType.Box.Max.X, (corner & 2) == 0 ? BrickType.Box.Min.Y : BrickType.Box.Max.Y,
+        (corner & 4) == 0 ? BrickType.Box.Min.Z : BrickType.Box.Max.Z);
       lowest = MathF.Min(lowest, Vector3.Transform(local, relative).Z);
     }
     var inCrate = new Vector3(offset.X, offset.Y, 0.5f - lowest);
@@ -337,7 +337,7 @@ public sealed class StackingRulesTests
       var onEdge = StackingRules.TurnedBounds(BrickType, StackingRules.RestRotation(EnRestFaces.XMinus));
 
       // Assert: Upright it is its box; on −X its 0.2 m length stands up and its 0.05 m height lies along X.
-      Assert.True(upright == (BrickType.BoxMin, BrickType.BoxMax), $"Upright {upright}.");
+      Assert.True(upright == (BrickType.Box.Min, BrickType.Box.Max), $"Upright {upright}.");
       var size = onEdge.Max - onEdge.Min;
       Assert.True(Vector3.Distance(size, new Vector3(0.05f, 0.1f, 0.2f)) <= 1e-5f, $"On its edge: {onEdge.Min}..{onEdge.Max}.");
     }
@@ -349,7 +349,7 @@ public sealed class StackingRulesTests
     /// <summary>A unit cube type centered on its pivot.</summary>
     private static readonly LilEntityType Cube = new()
     {
-      Id = 1, Key = 1, BoxMin = new Vector3(-0.5f), BoxMax = new Vector3(0.5f), Occupancy = EnOccupancy.Body,
+      Id = 1, Key = 1, Box = new(new Vector3(-0.5f), new Vector3(0.5f)), Occupancy = EnOccupancy.Body,
     };
 
     [Theory]
@@ -465,7 +465,7 @@ public sealed class StackingRulesTests
       Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.Bottom, isEntryZero: true) is not null,
         "Entry 0 with rest faces.");
       Assert.True(StackingRules.TypeProblem(Vector3.Zero, Vector3.Zero, EnOccupancy.None, [], EnRestFaces.None, isEntryZero: true) is null, "A bare entry 0.");
-      Assert.True(StackingRules.TypeProblem(CrateType.BoxMin, CrateType.BoxMax, CrateType.Occupancy, CrateType.Surfaces, CrateType.RestFaces,
+      Assert.True(StackingRules.TypeProblem(CrateType.Box.Min, CrateType.Box.Max, CrateType.Occupancy, CrateType.Surfaces, CrateType.RestFaces,
         isEntryZero: false) is null, "The crate.");
     }
 
@@ -568,7 +568,7 @@ public sealed class StackingRulesTests
         case "position": crate.Position = new Vector3(float.NaN); break;
         case "rotation": crate.Rotation = new Quaternion(0f, 0f, 0f, float.NaN); break;
         case "box":
-          map.EntityTypes[crate.Type] = new LilEntityType { Id = 1, Key = 1, BoxMin = Vector3.One, BoxMax = Vector3.Zero, Occupancy = EnOccupancy.Body };
+          map.EntityTypes[crate.Type] = new LilEntityType { Id = 1, Key = 1, Box = new(Vector3.One, Vector3.Zero), Occupancy = EnOccupancy.Body };
           break;
       }
 

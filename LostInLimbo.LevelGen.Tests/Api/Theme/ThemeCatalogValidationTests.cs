@@ -25,7 +25,7 @@ public sealed class ThemeCatalogValidationTests
     // Arrange: Two themes with one key, a missing material and an asset without a kind.
     var parts = new TestCatalogs.Valid();
     parts.Themes.Add(parts.Home);
-    parts.Asset("shelf", asset => asset with { Kind = default, InnerMin = null });
+    parts.Asset("shelf", asset => asset with { Kind = default, InnerBox = null });
     parts.Materials.Remove("wood");
 
     // Act: Check the parts.

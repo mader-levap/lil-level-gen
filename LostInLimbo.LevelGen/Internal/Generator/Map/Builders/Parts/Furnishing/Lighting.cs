@@ -100,7 +100,7 @@ internal static class Lighting
     foreach (var lamp in lamps)
     {
       var isFlat = (lamp.Entry.Occupancy & EnOccupancy.Body) == 0;
-      if (!isFlat && top.Z + 1 - point.Cell.Z + lamp.Entry.BoxMin!.Value.Z < planner.Tuning.LampClearHeight) continue;
+      if (!isFlat && top.Z + 1 - point.Cell.Z + lamp.Entry.Box!.Min.Z < planner.Tuning.LampClearHeight) continue;
       var spec = new LilEntitySpec
       {
         Kind = EnEntityKind.Prop, Position = new Vector3(point.Middle, top.Z + 1), Anchor = top, Mount = EnMount.Ceiling,

@@ -398,7 +398,7 @@ internal sealed class Scene
   /// </summary>
   private static IEnumerable<SceneBox> SeamBoxes(LilMap map, LilPiece piece, ThmAsset asset)
   {
-    var (min, max) = (asset.BoxMin!.Value, asset.BoxMax!.Value); // the debug theme's seams have one
+    var (min, max) = asset.Box!; // the debug theme's seams have one
     var middle = (min + max) / 2;
     var isThreshold = piece.Source.Kind == EnPieceSource.Opening;
     if (!AssetRules.ContinuesFloors(asset))

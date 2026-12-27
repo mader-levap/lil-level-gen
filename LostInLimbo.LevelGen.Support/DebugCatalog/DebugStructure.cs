@@ -67,7 +67,7 @@ internal static class DebugStructure
       yield return new(key, Seam(DebugMaterials.FromPiece("first", "second")));
     yield return new(DebugKeys.ThresholdSeam, Seam(DebugMaterials.Fixed(DebugMaterials.Threshold)) with
     {
-      Stretch = AllAxes, BoxMin = new Vector3(0f, -0.5f, 0f), BoxMax = new Vector3(1f, 0.5f, 1f),
+      Stretch = AllAxes, Box = new(new Vector3(0f, -0.5f, 0f), new Vector3(1f, 0.5f, 1f)),
     });
 
     foreach (var shape in new[] { EnFeatureShape.Straight, EnFeatureShape.UTurn, EnFeatureShape.Spiral })
@@ -85,13 +85,13 @@ internal static class DebugStructure
   private static ThmAsset Seam(IReadOnlyList<ThmMaterialSlot> slots) => new()
   {
     Kind = EnThmAssetKind.Seam, Tags = [DebugKeys.OriginTag], MaterialSlots = slots,
-    BoxMin = new Vector3(0f, 0f, -SeamWidth / 2), BoxMax = new Vector3(1f, SeamHeight, SeamWidth / 2),
+    Box = new(new Vector3(0f, 0f, -SeamWidth / 2), new Vector3(1f, SeamHeight, SeamWidth / 2)),
   };
 
   /// <summary>Stairs or a ladder: a unit box with its pivot at the middle of the near bottom edge, scaled to the feature.</summary>
   private static ThmAsset Feature(ThmFits fits, string material) => new()
   {
     Kind = EnThmAssetKind.Feature, Tags = [DebugKeys.OriginTag], Stretch = AllAxes, Fits = fits,
-    BoxMin = new Vector3(-0.5f, 0f, 0f), BoxMax = new Vector3(0.5f, 1f, 1f), MaterialSlots = DebugMaterials.Fixed(material),
+    Box = new(new Vector3(-0.5f, 0f, 0f), new Vector3(0.5f, 1f, 1f)), MaterialSlots = DebugMaterials.Fixed(material),
   };
 }

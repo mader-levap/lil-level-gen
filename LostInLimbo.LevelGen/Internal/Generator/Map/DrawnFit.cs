@@ -106,7 +106,7 @@ internal static class DrawnFit
     if (!IsFitted(entity, type))
       return new Fit(entity.Kind == EnEntityKind.Reserve ? Vector3.Zero : mountShift, true, null, null, null, null);
 
-    var (innerLocalMin, innerLocalMax) = StackingRules.TurnedBounds(type.InnerMin, type.InnerMax, entity.Rotation);
+    var (innerLocalMin, innerLocalMax) = StackingRules.TurnedBounds(type.InnerBox.Min, type.InnerBox.Max, entity.Rotation);
     var (innerMin, innerMax) = (innerLocalMin + entity.Position, innerLocalMax + entity.Position);
     var shift = Vector3.Zero;
     var feasible = true;

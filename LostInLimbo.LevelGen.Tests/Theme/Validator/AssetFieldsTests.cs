@@ -16,14 +16,12 @@ public sealed class AssetFieldsTests
   private static readonly Dictionary<string, (Func<ThmAsset, ThmAsset> Set, EnThmAssetKind[] Kinds)> Fields = new()
   {
     ["Occupancy"] = (asset => asset with { Occupancy = EnOccupancy.Body }, [Entity]),
-    ["MapCollisionMin"] = (asset => asset with { MapCollisionMin = Vector3.Zero }, [Entity]),
-    ["MapCollisionMax"] = (asset => asset with { MapCollisionMax = Vector3.Zero }, [Entity]),
-    ["InnerMin"] = (asset => asset with { InnerMin = Vector3.Zero }, [Entity]),
-    ["InnerMax"] = (asset => asset with { InnerMax = Vector3.One }, [Entity]),
+    ["MapCollisions"] = (asset => asset with { MapCollisions = [new(Vector3.Zero, Vector3.One)] }, [Entity]),
+    ["InnerBox"] = (asset => asset with { InnerBox = new(Vector3.Zero, Vector3.One) }, [Entity]),
     ["Surfaces"] = (asset => asset with { Surfaces = [new ThmSurface { Max = Vector3.One }] }, [Entity]),
     ["RestFaces"] = (asset => asset with { RestFaces = EnRestFaces.Bottom }, [Entity]),
     ["Mount"] = (asset => asset with { Mount = EnThmMount.Floor }, [Entity]),
-    ["Clearance"] = (asset => asset with { Clearance = [new ThmClearance { BoxMax = Vector3.One }] }, [Entity]),
+    ["Clearance"] = (asset => asset with { Clearance = [new ThmClearance { Box = new(Vector3.Zero, Vector3.One) }] }, [Entity]),
     ["Fits"] = (asset => asset with { Fits = new ThmFits() }, [Panel, HalfPanel, Opening, Feature, Dressing]),
     ["Relief"] = (asset => asset with { Relief = 0.01f }, [HalfPanel]),
     ["Clear"] = (asset => asset with { Clear = new ThmClear(1f, 2f) }, [Opening]),

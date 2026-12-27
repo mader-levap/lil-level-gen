@@ -127,7 +127,7 @@ internal static class MapGeometryChecks
     }
   }
 
-  /// <summary>Occupancy, box, inner box, map collision box and stacking data (surfaces, rest faces) of every entity type.</summary>
+  /// <summary>Occupancy, box, inner box, map collision boxes and stacking data (surfaces, rest faces) of every entity type.</summary>
   private static void CheckEntityTypes(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {
     for (var index = 0; index < map.EntityTypes.Count; index++)
@@ -139,25 +139,22 @@ internal static class MapGeometryChecks
         issues.Error(EnIssueCode.MapEntityTypeOccupancyInvalid,
           Invariant($"Entity type {index} has occupancy {entry.Occupancy}; ") +
             (isNone ? "entry 0 has none." : "undefined bits are set, or Exact is not with Body alone."), subject);
-      if (!MapRules.IsValidEntityTypeBox(entry.BoxMin, entry.BoxMax, entry.Occupancy, isNone))
+      if (!MapRules.IsValidEntityTypeBox(entry.Box.Min, entry.Box.Max, entry.Occupancy, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
-          ? Invariant($"Entity type 0 has box {entry.BoxMin}..{entry.BoxMax}; entry 0 has a zero box.")
-          : Invariant($"Entity type {index} has box {entry.BoxMin}..{entry.BoxMax}; corners must be finite and within the coordinate limits, min at most max ") +
+          ? Invariant($"Entity type 0 has box {entry.Box}; entry 0 has a zero box.")
+          : Invariant($"Entity type {index} has box {entry.Box}; corners must be finite and within the coordinate limits, min at most max ") +
             "on every axis, and a Body box needs volume.",
           subject);
-      else if (!MapRules.IsValidInnerBox(entry.BoxMin, entry.BoxMax, entry.InnerMin, entry.InnerMax, isNone))
+      else if (!MapRules.IsValidInnerBox(entry.Box.Min, entry.Box.Max, entry.InnerBox.Min, entry.InnerBox.Max, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
-          ? Invariant($"Entity type 0 has inner box {entry.InnerMin}..{entry.InnerMax}; entry 0 has a zero inner box.")
-          : Invariant($"Entity type {index} has inner box {entry.InnerMin}..{entry.InnerMax}; corners must be finite, min at most max on every axis, and ") +
-            Invariant($"within the box {entry.BoxMin}..{entry.BoxMax}."),
+          ? Invariant($"Entity type 0 has inner box {entry.InnerBox}; entry 0 has a zero inner box.")
+          : Invariant($"Entity type {index} has inner box {entry.InnerBox}; corners must be finite, min at most max on every axis, and ") +
+            Invariant($"within the box {entry.Box}."),
           subject);
-      else if (!MapRules.IsValidMapCollisionBox(entry.BoxMin, entry.BoxMax, entry.MapCollisionMin, entry.MapCollisionMax, isNone))
-        issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
-          ? Invariant($"Entity type 0 has map collision box {entry.MapCollisionMin}..{entry.MapCollisionMax}; entry 0 has a zero one.")
-          : Invariant($"Entity type {index} has map collision box {entry.MapCollisionMin}..{entry.MapCollisionMax}; corners must be finite, hold the ") +
-            Invariant($"box {entry.BoxMin}..{entry.BoxMax} and reach at most {MapRules.MaxMapCollisionReach} m past it."),
-          subject);
-      if (StackingRules.TypeProblem(entry.BoxMin, entry.BoxMax, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
+      else if (MapRules.MapCollisionProblem(entry.Box, entry.MapCollisions, isNone) is { } collisionProblem)
+        issues.Error(EnIssueCode.MapEntityTypeBoxInvalid,
+          Invariant($"The map collision boxes of entity type {index} are invalid: {collisionProblem}."), subject);
+      if (StackingRules.TypeProblem(entry.Box.Min, entry.Box.Max, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
         issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, Invariant($"Entity type {index} has invalid stacking data: {problem}."), subject);
     }
   }

@@ -88,7 +88,7 @@ internal static partial class TestMaps
         surfaces: [new(new Vector3(-0.25f, -0.25f, NightstandTop), new Vector3(0.25f, 0.25f, NightstandTop))]);
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "thick.painting", BoxMin = new Vector3(-0.4f, 0f, -0.3f), BoxMax = new Vector3(0.4f, 0.05f, 0.3f), Occupancy = EnOccupancy.Surface,
+        Key = "thick.painting", Box = new(new Vector3(-0.4f, 0f, -0.3f), new Vector3(0.4f, 0.05f, 0.3f)), Occupancy = EnOccupancy.Surface,
       });
       AddBody(editor, "thick.bench", new Vector3(-1f, -0.3f, 0f), new Vector3(1f, 0.3f, 0.5f));
       AddBody(editor, "thick.book", new Vector3(-BookHalfHeight, -0.09f, 0f), new Vector3(BookHalfHeight, 0.09f, BookThickness),
@@ -113,7 +113,7 @@ internal static partial class TestMaps
       EnRestFaces restFaces = EnRestFaces.None) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = key, BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body, Surfaces = surfaces ?? [], RestFaces = restFaces,
+        Key = key, Box = new(min, max), Occupancy = EnOccupancy.Body, Surfaces = surfaces ?? [], RestFaces = restFaces,
       });
   }
 }

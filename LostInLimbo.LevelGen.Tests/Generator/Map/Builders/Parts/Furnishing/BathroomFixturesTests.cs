@@ -193,7 +193,7 @@ public sealed class BathroomFixturesTests
   {
     // Arrange: Curtains for a larger tray; the screen fits.
     var catalog = ChangedHome.Change("t.shower.enclosure", asset => asset.Tags.Contains("c.modern")
-      ? asset : asset with { BoxMax = asset.BoxMax!.Value + new Vector3(0.1f, 0.1f, 0) });
+      ? asset : asset with { Box = asset.Box! with { Max = asset.Box.Max + new Vector3(0.1f, 0.1f, 0) } });
     var trays = 0;
     for (var seed = 0; seed < Seeds; seed++)
     {

@@ -13,7 +13,7 @@ public sealed class SurfacePlacingTests
 {
   /// <summary>An item type with a box around its pivot.</summary>
   private static LilEntityType TypeOf(Vector3 size, EnRestFaces faces) =>
-    new() { BoxMin = new Vector3(-size.X / 2, -size.Y / 2, 0), BoxMax = new Vector3(size.X / 2, size.Y / 2, size.Z), RestFaces = faces };
+    new() { Box = new(new Vector3(-size.X / 2, -size.Y / 2, 0), new Vector3(size.X / 2, size.Y / 2, size.Z)), RestFaces = faces };
 
   [Fact]
   public void FittingFaces_ByHeadroom_BooksLieThenStand_VaseNeedsItsHeight()

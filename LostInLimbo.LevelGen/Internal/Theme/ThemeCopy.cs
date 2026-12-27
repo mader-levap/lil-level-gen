@@ -159,7 +159,8 @@ internal sealed class ThemeCopy
     Variants = List(source.Variants, path + ".Variants", Variant),
     Light = source.Light is null ? null : Light(source.Light, path + ".Light"),
     Surfaces = List(source.Surfaces, path + ".Surfaces", (surface, _) => surface),
-    Clearance = List(source.Clearance, path + ".Clearance", (clearance, _) => clearance),
+    MapCollisions = List(source.MapCollisions, path + ".MapCollisions", (collision, _) => collision),
+    Clearance = List(source.Clearance, path + ".Clearance", Clearance),
     Fits = source.Fits is null ? null : Fits(source.Fits, path + ".Fits"),
     Components = List(source.Components, path + ".Components", Component),
     Mirror = Spelled(_assets, source.Mirror),
@@ -353,6 +354,13 @@ internal sealed class ThemeCopy
   #endregion
 
   #region Collections
+
+  /// <summary>The space an asset keeps clear; it has a box.</summary>
+  private ThmClearance Clearance(ThmClearance source, string path)
+  {
+    Require(source.Box, path + ".Box");
+    return source;
+  }
 
   /// <summary>The value itself; throws when it is null.</summary>
   private T Require<T>(T? value, string path) where T : class =>

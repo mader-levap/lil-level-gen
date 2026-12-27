@@ -10,8 +10,8 @@ public sealed class LilEntityTypeTests
   /// <summary>A crate that carries things on its top.</summary>
   private static LilEntityType Crate() => new()
   {
-    Id = 1, Key = 2, BoxMin = -Vector3.One, BoxMax = Vector3.One, InnerMin = -Vector3.One / 2, InnerMax = Vector3.One / 2,
-    MapCollisionMin = -Vector3.One, MapCollisionMax = 1.5f * Vector3.One,
+    Id = 1, Key = 2, Box = new(-Vector3.One, Vector3.One), InnerBox = new(-Vector3.One / 2, Vector3.One / 2),
+    MapCollisions = [new(-Vector3.One, 1.5f * Vector3.One)],
     Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom, Surfaces = [Top(1f)],
   };
 
@@ -23,12 +23,15 @@ public sealed class LilEntityTypeTests
   [
     (nameof(LilEntityType.Id), Crate() with { Id = 3 }),
     (nameof(LilEntityType.Key), Crate() with { Key = 3 }),
-    (nameof(LilEntityType.BoxMin), Crate() with { BoxMin = -2 * Vector3.One }),
-    (nameof(LilEntityType.BoxMax), Crate() with { BoxMax = 2 * Vector3.One }),
-    (nameof(LilEntityType.InnerMin), Crate() with { InnerMin = Vector3.Zero }),
-    (nameof(LilEntityType.InnerMax), Crate() with { InnerMax = Vector3.Zero }),
-    (nameof(LilEntityType.MapCollisionMin), Crate() with { MapCollisionMin = -1.5f * Vector3.One }),
-    (nameof(LilEntityType.MapCollisionMax), Crate() with { MapCollisionMax = Vector3.One }),
+    ("min of the box", Crate() with { Box = Crate().Box with { Min = -2 * Vector3.One } }),
+    ("max of the box", Crate() with { Box = Crate().Box with { Max = 2 * Vector3.One } }),
+    ("min of the inner box", Crate() with { InnerBox = Crate().InnerBox with { Min = Vector3.Zero } }),
+    ("max of the inner box", Crate() with { InnerBox = Crate().InnerBox with { Max = Vector3.Zero } }),
+    ("min of a map collision box", Crate() with { MapCollisions = [new(-1.5f * Vector3.One, 1.5f * Vector3.One)] }),
+    ("max of a map collision box", Crate() with { MapCollisions = [new(-Vector3.One, Vector3.One)] }),
+    ("no map collision box", Crate() with { MapCollisions = [] }),
+    ("one more map collision box", Crate() with { MapCollisions = [.. Crate().MapCollisions, .. Crate().MapCollisions] }),
+    ("no map collision list", Crate() with { MapCollisions = null! }), // deliberately invalid input
     (nameof(LilEntityType.Occupancy), Crate() with { Occupancy = EnOccupancy.Body | EnOccupancy.Surface }),
     (nameof(LilEntityType.RestFaces), Crate() with { RestFaces = EnRestFaces.Top }),
     ("another surface", Crate() with { Surfaces = [Top(0.5f)] }),
@@ -39,7 +42,7 @@ public sealed class LilEntityTypeTests
   [Fact]
   public void Equals_SameValuesInOtherLists_IsTrue_WithTheSameHash()
   {
-    // Act/Assert: Surfaces compare element by element.
+    // Act/Assert: Lists compare element by element.
     Assert.True(Crate().Equals(Crate()), "Two crates with the same values are equal.");
     Assert.True(Crate().GetHashCode() == Crate().GetHashCode(), "Equal entries have equal hash codes.");
     Assert.False(Crate().Equals(null), "Nothing equals null.");

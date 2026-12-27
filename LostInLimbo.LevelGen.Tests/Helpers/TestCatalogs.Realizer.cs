@@ -210,7 +210,7 @@ internal static partial class TestCatalogs
         [RowLeftTwin] = Window(), [RowMiddleTwin] = Window(), [RowRightTwin] = Window(),
         [Bar] = Dressing(EnThmAxes.X, EnOpeningKind.Doorway) with
         {
-          BoxMin = new Vector3(-0.5f, 0f, 0f), BoxMax = new Vector3(1.5f, 0.05f, 0.1f), Anchor = new Vector2(0.9f, 0.25f),
+          Box = new(new Vector3(-0.5f, 0f, 0f), new Vector3(1.5f, 0.05f, 0.1f)), Anchor = new Vector2(0.9f, 0.25f),
         },
         [RowCurtain] = Dressing(flat, EnOpeningKind.Window) with
         {

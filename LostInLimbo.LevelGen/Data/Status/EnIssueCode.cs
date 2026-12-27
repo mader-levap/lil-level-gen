@@ -101,7 +101,7 @@ public enum EnIssueCode : ushort
 
   /// <summary>The map is <see langword="null"/>.</summary>
   MapNull = 200,
-  /// <summary>A list of the map, or a list inside a map object, is <see langword="null"/>.</summary>
+  /// <summary>A list of the map, or a list or box inside a map object, is <see langword="null"/>.</summary>
   MapListNull,
   /// <summary>An object, table entry, string or lock in a map list is <see langword="null"/>.</summary>
   MapEntryNull,

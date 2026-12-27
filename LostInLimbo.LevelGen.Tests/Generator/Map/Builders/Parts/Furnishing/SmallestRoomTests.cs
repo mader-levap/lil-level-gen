@@ -9,8 +9,8 @@ namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts.Furnishing;
 public sealed class SmallestRoomTests
 {
   /// <summary>An item with a cell in front of it kept clear.</summary>
-  private static LayoutItem Item(float width, float depth) => new($"{width}", new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, 1),
-    [(new Vector3(-width / 2, 1.15f - depth / 2, 0), new Vector3(width / 2, 1.85f - depth / 2, 1))]);
+  private static LayoutItem Item(float width, float depth) => new($"{width}", new(new Vector3(-width / 2, -depth / 2, 0), new Vector3(width / 2, depth / 2, 1)),
+    [new(new Vector3(-width / 2, 1.15f - depth / 2, 0), new Vector3(width / 2, 1.85f - depth / 2, 1))]);
 
   [Fact]
   public void Of_GivesTheLeastFloorThatHoldsAll()
@@ -29,7 +29,7 @@ public sealed class SmallestRoomTests
   public void Of_PrefersLessFloor_ThenTheSquarest()
   {
     // Arrange: Boxes that keep nothing clear, one per free cell.
-    static LayoutItem Block() => new("block", new Vector3(-0.35f, -0.35f, 0), new Vector3(0.35f, 0.35f, 1), []);
+    static LayoutItem Block() => new("block", new(new Vector3(-0.35f, -0.35f, 0), new Vector3(0.35f, 0.35f, 1)), []);
 
     // Act/Assert: Two need three cells with the door's, in a row; three need four, in a square.
     Assert.Equal(new LilPoint(1, 3, 3), SmallestRoom.Of([[Block()], [Block()]], RoomTuning.Default));

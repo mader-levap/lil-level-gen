@@ -44,7 +44,7 @@ public sealed class ThemeSelectorTests
   /// <summary>An entity asset 1 × 0.5 × 2 m with tags.</summary>
   private static ThmAsset Item(params string[] tags) => new()
   {
-    Kind = EnThmAssetKind.Entity, Tags = tags, BoxMin = new Vector3(-0.5f, 0f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 2f),
+    Kind = EnThmAssetKind.Entity, Tags = tags, Box = new(new Vector3(-0.5f, 0f, 0f), new Vector3(0.5f, 0.5f, 2f)),
   };
 
   /// <summary>A query for entities in the theme <c>home</c>.</summary>

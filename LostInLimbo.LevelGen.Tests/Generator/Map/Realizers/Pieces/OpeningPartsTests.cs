@@ -95,7 +95,7 @@ public sealed class OpeningPartsTests
   public void DressingDepth_IsHowFarTheBoxStandsOut(float? reach, float expected)
   {
     // Arrange: A dressing whose box reaches that far, or that has none.
-    var dressing = new ThmAsset { BoxMin = reach is null ? null : new Vector3(0f, -1f, 0f), BoxMax = reach is { } y ? new Vector3(1f, y, 1f) : null };
+    var dressing = new ThmAsset { Box = reach is { } y ? new(new Vector3(0f, -1f, 0f), new Vector3(1f, y, 1f)) : null };
 
     // Act/Assert: Never negative.
     Assert.Equal(expected, OpeningParts.DressingDepth(dressing));
@@ -112,7 +112,8 @@ public sealed class OpeningPartsTests
     // Arrange: Parts and twins of different depths, on an opening joined at its upper end.
     var depths = new Dictionary<string, float> { ["l"] = 0.1f, ["l2"] = 0.4f, ["r"] = 0.3f, ["r2"] = 0.2f };
     var assets = Assets();
-    foreach (var (key, depth) in depths) assets[key] = assets.GetValueOrDefault(key, new ThmAsset()) with { BoxMin = Vector3.Zero, BoxMax = new Vector3(1f, depth, 1f) };
+    foreach (var (key, depth) in depths)
+      assets[key] = assets.GetValueOrDefault(key, new ThmAsset()) with { Box = new(Vector3.Zero, new Vector3(1f, depth, 1f)) };
 
     // Act: Its depth.
     var actual = OpeningParts.DressingDepth(assets, "w", new JoinedSides(false, true), isTurned, isBack, isMirrored);

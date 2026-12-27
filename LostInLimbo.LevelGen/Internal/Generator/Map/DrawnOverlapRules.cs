@@ -31,7 +31,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// plane) never overlap: a carpet under a table, a flat picture behind a wall cabinet.
 /// </para>
 /// <para>
-/// <b>Map collision box:</b> a type may need more space than it is drawn with (<see cref="LilEntityType.MapCollisionMin"/>), such
+/// <b>Map collision box:</b> a type may need more space than it is drawn with (<see cref="LilEntityType.MapCollisions"/>), such
 /// as room to open a lid. That larger box, shifted as the entity is drawn, stands for its drawn box here and against features;
 /// reservations and boundaries go by the drawn box alone. It ends at the hard limits of the entity's own cells
 /// (<see cref="DrawnFit.SideLimits.Hard"/>), so it neither reaches through a wall nor further than a cell past its footprint; one

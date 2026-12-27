@@ -55,7 +55,7 @@ public sealed class LevelMapEditorCollisionTests
 
   /// <summary>Add an entity type.</summary>
   private static void AddType(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnOccupancy occupancy) =>
-    editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = occupancy });
+    editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(min, max), Occupancy = occupancy });
 
   /// <summary>Spec of a prop in <see cref="Space"/>.</summary>
   private static LilEntitySpec Prop(ushort type, Vector3 position, LilPoint anchor, EnMount mount = EnMount.Floor, Quaternion? rotation = null) =>
@@ -224,7 +224,7 @@ public sealed class LevelMapEditorCollisionTests
       editor.FillOwners(Space, TestMaps.Box(top, 0, 0, top, 0, 0), TestMaps.HallGarden.Garden);
       editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "beam", BoxMin = new Vector3(0, -0.2f, 0), BoxMax = new Vector3(0.8f, 0.2f, 0.5f), Occupancy = EnOccupancy.Body,
+        Key = "beam", Box = new(new Vector3(0, -0.2f, 0), new Vector3(0.8f, 0.2f, 0.5f)), Occupancy = EnOccupancy.Body,
       });
       var spec = Prop(7, new Vector3(top + 0.5f, 0.5f, 0.2f), new LilPoint(top, 0, 0), EnMount.None);
 

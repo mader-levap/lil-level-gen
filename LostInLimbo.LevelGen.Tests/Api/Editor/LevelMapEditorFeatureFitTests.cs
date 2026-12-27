@@ -220,7 +220,7 @@ public sealed class LevelMapEditorFeatureFitTests
     /// <summary>Add a 1 × 0.6 × 0.8 m body type (a crate).</summary>
     private static ushort AddCrate(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "crate", BoxMin = new Vector3(-0.5f, -0.3f, 0f), BoxMax = new Vector3(0.5f, 0.3f, 0.8f), Occupancy = EnOccupancy.Body,
+      Key = "crate", Box = new(new Vector3(-0.5f, -0.3f, 0f), new Vector3(0.5f, 0.3f, 0.8f)), Occupancy = EnOccupancy.Body,
     });
 
     /// <summary>A crate on the floor of a cell, centered on X at a Y.</summary>
@@ -322,12 +322,12 @@ public sealed class LevelMapEditorFeatureFitTests
       var stairs = editor.AddFeature(StairsNorth(0));
       var table = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "table", BoxMin = new Vector3(-0.4f, -0.4f, 0f), BoxMax = new Vector3(0.4f, 0.4f, 0.75f), Occupancy = EnOccupancy.Body,
+        Key = "table", Box = new(new Vector3(-0.4f, -0.4f, 0f), new Vector3(0.4f, 0.4f, 0.75f)), Occupancy = EnOccupancy.Body,
         Surfaces = [new LilEntitySurface(new Vector3(-0.4f, -0.4f, 0.75f), new Vector3(0.4f, 0.4f, 0.75f))],
       });
       var keys = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "keys", BoxMin = new Vector3(-0.1f, -0.05f, 0f), BoxMax = new Vector3(0.1f, 0.05f, 0.02f), Occupancy = EnOccupancy.Body,
+        Key = "keys", Box = new(new Vector3(-0.1f, -0.05f, 0f), new Vector3(0.1f, 0.05f, 0.02f)), Occupancy = EnOccupancy.Body,
         RestFaces = EnRestFaces.Bottom,
       });
       var tableId = editor.AddEntity(new LilEntitySpec
@@ -358,7 +358,7 @@ public sealed class LevelMapEditorFeatureFitTests
     /// <summary>Add the cell-filling reservation type.</summary>
     private static ushort AddCellReserve(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "reserve.cell", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.Body,
+      Key = "reserve.cell", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)), Occupancy = EnOccupancy.Body,
     });
 
     [Fact]
@@ -426,7 +426,7 @@ public sealed class LevelMapEditorFeatureFitTests
       AddWall(editor, 0.5f, new LilFaceRect(EnDimension.X, 0, 0, 0, 4, Height));
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "reserve.run", BoxMin = new Vector3(-0.5f, -2f, 0f), BoxMax = new Vector3(0.5f, 2f, 1f), Occupancy = EnOccupancy.Body,
+        Key = "reserve.run", Box = new(new Vector3(-0.5f, -2f, 0f), new Vector3(0.5f, 2f, 1f)), Occupancy = EnOccupancy.Body,
       });
       var spec = new LilEntitySpec
       {
@@ -476,7 +476,7 @@ public sealed class LevelMapEditorFeatureFitTests
       var stairs = editor.AddFeature(StairsNorth(0));
       var small = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "crate.small", BoxMin = new Vector3(-0.25f, -0.25f, 0f), BoxMax = new Vector3(0.25f, 0.25f, 0.8f), Occupancy = EnOccupancy.Body,
+        Key = "crate.small", Box = new(new Vector3(-0.25f, -0.25f, 0f), new Vector3(0.25f, 0.25f, 0.8f)), Occupancy = EnOccupancy.Body,
       });
       var crate = editor.AddEntity(new LilEntitySpec
       {

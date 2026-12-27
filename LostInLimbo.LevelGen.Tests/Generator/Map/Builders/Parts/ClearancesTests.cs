@@ -80,24 +80,24 @@ public sealed class ClearancesTests
       // 1 x 0.6 m, pivot at the middle of its bottom.
       ["wardrobe"] = new()
       {
-        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, BoxMin = new Vector3(-0.45f, -0.3f, 0f), BoxMax = new Vector3(0.45f, 0.3f, 1.8f),
-        Clearance = [new ThmClearance { BoxMin = new Vector3(-0.35f, 0.85f, 0.15f), BoxMax = new Vector3(0.35f, 1.55f, 1.85f) }],
+        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, Box = new(new Vector3(-0.45f, -0.3f, 0f), new Vector3(0.45f, 0.3f, 1.8f)),
+        Clearance = [new ThmClearance { Box = new(new Vector3(-0.35f, 0.85f, 0.15f), new Vector3(0.35f, 1.55f, 1.85f)) }],
       },
       // Pivot on the wall, front +Y; keeps the wall in the next cell at its +X side bare, and the volume before it free.
       ["painting"] = new()
       {
-        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Surface, BoxMin = new Vector3(-0.3f, 0f, -0.3f), BoxMax = new Vector3(0.3f, 0.05f, 0.3f),
+        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Surface, Box = new(new Vector3(-0.3f, 0f, -0.3f), new Vector3(0.3f, 0.05f, 0.3f)),
         Clearance =
         [
-          new ThmClearance { BoxMin = new Vector3(0.7f, 0f, -0.2f), BoxMax = new Vector3(1.3f, 0.02f, 0.2f), Occupancy = EnOccupancy.Surface },
-          new ThmClearance { BoxMin = new Vector3(-0.3f, 0.2f, -0.3f), BoxMax = new Vector3(0.3f, 0.8f, 0.3f) },
+          new ThmClearance { Box = new(new Vector3(0.7f, 0f, -0.2f), new Vector3(1.3f, 0.02f, 0.2f)), Occupancy = EnOccupancy.Surface },
+          new ThmClearance { Box = new(new Vector3(-0.3f, 0.2f, -0.3f), new Vector3(0.3f, 0.8f, 0.3f) )},
         ],
       },
       // Pivot on the wall, front +X; keeps the wall in the next cell at its +Y side bare.
       ["plaque"] = new()
       {
-        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Surface, BoxMin = new Vector3(0f, -0.3f, -0.3f), BoxMax = new Vector3(0.05f, 0.3f, 0.3f),
-        Clearance = [new ThmClearance { BoxMin = new Vector3(0f, 0.7f, -0.2f), BoxMax = new Vector3(0.02f, 1.3f, 0.2f), Occupancy = EnOccupancy.Surface }],
+        Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Surface, Box = new(new Vector3(0f, -0.3f, -0.3f), new Vector3(0.05f, 0.3f, 0.3f)),
+        Clearance = [new ThmClearance { Box = new(new Vector3(0f, 0.7f, -0.2f), new Vector3(0.02f, 1.3f, 0.2f)), Occupancy = EnOccupancy.Surface }],
       },
       ["door"] = new() { Kind = EnThmAssetKind.Opening, OpeningClearance = clearance },
     },
@@ -260,7 +260,7 @@ public sealed class ClearancesTests
     {
       Assets = new Dictionary<string, ThmAsset>
       {
-        ["box"] = new() { Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, BoxMin = Vector3.Zero, BoxMax = Vector3.One },
+        ["box"] = new() { Kind = EnThmAssetKind.Entity, Occupancy = EnOccupancy.Body, Box = new(Vector3.Zero, Vector3.One )},
         ["door"] = new() { Kind = EnThmAssetKind.Opening },
       },
     }, new ThmDegeneration(), []);
@@ -403,7 +403,7 @@ public sealed class ClearancesTests
   private static string BoxText(Scene scene, LilEntitySpec spec)
   {
     var type = scene.Editor.Map.EntityTypes[spec.Type];
-    return FormattableString.Invariant($"{Text(spec.Position + type.BoxMin)} to {Text(spec.Position + type.BoxMax)}");
+    return FormattableString.Invariant($"{Text(spec.Position + type.Box.Min)} to {Text(spec.Position + type.Box.Max)}");
 
     static string Text(Vector3 point) => FormattableString.Invariant($"{point.X:0.00},{point.Y:0.00},{point.Z:0.00}");
   }

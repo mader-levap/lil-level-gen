@@ -135,7 +135,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var lamp = editor.AddEntity(OnFloor(Lamp, 1.5f, 1.5f));
       var rug = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.rug", BoxMin = new Vector3(-0.3f, -0.3f, 0f), BoxMax = new Vector3(0.3f, 0.3f, thickness), Occupancy = EnOccupancy.Surface,
+        Key = "test.rug", Box = new(new Vector3(-0.3f, -0.3f, 0f), new Vector3(0.3f, 0.3f, thickness)), Occupancy = EnOccupancy.Surface,
       });
 
       // Act: Ask about the rug under the lamp.
@@ -323,7 +323,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var carpet = editor.AddEntity(OnFloor(Carpet, 1.5f, 1.5f));
       var stain = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.stain", BoxMin = new Vector3(-0.1f, -0.1f, 0.005f), BoxMax = new Vector3(0.1f, 0.1f, 0.005f), Occupancy = EnOccupancy.Surface,
+        Key = "test.stain", Box = new(new Vector3(-0.1f, -0.1f, 0.005f), new Vector3(0.1f, 0.1f, 0.005f)), Occupancy = EnOccupancy.Surface,
       });
 
       // Act: Ask about the stain on the carpet.
@@ -689,7 +689,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     /// <summary>Add a door clearance type: a two-cell column inset 0.15 m on every side (1.7 m high), as the placeholder makes them.</summary>
     private static ushort AddClearanceType(LevelMapEditor editor) => editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "test.reserve.clearance.door", BoxMin = new Vector3(-0.35f, -0.35f, 0.15f), BoxMax = new Vector3(0.35f, 0.35f, 1.85f),
+      Key = "test.reserve.clearance.door", Box = new(new Vector3(-0.35f, -0.35f, 0.15f), new Vector3(0.35f, 0.35f, 1.85f)),
       Occupancy = EnOccupancy.Body,
     });
 
@@ -948,7 +948,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
     {
       var wide = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.table.wide", BoxMin = new Vector3(-0.425f, -0.4f, 0f), BoxMax = new Vector3(0.425f, 0.4f, TableTop), Occupancy = EnOccupancy.Body,
+        Key = "test.table.wide", Box = new(new Vector3(-0.425f, -0.4f, 0f), new Vector3(0.425f, 0.4f, TableTop)), Occupancy = EnOccupancy.Body,
         Surfaces = [new LilEntitySurface(new Vector3(-0.425f, -0.4f, TableTop), new Vector3(0.425f, 0.4f, TableTop))],
       });
       var table = editor.AddEntity(OnFloor(wide, 0.425f, 0.6f));
@@ -1001,7 +1001,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var bare = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.wall.bare", BoxMin = new Vector3(-0.5f, 0f, -0.5f), BoxMax = new Vector3(0.5f, 0f, 0.5f), Occupancy = EnOccupancy.Surface,
+        Key = "test.reserve.wall.bare", Box = new(new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, 0.5f)), Occupancy = EnOccupancy.Surface,
       });
       var reservation = editor.AddEntity(Grid(bare, new Vector3(1.5f, 0f, 1.5f), new LilPoint(1, 0, 1), EnMount.YMinus) with { Kind = EnEntityKind.Reserve });
 
@@ -1027,7 +1027,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.wall", BoxMin = new Vector3(-0.35f, 0f, -0.35f), BoxMax = new Vector3(0.35f, 0.7f, 0.35f), Occupancy = EnOccupancy.Body,
+        Key = "test.reserve.wall", Box = new(new Vector3(-0.35f, 0f, -0.35f), new Vector3(0.35f, 0.7f, 0.35f)), Occupancy = EnOccupancy.Body,
       });
       var reservation = Grid(type, new Vector3(0.5f, 0f, 1.5f), new LilPoint(0, 0, 1), EnMount.YMinus) with { Kind = EnEntityKind.Reserve };
       var picture = OnSouthWall(Picture, 0.5f, 1.5f, 0);
@@ -1051,7 +1051,7 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var editor = CreateEditor();
       var type = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.wall", BoxMin = new Vector3(-0.35f, 0f, -0.35f), BoxMax = new Vector3(0.35f, 0.7f, 0.35f), Occupancy = EnOccupancy.Body,
+        Key = "test.reserve.wall", Box = new(new Vector3(-0.35f, 0f, -0.35f), new Vector3(0.35f, 0.7f, 0.35f)), Occupancy = EnOccupancy.Body,
       });
       var picture = editor.AddEntity(OnSouthWall(Picture, 0.5f, 1.5f, 0));
 
@@ -1072,8 +1072,8 @@ public sealed class LevelMapEditorDrawnOverlapTests
       var inner = CreateEditor();
       var clipping = inner.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.cell.inner", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f),
-        InnerMin = new Vector3(-0.1f, -0.1f, 0f), InnerMax = new Vector3(0.1f, 0.1f, 0.5f), Occupancy = EnOccupancy.Body,
+        Key = "test.reserve.cell.inner", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)),
+        InnerBox = new(new Vector3(-0.1f, -0.1f, 0f), new Vector3(0.1f, 0.1f, 0.5f)), Occupancy = EnOccupancy.Body,
       });
       var at = new Vector3(0.5f, 1.5f, 0f);
       var cell = new LilPoint(0, 1, 0);

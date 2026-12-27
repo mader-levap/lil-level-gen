@@ -29,7 +29,8 @@ public sealed class AssetChecksTests
     var parts = new TestCatalogs.Valid();
     parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 179.9f, Intensity = 0f, Range = 0f } });
     // A clearance touching the asset, and a flat one that only claims a surface.
-    parts.Asset("sofa", asset => asset with { Clearance = [asset.Clearance[0], new ThmClearance { BoxMin = new Vector3(1f, 0f, 0f), BoxMax = new Vector3(2f, 1f, 0f), Occupancy = EnOccupancy.Surface }] });
+    parts.Asset("sofa", asset => asset with
+      { Clearance = [asset.Clearance[0], new ThmClearance { Box = new(new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 0f)), Occupancy = EnOccupancy.Surface }] });
     // Features may fit anything, and a half panel nothing but solid cells.
     parts.Asset("ladder", asset => asset with { Fits = null });
     parts.Materials["1_a.b2"] = new ThmMaterial();
@@ -57,14 +58,13 @@ public sealed class AssetChecksTests
   [Theory]
   [InlineData("vase")]
   [InlineData("ladder")]
-  [InlineData("panel")]
-  public void CheckBox_WithOneCorner_IsReportedOnce(string key)
+  public void CheckBox_WithoutOne_IsReportedOnce(string key)
   {
-    // Arrange: An asset with only the lower corner of its box: of two kinds that need a box, and of one that doesn't.
+    // Arrange: An asset without a box, of a kind that needs one.
     var parts = new TestCatalogs.Valid();
-    parts.Asset(key, asset => asset with { BoxMin = Vector3.Zero, BoxMax = null });
+    parts.Asset(key, asset => asset with { Box = null });
 
-    // Act/Assert: One issue, not one as a missing field and one as half a box.
+    // Act/Assert: One issue, for the missing field.
     IssueAssert.SingleIssue(parts.Validate(), EnIssueCode.CatalogAssetFieldMissing, LilIssueSubject.Catalog($"assets/{key}"));
   }
 }

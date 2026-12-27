@@ -32,7 +32,7 @@ public sealed class LevelMapEditorLinkTests
     var editor = TestMaps.HallGarden.CreateEditor();
     editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "lamp", BoxMin = new Vector3(-0.2f, -0.2f, 0), BoxMax = new Vector3(0.2f, 0.2f, 0.8f), Occupancy = EnOccupancy.Body,
+      Key = "lamp", Box = new(new Vector3(-0.2f, -0.2f, 0), new Vector3(0.2f, 0.2f, 0.8f)), Occupancy = EnOccupancy.Body,
     });
     for (var x = 0; x < lamps; x++) editor.AddEntity(Lamp(x));
     return editor;

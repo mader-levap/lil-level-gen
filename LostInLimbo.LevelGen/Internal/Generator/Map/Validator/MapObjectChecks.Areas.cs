@@ -571,7 +571,7 @@ internal static partial class MapObjectChecks
 
   /// <summary>Whether an entity type's stacking data (surfaces, rest faces) is invalid.</summary>
   private static bool HasStackingProblem(LilEntityType type) =>
-    StackingRules.TypeProblem(type.BoxMin, type.BoxMax, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null;
+    StackingRules.TypeProblem(type.Box.Min, type.Box.Max, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null;
 
   /// <summary>
   /// The root of a carried entity that takes part in collision: its support is fit, and the placement of both its

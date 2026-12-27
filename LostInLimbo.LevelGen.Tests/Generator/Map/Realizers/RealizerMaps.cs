@@ -241,7 +241,7 @@ internal static class RealizerMaps
 
   /// <summary>Add an entity type.</summary>
   public static ushort AddType(LevelMapEditor editor, string key, Vector3 min, Vector3 max, EnOccupancy occupancy) =>
-    editor.AddEntityType(new LilEntityTypeSpec { Key = key, BoxMin = min, BoxMax = max, Occupancy = occupancy });
+    editor.AddEntityType(new LilEntityTypeSpec { Key = key, Box = new(min, max), Occupancy = occupancy });
 
   /// <summary>Add an entity in space 1.</summary>
   public static void Add(LevelMapEditor editor, EnEntityKind kind, ushort type, Vector3 position, LilPoint anchor, EnMount mount,
@@ -259,12 +259,12 @@ internal static class RealizerMaps
   {
     var support = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "support", BoxMin = min, BoxMax = max, Occupancy = EnOccupancy.Body,
+      Key = "support", Box = new(min, max), Occupancy = EnOccupancy.Body,
       Surfaces = [new LilEntitySurface(new Vector3(min.X, min.Y, max.Z), new Vector3(max.X, max.Y, max.Z))],
     });
     var item = editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "keys", BoxMin = new(-0.05f, -0.05f, 0), BoxMax = new(0.05f, 0.05f, 0.02f), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
+      Key = "keys", Box = new(new(-0.05f, -0.05f, 0), new(0.05f, 0.05f, 0.02f)), Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
     });
     return (support, item);
   }

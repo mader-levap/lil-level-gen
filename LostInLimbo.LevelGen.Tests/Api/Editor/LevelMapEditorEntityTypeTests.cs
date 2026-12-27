@@ -15,8 +15,7 @@ public sealed class LevelMapEditorEntityTypeTests
   private static readonly LilEntityTypeSpec Lamp = new()
   {
     Key = "ent.lamp.standing",
-    BoxMin = new Vector3(-0.2f, -0.2f, 0f),
-    BoxMax = new Vector3(0.2f, 0.2f, 1.7f),
+    Box = new(new Vector3(-0.2f, -0.2f, 0f), new Vector3(0.2f, 0.2f, 1.7f)),
     Occupancy = EnOccupancy.Body,
   };
 
@@ -33,12 +32,11 @@ public sealed class LevelMapEditorEntityTypeTests
       var index = editor.AddEntityType(Lamp);
 
       // Assert: Index 1; key interned, box, occupancy and the default rest faces read back; no inner box given, so it
-      // is the box itself.
+      // is the box itself; no map collision box.
       Assert.Equal(1, index);
       var expected = new LilEntityType
       {
-        Id = 1, Key = editor.Intern(Lamp.Key), BoxMin = Lamp.BoxMin, BoxMax = Lamp.BoxMax, InnerMin = Lamp.BoxMin, InnerMax = Lamp.BoxMax,
-        MapCollisionMin = Lamp.BoxMin, MapCollisionMax = Lamp.BoxMax,
+        Id = 1, Key = editor.Intern(Lamp.Key), Box = Lamp.Box, InnerBox = Lamp.Box,
         Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom,
       };
       Assert.Equal(expected, editor.Map.EntityTypes[index]);
@@ -49,28 +47,29 @@ public sealed class LevelMapEditorEntityTypeTests
     {
       // Arrange: Editor on a new map; the lamp allowed to clip 0.05 m on each side in plan.
       var editor = new LevelMapEditor(new LilMap(), 0);
-      var innerMin = new Vector3(-0.15f, -0.15f, 0f);
-      var innerMax = new Vector3(0.15f, 0.15f, 1.7f);
+      var inner = new LilLocalBox(new Vector3(-0.15f, -0.15f, 0f), new Vector3(0.15f, 0.15f, 1.7f));
 
       // Act: Add it.
-      var index = editor.AddEntityType(Lamp with { InnerMin = innerMin, InnerMax = innerMax });
+      var index = editor.AddEntityType(Lamp with { InnerBox = inner });
 
       // Assert: The inner box is stored as given.
       var entry = editor.Map.EntityTypes[index];
-      Assert.True(entry.InnerMin == innerMin && entry.InnerMax == innerMax, $"Inner box {entry.InnerMin}..{entry.InnerMax}.");
+      Assert.Equal(inner, entry.InnerBox);
     }
 
     [Fact]
-    public void AddEntityType_WithOneCornerOfAMapCollisionBox_TakesTheOtherFromTheBox()
+    public void AddEntityType_WithAMapCollisionBox_StoresACopyOfTheList()
     {
       // Act: Add the lamp with room above it.
       var editor = new LevelMapEditor(new LilMap(), 0);
-      var above = Lamp.BoxMax + new Vector3(0f, 0f, 0.4f);
-      var index = editor.AddEntityType(Lamp with { MapCollisionMax = above });
+      var room = new LilMapCollision(Lamp.Box.Min, Lamp.Box.Max + new Vector3(0f, 0f, 0.4f));
+      var given = new List<LilMapCollision> { room };
+      var index = editor.AddEntityType(Lamp with { MapCollisions = given });
+      given.Clear();
 
-      // Assert: The given corner, and that of the box.
-      var entry = editor.Map.EntityTypes[index];
-      Assert.True(entry.MapCollisionMin == Lamp.BoxMin && entry.MapCollisionMax == above, $"{entry.MapCollisionMin}..{entry.MapCollisionMax}.");
+      // Assert: Stored as given, whatever happens to the list later; an equal list deduplicates.
+      Assert.Equal([room], editor.Map.EntityTypes[index].MapCollisions);
+      Assert.Equal(index, editor.AddEntityType(Lamp with { MapCollisions = [room with { }] }));
     }
 
     [Fact]
@@ -91,15 +90,15 @@ public sealed class LevelMapEditorEntityTypeTests
     /// <summary>Specs under the lamp's key that differ from it in one field: box, occupancy, rest faces, inner box or surfaces.</summary>
     public static TheoryData<LilEntityTypeSpec> ConflictingSpecs => new()
     {
-      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f) },
-      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, 1.8f), InnerMax = Lamp.BoxMax },
-      Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f), InnerMin = Lamp.BoxMin },
-      Lamp with { BoxMin = new Vector3(-0.3f, -0.2f, 0f) },
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 1.8f) } },
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 1.8f) }, InnerBox = Lamp.Box },
+      Lamp with { Box = Lamp.Box with { Min = new Vector3(-0.3f, -0.2f, 0f) }, InnerBox = Lamp.Box },
+      Lamp with { Box = Lamp.Box with { Min = new Vector3(-0.3f, -0.2f, 0f) } },
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body },
       Lamp with { RestFaces = EnRestFaces.Bottom | EnRestFaces.Top },
-      Lamp with { InnerMin = new Vector3(-0.1f, -0.2f, 0f) },
-      Lamp with { MapCollisionMin = new Vector3(-0.3f, -0.2f, 0f) },
-      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.2f, 1.9f) },
+      Lamp with { InnerBox = Lamp.Box with { Min = new Vector3(-0.1f, -0.2f, 0f) } },
+      Lamp with { MapCollisions = [new(new Vector3(-0.3f, -0.2f, 0f), Lamp.Box.Max)] },
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 1.9f))] },
       Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
     };
 
@@ -159,22 +158,26 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Occupancy = (EnOccupancy)0x80 },
       Lamp with { Occupancy = EnOccupancy.Exact },
       Lamp with { Occupancy = EnOccupancy.Exact | EnOccupancy.Body | EnOccupancy.Surface },
-      Lamp with { MapCollisionMin = new Vector3(float.NaN, -0.2f, 0f) },                     // map collision not finite
-      Lamp with { MapCollisionMin = new Vector3(-0.1f, -0.2f, 0f) },                         // map collision smaller than the box on X
-      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.1f, 1.7f) },                         // map collision smaller than the box on Y
-      Lamp with { MapCollisionMin = new Vector3(-0.2f, -1.3f, 0f) },                         // map collision more than 1 m past the box
-      Lamp with { MapCollisionMax = new Vector3(0.2f, 0.2f, 2.8f) },                         // map collision more than 1 m above the box
-      Lamp with { InnerMin = new Vector3(float.NaN, -0.2f, 0f) },                            // inner not finite
-      Lamp with { InnerMin = new Vector3(0.1f, -0.2f, 0f), InnerMax = new Vector3(-0.1f, 0.2f, 1.7f) }, // inner inverted on X
-      Lamp with { InnerMin = new Vector3(-0.3f, -0.2f, 0f) },                                 // inner outside the box on X
-      Lamp with { InnerMax = new Vector3(0.2f, 0.2f, 1.8f) },                                  // inner above the box
-      Lamp with { BoxMin = new Vector3(0.3f, -0.2f, 0f) },                  // inverted on X
-      Lamp with { BoxMax = new Vector3(0.2f, 0.2f, -1f) },                  // inverted on Z
-      Lamp with { BoxMin = new Vector3(float.NaN, -0.2f, 0f) },
-      Lamp with { BoxMax = new Vector3(0.2f, float.PositiveInfinity, 1.7f) },
-      Lamp with { BoxMax = new Vector3(Beyond, 0.2f, 1.7f) },
-      Lamp with { BoxMin = new Vector3(-0.2f, -0.2f, 1.7f) },               // body with no height
-      Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body, BoxMax = new Vector3(0.2f, 0.2f, 0f) },
+      Lamp with { MapCollisions = [new(new Vector3(float.NaN, -0.2f, 0f), Lamp.Box.Max)] },                     // map collision not finite
+      Lamp with { MapCollisions = [new(new Vector3(-0.1f, -0.2f, 0f), Lamp.Box.Max)] },                         // map collision smaller than the box on X
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.1f, 1.7f))] },                         // map collision smaller than the box on Y
+      Lamp with { MapCollisions = [new(new Vector3(-0.2f, -1.3f, 0f), Lamp.Box.Max)] },                         // map collision more than 1 m past the box
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 2.8f))] },                         // map collision more than 1 m above the box
+      Lamp with { InnerBox = Lamp.Box with { Min = new Vector3(float.NaN, -0.2f, 0f) } },                            // inner not finite
+      Lamp with { InnerBox = new(new Vector3(0.1f, -0.2f, 0f), new Vector3(-0.1f, 0.2f, 1.7f)) }, // inner inverted on X
+      Lamp with { InnerBox = Lamp.Box with { Min = new Vector3(-0.3f, -0.2f, 0f) } },                                 // inner outside the box on X
+      Lamp with { InnerBox = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 1.8f) } },                                  // inner above the box
+      Lamp with { Box = Lamp.Box with { Min = new Vector3(0.3f, -0.2f, 0f) } },                  // inverted on X
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, -1f) } },                  // inverted on Z
+      Lamp with { Box = Lamp.Box with { Min = new Vector3(float.NaN, -0.2f, 0f) } },
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, float.PositiveInfinity, 1.7f) } },
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(Beyond, 0.2f, 1.7f) } },
+      Lamp with { Box = Lamp.Box with { Min = new Vector3(-0.2f, -0.2f, 1.7f) } },               // body with no height
+      Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body, Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 0f) } },
+      Lamp with { Box = null! },                                             // no box (deliberately invalid input)
+      Lamp with { MapCollisions = null! },                                   // null list (deliberately invalid input)
+      Lamp with { MapCollisions = [null!] },                                 // null entry (deliberately invalid input)
+      Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max), new(Lamp.Box.Min, Lamp.Box.Max)] }, // more than one
       Lamp with { Surfaces = null! },                                        // null list (deliberately invalid input)
       Lamp with { RestFaces = (EnRestFaces)0x40 },                           // undefined rest-face bit
       Lamp with { Surfaces = [Surface(new Vector3(float.NaN, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },          // non-finite
@@ -237,7 +240,7 @@ public sealed class LevelMapEditorEntityTypeTests
       var editor = new LevelMapEditor(new LilMap(), 0);
       var decal = new LilEntityTypeSpec
       {
-        Key = "decal", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 0f), Occupancy = EnOccupancy.Surface,
+        Key = "decal", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f)), Occupancy = EnOccupancy.Surface,
       };
       var marker = new LilEntityTypeSpec { Key = "marker", Occupancy = EnOccupancy.None };
 

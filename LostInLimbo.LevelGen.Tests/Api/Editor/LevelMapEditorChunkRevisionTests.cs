@@ -50,7 +50,7 @@ public sealed class LevelMapEditorChunkRevisionTests
     editor.FillFaces(1, EastWall, new LilFace(WallType, 0, 0, 0));
     editor.AddEntityType(new LilEntityTypeSpec
     {
-      Key = "crate", BoxMin = new Vector3(-0.5f, -0.25f, 0), BoxMax = new Vector3(0.5f, 0.25f, 0.5f), Occupancy = EnOccupancy.Body,
+      Key = "crate", Box = new(new Vector3(-0.5f, -0.25f, 0), new Vector3(0.5f, 0.25f, 0.5f)), Occupancy = EnOccupancy.Body,
     });
     editor.BeginRevision();
     return editor;

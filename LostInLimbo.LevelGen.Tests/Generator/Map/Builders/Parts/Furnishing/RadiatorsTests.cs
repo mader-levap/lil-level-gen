@@ -102,7 +102,7 @@ public sealed class RadiatorsTests
         foreach (var radiator in radiators)
         {
           walls.Add(radiator.Mount);
-          Assert.Equal(0.25f, radiator.Position.Z + run.AssetOf(radiator)!.BoxMin!.Value.Z, 3);
+          Assert.Equal(0.25f, radiator.Position.Z + run.AssetOf(radiator)!.Box!.Min.Z, 3);
         }
       }
     Assert.True(walls.Count > 2, string.Join(", ", walls));

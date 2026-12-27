@@ -183,7 +183,7 @@ public sealed class ReservationRulesTests
       var editor = CreateEditor();
       var nothing = editor.AddEntityType(new LilEntityTypeSpec
       {
-        Key = "test.reserve.nothing", BoxMin = new Vector3(-0.5f, -0.5f, 0f), BoxMax = new Vector3(0.5f, 0.5f, 1f), Occupancy = EnOccupancy.None,
+        Key = "test.reserve.nothing", Box = new(new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 1f)), Occupancy = EnOccupancy.None,
       });
       var map = editor.Map;
       var reserve = new LilEntity

@@ -211,8 +211,8 @@ public static class EntityFootprint
       return (Invariant($"Entity {entity.Id} has a non-finite rotation {MapText.Format(rotation)}."), nameof(entity));
     if (!MapRules.IsValidOccupancy(type.Occupancy, isEntryZero: false))
       return ($"Entity type {type.Id} has invalid occupancy {type.Occupancy}.", nameof(type));
-    if (!MapRules.IsValidEntityTypeBox(type.BoxMin, type.BoxMax, type.Occupancy, isEntryZero: false))
-      return (Invariant($"Entity type {type.Id} has an invalid box {type.BoxMin}..{type.BoxMax}."), nameof(type));
+    if (!MapRules.IsValidEntityTypeBox(type.Box.Min, type.Box.Max, type.Occupancy, isEntryZero: false))
+      return (Invariant($"Entity type {type.Id} has an invalid box {type.Box}."), nameof(type));
     return null;
   }
 
@@ -224,9 +224,9 @@ public static class EntityFootprint
     for (var corner = 0; corner < 8; corner++)
     {
       var local = new Vector3(
-        (corner & 1) == 0 ? type.BoxMin.X : type.BoxMax.X,
-        (corner & 2) == 0 ? type.BoxMin.Y : type.BoxMax.Y,
-        (corner & 4) == 0 ? type.BoxMin.Z : type.BoxMax.Z);
+        (corner & 1) == 0 ? type.Box.Min.X : type.Box.Max.X,
+        (corner & 2) == 0 ? type.Box.Min.Y : type.Box.Max.Y,
+        (corner & 4) == 0 ? type.Box.Min.Z : type.Box.Max.Z);
       var world = Vector3.Transform(local, entity.Rotation) + entity.Position;
       min = Vector3.Min(min, world);
       max = Vector3.Max(max, world);
