@@ -334,6 +334,7 @@ public sealed class ThmCatalogTests
       { "assets", "Id must", () => With(new ThmAssets { Id = null! }) },
       { "assets", "Assets must", () => With(new ThmAssets { Assets = null! }) },
       { "assets", "BoundaryTypes must", () => With(new ThmAssets { BoundaryTypes = null! }) },
+      { "assets", "Meta.TriangleBudget must", () => With(new ThmAssets { Meta = new ThmCatalogMeta { TriangleBudget = null! } }) },
       { "assets", "Materials must", () => With(new ThmAssets { Materials = null! }) },
       { "assets", "Assets[a] must", () => With(AssetOf(null!)) },
       { "assets", "Assets[a].MaterialSlots[0].Slot must", () => With(AssetOf(new ThmAsset { MaterialSlots = [new ThmMaterialSlot { Slot = null! }] })) },

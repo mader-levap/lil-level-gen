@@ -97,6 +97,22 @@ public sealed class HomeCatalogTests
   }
 
   [Fact]
+  public void EveryModel_HasATriangleBudget()
+  {
+    // Arrange: Assets by the model they share.
+    var assets = HomeCatalog.Shared.Assets;
+    var budget = assets.Meta!.TriangleBudget;
+    var models = assets.Assets.Values.Where(asset => asset.Model is not null).GroupBy(asset => asset.Model!).ToList();
+    Assert.NotEmpty(models);
+
+    // Act: Models for which no asset says a budget itself or has a tag with one.
+    var without = models.Where(model => !model.Any(asset => asset.Meta?.Triangles is not null || asset.Tags.Any(budget.ContainsKey))).Select(model => model.Key).ToList();
+
+    // Assert: None.
+    Assert.True(without.Count == 0, "No budget for: " + string.Join(", ", without));
+  }
+
+  [Fact]
   public void EveryShapeFromAbove_CanBeReadAndLiesWithinItsAssetsBox()
   {
     const float tolerance = 1e-4f;

@@ -573,6 +573,8 @@ public enum EnIssueCode : ushort
   CatalogOpeningTooSmall,
   /// <summary>An opening names a threshold though its frame has a lower edge, so there is no gap to fill (a warning).</summary>
   CatalogThresholdUnused,
+  /// <summary>A number in the technical facts (<c>meta</c>) of the catalog or of an asset isn't above 0.</summary>
+  CatalogMetaInvalid,
 
   #endregion
 

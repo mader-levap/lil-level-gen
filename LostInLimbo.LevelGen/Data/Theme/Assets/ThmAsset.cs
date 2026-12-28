@@ -77,6 +77,12 @@ public sealed record ThmAsset
   /// </summary>
   public string? Model { get; init; }
 
+  /// <summary>
+  /// Technical facts about the model that differ from those of the catalog (<see cref="ThmAssets.Meta"/>); null for none. Generation
+  /// never reads it.
+  /// </summary>
+  public ThmAssetMeta? Meta { get; init; }
+
   #endregion
 
   #region Entities

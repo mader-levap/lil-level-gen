@@ -1,7 +1,17 @@
 {
   "catalogVersion": 1,
   "id": "home",
-  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Low poly with a clear outline: at most 300 triangles for small things, 1000 for furniture, doors and windows, 3000 for stairs. Low-res textures, 128 x 128 pixels per meter, without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
+  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Low poly with a clear outline. Low-res textures without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
+  "meta": {
+    "textureRes": 128,
+    "triangleBudget": {
+      "t.stairs": 3000,
+      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.curtains": 1000,
+      "t.furniture": 1000, "t.sanitary": 1000, "t.appliance": 1000, "t.radiator": 1000, "t.radiator.bath": 1000,
+      "t.lamp": 300, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 300,
+      "t.small": 300
+    }
+  },
   "boundaryTypes": {
     "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 },
     "wall.party": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.2 },
@@ -793,7 +803,7 @@
     "home.door.interior.leaf": {
       "kind": "OpeningPart",
       "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -808,7 +818,7 @@
     "home.door.interior.leaf.mirrored": {
       "kind": "OpeningPart",
       "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -823,7 +833,7 @@
     "home.door.bathroom.leaf": {
       "kind": "OpeningPart",
       "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
@@ -841,7 +851,7 @@
     "home.door.bathroom.leaf.mirrored": {
       "kind": "OpeningPart",
       "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
@@ -859,7 +869,7 @@
     "home.door.interior.handle": {
       "kind": "OpeningPart",
       "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [0.565, -0.09, 0.985], "max": [0.685, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle",
@@ -868,7 +878,7 @@
     "home.door.interior.handle.mirrored": {
       "kind": "OpeningPart",
       "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [-0.685, -0.09, 0.985], "max": [-0.565, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_mirrored",
@@ -877,7 +887,7 @@
     "home.door.bathroom.handle": {
       "kind": "OpeningPart",
       "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [0.565, -0.09, 0.905], "max": [0.685, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom",
@@ -886,7 +896,7 @@
     "home.door.bathroom.handle.mirrored": {
       "kind": "OpeningPart",
       "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [-0.685, -0.09, 0.905], "max": [-0.565, 0.06, 1.015] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom_mirrored",
@@ -1026,7 +1036,7 @@
     "home.window.1x2.sill": {
       "kind": "OpeningPart",
       "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.1, 0], "max": [0.84, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
@@ -1040,7 +1050,7 @@
     "home.window.1x2.middle.sill": {
       "kind": "OpeningPart",
       "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.1, 0], "max": [1.0, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
@@ -1073,7 +1083,7 @@
     "home.window.2x2.sill": {
       "kind": "OpeningPart",
       "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
-      "tags": ["o.home"],
+      "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.1, 0], "max": [1.7, 0.02, 0.03] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
@@ -1359,7 +1369,7 @@
       "kind": "Entity",
       "description": "Washing machine that is loaded from the front: a round door, a drawer for powder and one dial.",
       "topDown": "rect -0.3 -0.3 0.3 0.26; rect -0.3 0.17 0.3 0.26; rect -0.17 0.26 0.17 0.3 r0/0.04",
-      "tags": ["o.home", "t.washingmachine"],
+      "tags": ["o.home", "t.appliance", "t.washingmachine"],
       "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.85] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
@@ -1376,7 +1386,7 @@
       "kind": "Entity",
       "description": "Laundry basket with a lid, half full; an edge of cloth hangs out.",
       "topDown": "rect -0.2 -0.15 0.2 0.15 r0.08; rect -0.16 -0.11 0.16 0.11 r0.06; rect -0.05 -0.02 0.05 0.02 r0.02",
-      "tags": ["o.home", "t.laundrybasket"],
+      "tags": ["o.home", "t.small", "t.laundrybasket"],
       "box": { "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] },
       "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] }, { "min": [-0.2, -0.15, 0.55], "max": [0.2, 0.15, 0.9], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
@@ -1392,7 +1402,7 @@
       "kind": "Entity",
       "description": "Heated towel rail: a ladder of thin tubes on the wall, with one towel over it.",
       "topDown": "rect -0.22 0 -0.18 0.06; rect 0.18 0 0.22 0.06; rect -0.25 0.03 0.25 0.07 r0.02; rect -0.13 0 0.13 0.1 r0.03",
-      "tags": ["o.home", "t.towelrail"],
+      "tags": ["o.home", "t.small", "t.towelrail"],
       "box": { "min": [-0.25, 0, -0.4], "max": [0.25, 0.1, 0.4] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "towel", "from": "Fixed", "material": "home.mat.cloth.beige" }],
       "variants": [
@@ -1470,7 +1480,7 @@
     "home.bath.wallcabinet": {
       "kind": "Entity",
       "description": "Small medicine cabinet with one door and a round knob.",
-      "tags": ["o.home", "t.wallcabinet"],
+      "tags": ["o.home", "t.furniture", "t.wallcabinet"],
       "box": { "min": [-0.2, 0, -0.25], "max": [0.2, 0.15, 0.25] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
@@ -1485,7 +1495,7 @@
     "home.bath.wallshelf.narrow": {
       "kind": "Entity",
       "description": "Narrow open shelf, as wide as a toilet: one board on two brackets.",
-      "tags": ["o.home", "t.wallshelf"],
+      "tags": ["o.home", "t.small", "t.wallshelf"],
       "box": { "min": [-0.2, 0, -0.1], "max": [0.2, 0.18, 0.1] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
@@ -1501,7 +1511,7 @@
     "home.bath.wallshelf": {
       "kind": "Entity",
       "description": "Small open shelf: one board on two brackets.",
-      "tags": ["o.home", "t.wallshelf"],
+      "tags": ["o.home", "t.small", "t.wallshelf"],
       "box": { "min": [-0.25, 0, -0.1], "max": [0.25, 0.18, 0.1] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
@@ -1517,7 +1527,7 @@
     "home.bath.paperholder": {
       "kind": "Entity",
       "description": "Holder with a half-used roll of toilet paper.",
-      "tags": ["o.home", "t.paperholder"],
+      "tags": ["o.home", "t.small", "t.paperholder"],
       "box": { "min": [-0.07, 0, -0.07], "max": [0.07, 0.12, 0.07] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }],
       "variants": [

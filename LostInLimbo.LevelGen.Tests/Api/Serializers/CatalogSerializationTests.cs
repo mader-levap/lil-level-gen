@@ -233,6 +233,48 @@ public sealed class CatalogSerializationTests
     }
 
     [Fact]
+    public void DeserializeAssets_WithMeta_ReadsAndWritesIt()
+    {
+      // Arrange/Act: Technical facts of the catalog, all of one asset's, some of another's, empty ones and none.
+      var assets = LevelGenSerializer.DeserializeAssets(
+        """
+        {
+          "id": "test", "description": "Low poly.",
+          "meta": { "textureRes": 128, "triangleBudget": { "t.lamp": 300, "t.door": 1000 } },
+          "assets": { "a": { "meta": { "triangles": 500, "textureRes": 512 } }, "b": { "meta": { "textureRes": 64 } }, "c": { "meta": {} }, "d": {} }
+        }
+        """);
+
+      // Assert: Read; what is missing is null.
+      Assert.Equal((128, 300, 1000), (assets.Meta!.TextureRes, assets.Meta.TriangleBudget["t.lamp"], assets.Meta.TriangleBudget["t.door"]));
+      Assert.Equal([new ThmAssetMeta { Triangles = 500, TextureRes = 512 }, new ThmAssetMeta { TextureRes = 64 }, new ThmAssetMeta(), null],
+        assets.Assets.Values.Select(asset => asset.Meta));
+
+      // Assert: Written below the description, and only what is there.
+      using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
+      Assert.Equal(["description", "meta"], document.RootElement.EnumerateObject().Skip(2).Take(2).Select(property => property.Name));
+      Assert.Equal(1000, document.RootElement.GetProperty("meta").GetProperty("triangleBudget").GetProperty("t.door").GetInt32());
+      var written = document.RootElement.GetProperty("assets");
+      Assert.Equal(512, written.GetProperty("a").GetProperty("meta").GetProperty("textureRes").GetInt32());
+      Assert.False(written.GetProperty("b").GetProperty("meta").TryGetProperty("triangles", out _), "A missing number is written.");
+      Assert.False(written.GetProperty("d").TryGetProperty("meta", out _), "Missing facts are written.");
+    }
+
+    [Theory]
+    [InlineData("{}", false)]
+    [InlineData("""{ "meta": {} }""", true)]
+    [InlineData("""{ "meta": { "textureRes": 128 } }""", true)]
+    public void DeserializeAssets_WithLittleMeta_IsFine(string json, bool hasMeta)
+    {
+      // Act: Read it.
+      var assets = LevelGenSerializer.DeserializeAssets(json);
+
+      // Assert: Everything is optional.
+      Assert.Equal(hasMeta, assets.Meta is not null);
+      Assert.Empty(assets.Meta?.TriangleBudget ?? new Dictionary<string, int>());
+    }
+
+    [Fact]
     public void DeserializeAssets_WithAShapeFromAbove_ReadsAndWritesIt()
     {
       // Arrange/Act: One asset with a shape, one without.

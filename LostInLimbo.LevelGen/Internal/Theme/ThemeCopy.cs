@@ -94,6 +94,10 @@ internal sealed class ThemeCopy
     return assets with
     {
       Id = copy.Require(assets.Id, "Id"),
+      Meta = assets.Meta is not { } meta ? null : meta with
+      {
+        TriangleBudget = copy.Exact(meta.TriangleBudget, "Meta.TriangleBudget", (triangles, _) => triangles),
+      },
       BoundaryTypes = copy.Map(assets.BoundaryTypes, "BoundaryTypes", (type, _) => type),
       Materials = copy.Map(assets.Materials, "Materials", copy.Material),
       Assets = copy.Map(assets.Assets, "Assets", copy.Asset),

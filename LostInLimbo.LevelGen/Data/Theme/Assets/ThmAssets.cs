@@ -24,6 +24,12 @@ public sealed record ThmAssets
   /// </summary>
   public string? Description { get; init; }
 
+  /// <summary>
+  /// Technical facts that hold for all models and textures, for whoever makes and checks them; null for none. Generation never
+  /// reads it.
+  /// </summary>
+  public ThmCatalogMeta? Meta { get; init; }
+
   /// <summary>Structure of walls, slabs and railings, by key; not null.</summary>
   public IReadOnlyDictionary<string, ThmBoundaryType> BoundaryTypes { get; init; } = new Dictionary<string, ThmBoundaryType>();
 

@@ -44,6 +44,13 @@ internal static class CatalogCases
     new("asset key with an empty segment", CatalogKeyInvalid, "assets/a..b", parts => parts.Assets["a..b"] = parts.Assets["vase"]),
     new("asset tag without a namespace", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["vase"] })),
     new("structural asset tag", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["s.unit"] })),
+    new("budget of a tag without a namespace", CatalogTagInvalid, "assets", parts => parts.Meta = Budget("lamp", 300)),
+    new("budget of a structural tag", CatalogTagInvalid, "assets", parts => parts.Meta = Budget("s.unit", 300)),
+    new("budget 0 of a tag", CatalogMetaInvalid, "assets", parts => parts.Meta = Budget("t.lamp", 0)),
+    new("texture resolution 0", CatalogMetaInvalid, "assets", parts => parts.Meta = new ThmCatalogMeta { TextureRes = 0 }),
+    new("budget 0 of an asset", CatalogMetaInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { Triangles = 0 } })),
+    new("negative texture resolution of an asset", CatalogMetaInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureRes = -1 } })),
     new("material tag", CatalogTagInvalid, "materials/wood", parts => parts.Materials["wood"] = new ThmMaterial { Tags = ["x.wood"] }),
     new("variant tag", CatalogTagInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Tags = ["worn"] }] })),
     new("undefined kind", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Kind = (EnThmAssetKind)99 })),
@@ -525,6 +532,9 @@ internal static class CatalogCases
   /// <summary>A case that changes the mirrored twin of a door, which names no twin itself, so only the door is reported.</summary>
   private static CatalogCase Twin(string name, Func<ThmAsset, ThmAsset> change) => new(name, CatalogMirrorDiffers, "assets/door",
     parts => parts.Asset("door.mirrored", asset => change(asset) with { Mirror = null }));
+
+  /// <summary>Technical facts with the triangle budget of one tag.</summary>
+  private static ThmCatalogMeta Budget(string tag, int triangles) => new() { TriangleBudget = new Dictionary<string, int> { [tag] = triangles } };
 
   /// <summary>Change one component of the secret door, the only door without a twin.</summary>
   private static void Component(Valid parts, int index, Func<ThmOpeningComponent, ThmOpeningComponent> change) => parts.Asset("door.secret", asset =>

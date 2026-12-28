@@ -29,6 +29,7 @@ internal static partial class TestCatalogs
   {
     Id = "tests.all",
     Description = "Assets for tests.",
+    Meta = new ThmCatalogMeta { TextureRes = 128, TriangleBudget = Map(reversed, ("t.lamp", 300), ("t.door", 1000)) },
     BoundaryTypes = Map(reversed,
       ("wall.a", new ThmBoundaryType { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.12f }),
       ("Wall.b", new ThmBoundaryType { Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f })),
@@ -124,6 +125,7 @@ internal static partial class TestCatalogs
     Kind = EnThmAssetKind.Opening,
     Description = "An old door.",
     TopDown = "rect 0 0 1 1",
+    Meta = new ThmAssetMeta { Triangles = 500, TextureRes = 256 },
     Tags = List("t.door", "c.old"),
     Box = new(new Vector3(-0.5f, 0.1f, 0.2f), new Vector3(0.5f, 0.4f, 2.1f)),
     Stretch = EnThmAxes.X | EnThmAxes.Z,

@@ -211,7 +211,8 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 |---|---|---|
 | `CatalogVersion` | int | format version, must match the library's |
 | `Id` | string | *(2026-12-25)* name of the whole catalog, written like a key, e.g. `placeholder`. Required. A saved world keeps it with the catalog, so a consumer with several catalogs knows which one a level was made from (the editor picks what draws it by that). Generation never reads it |
-| `Description` | string? | *(2026-12-25)* what holds for all assets and materials, for whoever makes them: style, level of detail, texture sizes. Missing or empty is allowed. Generation never reads it |
+| `Description` | string? | *(2026-12-25)* what holds for all assets and materials, for whoever makes them: style and level of detail; numbers are in `Meta`. Missing or empty is allowed. Generation never reads it |
+| `Meta` | `ThmCatalogMeta?` | *(2026-12-28, user's decision)* technical facts for whoever makes and checks the models; more will follow. See `ThmCatalogMeta` below. Generation never reads it |
 | `BoundaryTypes` | key → `ThmBoundaryType` | structure only; mirrors `LilBoundaryTypeSpec` (`Kind`, `Flags`, `Thickness`) |
 | `Materials` | key → `ThmMaterial` | surface looks; finish keys in maps |
 | `Assets` | key → `ThmAsset` | everything placeable |
@@ -223,6 +224,16 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 | `Description` | string? | *(2026-12-25)* for whoever makes the material; may name references (links or paths). Missing or empty is allowed. Generation never reads it |
 | `Tags` | string[] | e.g. `t.wallpaper`, `c.floral`, `c.cheap` |
 | `Params` | string → string | opaque to the generator (shader, texture, tint, tiling); the consumer interprets it |
+
+`ThmCatalogMeta` and `ThmAssetMeta` *(2026-12-28, user's decision)*: fields that only the making of models needs, apart from those that generation uses. All are optional, `Meta` itself too, and numbers are above 0. The asset tool of the editor only warns about them.
+
+| Field | Where | Meaning |
+|---|---|---|
+| `TriangleBudget` | catalog: tag → int | most triangles a model should have, by tag of its asset, e.g. `"t.lamp": 300`. Tags match exactly, namespace included; of several that match, the highest number counts. No match = no budget |
+| `Triangles` | asset: int? | the same for this asset only, up or down; comes before the tags |
+| `TextureRes` | both: int? | resolution of textures in pixels per meter of surface, along each side. The asset's number comes before the catalog's |
+
+When assets share a model, each gets its numbers by these rules, and the highest counts for the model.
 
 `ThmAsset`:
 
@@ -259,6 +270,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 | `VariantScope` | `EnVariantScope` | which pieces share a drawn look: `Area` (default; one look per room, or per building for exterior sides) or `Piece` (each piece its own: books, bottles, plates); see Selection, Variants |
 | `Light` | `ThmLight?` | light the consumer adds (lamps); replaces the editor's hardcoded light constants |
 | `Model` | string? | logical model id (e.g. `props/home/tv_crt`), which each consumer maps to its own engine's asset (D7); not an engine path. Null = a logical asset the consumer handles by key (spawn marker) |
+| `Meta` | `ThmAssetMeta?` | *(2026-12-28)* technical facts about its model that differ from the catalog's; see `ThmAssetMeta` below. Generation never reads it |
 
 - Exact types *(proposed 2026-12-22)*; unset lists are empty:
   - `ThmFits`: `BoundaryTypes` (string[]) and `BoundaryKinds` (`EnBoundaryKind[]`) for panels; `Openings` (`EnOpeningKind` → `EnBoundaryKind[]`) for openings; `FeatureKinds` (`EnFeatureKind[]`) and `Shapes` (`EnFeatureShape[]`) for features; `Dresses` (`EnOpeningKind[]`) for dressing. A field of another asset kind is an error;

@@ -26,6 +26,7 @@ internal static class AssetChecks
     var assets = checks.Assets;
     checks.CheckVersion(AssetsPath, assets.CatalogVersion);
     checks.CheckId(AssetsPath, assets.Id);
+    if (assets.Meta is { } meta) CheckMeta(checks, meta);
     foreach (var (key, type) in assets.BoundaryTypes) CheckBoundaryType(checks, $"{BoundaryTypesPath}/{key}", key, type);
     foreach (var (key, material) in assets.Materials)
     {
@@ -34,6 +35,20 @@ internal static class AssetChecks
       checks.CheckTags(path, material.Tags, "tag");
     }
     foreach (var (key, asset) in assets.Assets) CheckAsset(checks, $"{AssetsPath}/{key}", key, asset);
+  }
+
+  /// <summary>Check the technical facts of the whole catalog.</summary>
+  private static void CheckMeta(CatalogChecks checks, ThmCatalogMeta meta)
+  {
+    CheckMetaNumber(checks, AssetsPath, "TextureRes", meta.TextureRes);
+    checks.CheckTags(AssetsPath, meta.TriangleBudget.Keys, "tag of a triangle budget");
+    foreach (var (tag, triangles) in meta.TriangleBudget) CheckMetaNumber(checks, AssetsPath, $"TriangleBudget of the tag \"{tag}\"", triangles);
+  }
+
+  /// <summary>Check that a number among technical facts is above 0, if there is one.</summary>
+  private static void CheckMetaNumber(CatalogChecks checks, string path, string name, int? number)
+  {
+    if (number is <= 0) checks.Error(EnIssueCode.CatalogMetaInvalid, path, Invariant($"Meta.{name} is {number}, but must be above 0."));
   }
 
   /// <summary>Check that a boundary type can be added to a map.</summary>
@@ -60,6 +75,8 @@ internal static class AssetChecks
     checks.CheckDefined(path, "Place", asset.Place);
     if (asset.RestFaces is { } restFaces) checks.CheckFlags(path, "RestFaces", restFaces);
     if (asset.Fits is { } fits) CheckFits(checks, path, fits);
+    CheckMetaNumber(checks, path, "Triangles", asset.Meta?.Triangles);
+    CheckMetaNumber(checks, path, "TextureRes", asset.Meta?.TextureRes);
 
     if (asset.Kind == EnThmAssetKind.None) checks.Error(EnIssueCode.CatalogAssetKindMissing, path, "Kind is missing.");
     else if (EnumBytes.IsDefined(asset.Kind)) AssetFields.Check(checks, path, asset);
