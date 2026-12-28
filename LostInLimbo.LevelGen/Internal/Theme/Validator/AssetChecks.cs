@@ -76,7 +76,7 @@ internal static class AssetChecks
     if (asset.RestFaces is { } restFaces) checks.CheckFlags(path, "RestFaces", restFaces);
     if (asset.Fits is { } fits) CheckFits(checks, path, fits);
     CheckMetaNumber(checks, path, "Triangles", asset.Meta?.Triangles);
-    CheckMetaNumber(checks, path, "TextureRes", asset.Meta?.TextureRes);
+    CheckMetaNumber(checks, path, "TextureSize", asset.Meta?.TextureSize);
 
     if (asset.Kind == EnThmAssetKind.None) checks.Error(EnIssueCode.CatalogAssetKindMissing, path, "Kind is missing.");
     else if (EnumBytes.IsDefined(asset.Kind)) AssetFields.Check(checks, path, asset);

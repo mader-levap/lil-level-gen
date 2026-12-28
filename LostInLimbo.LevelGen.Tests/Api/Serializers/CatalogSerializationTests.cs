@@ -241,13 +241,13 @@ public sealed class CatalogSerializationTests
         {
           "id": "test", "description": "Low poly.",
           "meta": { "textureRes": 128, "triangleBudget": { "t.lamp": 300, "t.door": 1000 } },
-          "assets": { "a": { "meta": { "triangles": 500, "textureRes": 512 } }, "b": { "meta": { "textureRes": 64 } }, "c": { "meta": {} }, "d": {} }
+          "assets": { "a": { "meta": { "triangles": 500, "textureSize": 512 } }, "b": { "meta": { "textureSize": 64 } }, "c": { "meta": {} }, "d": {} }
         }
         """);
 
       // Assert: Read; what is missing is null.
       Assert.Equal((128, 300, 1000), (assets.Meta!.TextureRes, assets.Meta.TriangleBudget["t.lamp"], assets.Meta.TriangleBudget["t.door"]));
-      Assert.Equal([new ThmAssetMeta { Triangles = 500, TextureRes = 512 }, new ThmAssetMeta { TextureRes = 64 }, new ThmAssetMeta(), null],
+      Assert.Equal([new ThmAssetMeta { Triangles = 500, TextureSize = 512 }, new ThmAssetMeta { TextureSize = 64 }, new ThmAssetMeta(), null],
         assets.Assets.Values.Select(asset => asset.Meta));
 
       // Assert: Written below the description, and only what is there.
@@ -255,9 +255,18 @@ public sealed class CatalogSerializationTests
       Assert.Equal(["description", "meta"], document.RootElement.EnumerateObject().Skip(2).Take(2).Select(property => property.Name));
       Assert.Equal(1000, document.RootElement.GetProperty("meta").GetProperty("triangleBudget").GetProperty("t.door").GetInt32());
       var written = document.RootElement.GetProperty("assets");
-      Assert.Equal(512, written.GetProperty("a").GetProperty("meta").GetProperty("textureRes").GetInt32());
+      Assert.Equal(512, written.GetProperty("a").GetProperty("meta").GetProperty("textureSize").GetInt32());
       Assert.False(written.GetProperty("b").GetProperty("meta").TryGetProperty("triangles", out _), "A missing number is written.");
       Assert.False(written.GetProperty("d").TryGetProperty("meta", out _), "Missing facts are written.");
+    }
+
+    [Theory]
+    [InlineData("""{ "meta": { "textureSize": 128 } }""")]
+    [InlineData("""{ "assets": { "a": { "meta": { "textureRes": 128 } } } }""")]
+    public void DeserializeAssets_WithMetaOfTheOther_IsRefused(string json)
+    {
+      // Act/Assert: A resolution is only for the catalog, a size only for an asset.
+      Assert.ThrowsAny<ArgumentException>(() => LevelGenSerializer.DeserializeAssets(json));
     }
 
     [Theory]

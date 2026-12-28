@@ -8,7 +8,8 @@ namespace LostInLimbo.LevelGen.Data.Theme.Assets;
 /// </summary>
 public sealed record ThmCatalogMeta
 {
-  /// <summary>Resolution of textures in pixels per meter of surface, along each side; above 0; null when the catalog gives none.</summary>
+  /// <summary>Resolution of textures in pixels per meter of surface, along each side; above 0; null when the catalog gives none.
+  /// Not for models with a <see cref="ThmAssetMeta.TextureSize"/>.</summary>
   public int? TextureRes { get; init; }
 
   /// <summary>

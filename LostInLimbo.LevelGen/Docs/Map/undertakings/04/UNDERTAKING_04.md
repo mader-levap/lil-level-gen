@@ -231,9 +231,10 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 |---|---|---|
 | `TriangleBudget` | catalog: tag → int | most triangles a model should have, by tag of its asset, e.g. `"t.lamp": 300`. Tags match exactly, namespace included; of several that match, the highest number counts. No match = no budget |
 | `Triangles` | asset: int? | the same for this asset only, up or down; comes before the tags |
-| `TextureRes` | both: int? | resolution of textures in pixels per meter of surface, along each side. The asset's number comes before the catalog's |
+| `TextureRes` | catalog: int? | resolution of textures in pixels per meter of surface, along each side, so one number suits assets of any size |
+| `TextureSize` | asset: int? | longest side of its color images in pixels, for all slots and variants. Then `TextureRes` doesn't count for it. Not pixels per meter too, because that number is only known when the model is finished |
 
-When assets share a model, each gets its numbers by these rules, and the highest counts for the model.
+When assets share a model, each gets its numbers by these rules, and the highest counts for the model. A `TextureSize` of any of them comes before `TextureRes`.
 
 `ThmAsset`:
 

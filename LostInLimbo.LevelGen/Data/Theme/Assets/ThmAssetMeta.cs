@@ -13,8 +13,8 @@ public sealed record ThmAssetMeta
   public int? Triangles { get; init; }
 
   /// <summary>
-  /// Resolution of its textures in pixels per meter of surface, along each side; above 0; null for
-  /// <see cref="ThmCatalogMeta.TextureRes"/>.
+  /// Longest side of its color images in pixels, above 0, e.g. 128 for 128 x 128 and for 128 x 64; null for images as fine as
+  /// <see cref="ThmCatalogMeta.TextureRes"/> says, which doesn't count otherwise. Holds for the images of all slots and variants.
   /// </summary>
-  public int? TextureRes { get; init; }
+  public int? TextureSize { get; init; }
 }
