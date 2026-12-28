@@ -27,12 +27,16 @@ internal readonly record struct WallFill(EnFaceSide Side, PlaneSpan Span, int Lo
 /// face), and merged greedily (U, then V) into strips of one look.
 /// </para>
 /// <para>
+/// At the top of a wall's opening nothing counts as covered: the strips go on behind a ceiling up to the rect's top, where wall
+/// panels end too. So the wall is whole also where a consumer hides the ceiling to show the room.
+/// </para>
+/// <para>
 /// Below a frame without a lower edge in a wall (a door's) lies the edge of the floor, not wall: a column with a floor on a side
 /// gets nothing there on that side. One without a floor is filled up to the lowest floor top of all, where the threshold
 /// starts, so a facade goes on below a door to nowhere; and all the way when there is no floor on either side.
 /// </para>
 /// <para>
-/// Nothing overlaps: the strips lie outside the outline, covering panels are cut out, and notch fillers beside an opening
+/// Nothing else overlaps: the strips lie outside the outline, covering panels are cut out, and notch fillers beside an opening
 /// face stay beyond its half-thickness. Reads only <see cref="DoorFloors.DependencyCells"/> of the rect.
 /// </para>
 /// </remarks>
@@ -99,7 +103,8 @@ internal static class OpeningFillers
 
   /// <summary>
   /// The parts of the rect a side's perpendicular faces cover: at each U end per V row, at each V end per U column, each
-  /// within the face's half-thickness of its plane (only faces that <see cref="Covers"/>).
+  /// within the face's half-thickness of its plane (only faces that <see cref="Covers"/>). A ceiling above a wall's opening
+  /// doesn't count.
   /// </summary>
   private static void CollectCovering(LilMap map, ref SpaceAccessor faces, LilFaceRect rect, int openingId, EnFaceSide side, List<PlaneSpan> covering)
   {
@@ -116,6 +121,7 @@ internal static class OpeningFillers
     {
       if (Covers(map, faces.GetFace(new LilFaceRef(FaceAddressing.ToPoint(rect.Axis, layer, column, rect.MinV), v)), openingId) is { } atMin)
         covering.Add(new PlaneSpan(column, column + 1, rect.MinV, rect.MinV + atMin));
+      if (rect.Axis != EnDimension.Z) continue;
       if (Covers(map, faces.GetFace(new LilFaceRef(FaceAddressing.ToPoint(rect.Axis, layer, column, rect.MaxV), v)), openingId) is { } atMax)
         covering.Add(new PlaneSpan(column, column + 1, rect.MaxV - atMax, rect.MaxV));
     }

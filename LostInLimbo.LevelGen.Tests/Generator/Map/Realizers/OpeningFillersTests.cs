@@ -272,7 +272,7 @@ public sealed class OpeningFillersTests
   }
 
   [Fact]
-  public void For_CornerWallAndCeilingOnOppositeSides_FillsTheRingExactlyAndOverlapsNothing()
+  public void For_CornerWallAndCeilingOnOppositeSides_FillsTheRingExactly()
   {
     // Arrange: The thick wall inside (side B) at the min-U end, a 0.6 m slab outside (side A) on plane Z = 2 above.
     var scene = new Scene();
@@ -283,15 +283,47 @@ public sealed class OpeningFillersTests
     // Act: The window's strip fillers.
     var fillers = scene.Fillers(id);
 
-    // Assert: Outside, the U strip stops under the slab; inside, the V strip starts beside the wall.
+    // Assert: Outside, the ring goes on behind the slab, up to the rect's top; inside, the V strip starts beside the wall.
     const float top = 2 - CeilingSlab / 2;
     AssertBoxes(fillers,
-      (new Vector3(0, -Depth, 1), new Vector3(Thick / 2, 0, top), scene.Out),
+      (new Vector3(0, -Depth, 1), new Vector3(Thick / 2, 0, 2), scene.Out),
+      (new Vector3(Thick / 2, -Depth, top), new Vector3(1, 0, 2), scene.Out),
       (new Vector3(Thick / 2, 0, top), new Vector3(1, Depth, 2), scene.In));
 
-    // Assert: Neither box overlaps the frame.
+    // Assert: No box overlaps the frame or another.
     var piece = scene.PieceBox(id, Depth);
-    AssertDisjoint([("piece", piece.Min, piece.Max), ("filler 0", fillers[0].Min, fillers[0].Max), ("filler 1", fillers[1].Min, fillers[1].Max)]);
+    AssertDisjoint([("piece", piece.Min, piece.Max), .. fillers.Select((filler, index) => ($"filler {index}", filler.Min, filler.Max))]);
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void For_CeilingAboveTheOpening_FillsUpToTheRectsTopBehindIt(bool hasHatch)
+  {
+    // Arrange: A ceiling inside (side B) on the plane where the window ends, with or without an older hatch right above it.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.Z, 2, -3, 0, 8, 3), scene.Ceiling);
+    if (hasHatch) scene.Add(new LilFaceRect(EnDimension.Z, 2, 0, 0, 1, 1), EnOpeningKind.Hatch);
+    var id = scene.Add(Window);
+
+    // Act: The wall fill of a frame that ends well below the ceiling.
+    var fillers = scene.FillersAround(id, new PlaneSpan(0, 1, 1, 1.5f));
+
+    // Assert: Both sides end like the wall beside the window does, so the wall is whole without the ceiling, too.
+    AssertBoxes(fillers, (new Vector3(0, -Depth, 1.5f), new Vector3(1, 0, 2), scene.Out), (new Vector3(0, 0, 1.5f), new Vector3(1, Depth, 2), scene.In));
+  }
+
+  [Fact]
+  public void For_HatchBesideAWall_StopsAtTheWallAtEveryEdge()
+  {
+    // Arrange: A floor on plane Z = 1 with a hatch at x 0..1, y 0..1, and walls standing on it along the edges y = 0 and y = 1.
+    var scene = new Scene();
+    scene.Fill(new LilFaceRect(EnDimension.Z, 1, 0, 0, 1, 1), scene.Floor, scene.Out, scene.In);
+    scene.Fill(new LilFaceRect(EnDimension.Y, 1, 0, 0, 1, 4), scene.ThinWall);
+    var id = scene.Add(new LilFaceRect(EnDimension.Z, 1, 0, 0, 1, 1), EnOpeningKind.Hatch);
+
+    // Act/Assert: The walls close the hatch's edges on both sides themselves.
+    Assert.Empty(scene.FillersAround(id, new PlaneSpan(0, 1, Thin / 2, 1 - Thin / 2)));
   }
 
   [Fact]

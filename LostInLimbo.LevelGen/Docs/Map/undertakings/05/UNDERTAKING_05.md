@@ -1176,7 +1176,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 **P2.2-2. Home and the start form** *(built 2026-12-28)*
 - A copy of home's catalog among the editor's catalogs, refreshed by hand.
 - The editor lists the builders of each catalog itself, since the library doesn't tell them. **So every new builder needs its entry in the editor's `ThemeCatalogs`**, along with a new copy of the catalog and a new version of the library.
-- A form for `CnfMap.Start`: builder, size, theme, subtheme, zone, tags, whether to use the graph. Its lists follow the catalog; the library checks the values. Importing a map fills it, and the tools of the inspection know it.
+- A form for `CnfMap.Start`: builder, size, theme, subtheme, zone, tags, whether to use the graph. Its lists follow the catalog; the library checks the values. Importing a map fills it, and the tools of the inspection know it. It is the part "Map" of the editor's "Config override", next to "Graph", and counts only while that is active *(2026-12-28, user)*.
 - Home is drawn by "Advanced placeholder". Models that don't exist yet are boxes.
 - Materials with the param `shape` = `sphere` are drawn as spheres (the graph markers).
 - The catalog test generates rooms from every catalog with each of its builders.
@@ -1555,4 +1555,5 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
   - home is drawn by "Advanced placeholder", with boxes for models that don't exist yet;
   - the collision boxes of assets are shown in the debug overlay;
   - the list of builders lives in the editor, not in the library.
+- 2026-12-28: the start form moved into the editor's "Config override" (user), since two forms with a "Builder" each were confusing. Switched off, the map starts with the first builder of the catalog.
 - 2026-12-28: two model ids of home written with `_` like all others (`mirror_narrow`, `wallshelf_narrow`): the editor's asset tool doesn't take `-`.

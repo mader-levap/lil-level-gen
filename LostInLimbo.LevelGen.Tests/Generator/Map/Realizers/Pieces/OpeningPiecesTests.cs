@@ -123,9 +123,9 @@ public sealed class OpeningPiecesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: A strip at each side of the frame on each side of the wall, between the slabs; it ends in the upper one.
-      AssertFill(plan.Map, door, (EnFaceSide.A, new PlaneSpan(0, 0.5f, 0.1f, 1.9f)), (EnFaceSide.A, new PlaneSpan(1.5f, 2, 0.1f, 1.9f)),
-        (EnFaceSide.B, new PlaneSpan(0, 0.5f, 0.1f, 1.9f)), (EnFaceSide.B, new PlaneSpan(1.5f, 2, 0.1f, 1.9f)));
+      // Assert: A strip at each side of the frame on each side of the wall, from the lower slab to the plane of the upper one, in which the frame ends.
+      AssertFill(plan.Map, door, (EnFaceSide.A, new PlaneSpan(0, 0.5f, 0.1f, 2)), (EnFaceSide.A, new PlaneSpan(1.5f, 2, 0.1f, 2)),
+        (EnFaceSide.B, new PlaneSpan(0, 0.5f, 0.1f, 2)), (EnFaceSide.B, new PlaneSpan(1.5f, 2, 0.1f, 2)));
     }
 
     [Fact]
@@ -139,13 +139,13 @@ public sealed class OpeningPiecesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: Clear area 0.15..0.75 on 0.1 with jambs of 0.1 and a lintel of 0.05; the wall around it is filled up to the slab.
+      // Assert: Clear area 0.15..0.75 on 0.1 with jambs of 0.1 and a lintel of 0.05; the wall around it is filled up to the slab's plane.
       var outline = new PlaneSpan(0.05f, 0.85f, 0.1f, 1.75f);
       AssertAt(PartOf(plan.Map, door, Catalog.SecretDoor), EnDimension.Y, 0, outline, Vector3.UnitY);
       foreach (var side in new[] { EnFaceSide.A, EnFaceSide.B })
       {
         var area = WallFillOf(plan.Map, door).Select(SpanOf).Where(strip => strip.Side == side).Sum(strip => strip.Span.SizeU * strip.Span.SizeV);
-        Assert.True(MathF.Abs(area - (1 * 1.8f - outline.SizeU * outline.SizeV)) <= Tolerance, $"Side {side}: {area} m² of wall fill.");
+        Assert.True(MathF.Abs(area - (1 * 1.9f - outline.SizeU * outline.SizeV)) <= Tolerance, $"Side {side}: {area} m² of wall fill.");
       }
     }
 
@@ -169,8 +169,8 @@ public sealed class OpeningPiecesTests
       // Assert: The clear area stays where it is; the frame around it is wide where the model has it.
       var outline = new PlaneSpan(0.6f - atMinU, 1.3f + atMaxU, 0.1f, 0.1f + Catalog.LeftDoorHeight + Catalog.Lintel);
       AssertAt(PartOf(plan.Map, door, key), EnDimension.Y, 0, outline, Toward(EnDimension.Y, front));
-      Assert.Contains(WallFillOf(plan.Map, door).Select(SpanOf), strip => Near(strip.Span, new PlaneSpan(0, outline.MinU, 0.1f, 1.9f)));
-      Assert.Contains(WallFillOf(plan.Map, door).Select(SpanOf), strip => Near(strip.Span, new PlaneSpan(outline.MaxU, 2, 0.1f, 1.9f)));
+      Assert.Contains(WallFillOf(plan.Map, door).Select(SpanOf), strip => Near(strip.Span, new PlaneSpan(0, outline.MinU, 0.1f, 2)));
+      Assert.Contains(WallFillOf(plan.Map, door).Select(SpanOf), strip => Near(strip.Span, new PlaneSpan(outline.MaxU, 2, 0.1f, 2)));
     }
 
     [Fact]
@@ -907,7 +907,7 @@ public sealed class OpeningPiecesTests
     }
 
     [Fact]
-    public void WindowUnderACeilingThatEndsAtTheFacade_IsFilledOutsideOnly()
+    public void WindowUnderACeilingThatEndsAtTheFacade_IsFilledAboveOnBothSides()
     {
       // Arrange: A building at y ≥ 0 with a ceiling 0.4 m thick on plane Z = 2; a window under it, 0.15 m lower than usual.
       var plan = Wall(themeA: null, catalog: new Catalog().Change(DebugKeys.Window, window => window with { Clear = new(0.9f, 0.7f) }));
@@ -918,8 +918,8 @@ public sealed class OpeningPiecesTests
       // Act: Realize.
       plan.Realize();
 
-      // Assert: Inside the ceiling covers the band above the frame, outside it is wall.
-      AssertFill(plan.Map, window, (EnFaceSide.A, new PlaneSpan(0, 1, 1.8f, 2)));
+      // Assert: The band above the frame is wall, inside also behind the ceiling, like the wall beside the window.
+      AssertFill(plan.Map, window, (EnFaceSide.A, new PlaneSpan(0, 1, 1.8f, 2)), (EnFaceSide.B, new PlaneSpan(0, 1, 1.8f, 2)));
     }
 
     [Fact]
@@ -1020,7 +1020,7 @@ public sealed class OpeningPiecesTests
     [Theory]
     [InlineData(EnDimension.X)]
     [InlineData(EnDimension.Z)]
-    public void WallOrCeilingAddedInTheNextChunk_RedoesTheWindow(EnDimension axis)
+    public void WallOrCeilingAddedInTheNextChunk_CoversTheFillOnlyBesideTheWall(EnDimension axis)
     {
       // Arrange: A realized window that ends at a chunk border along X or Z.
       var plan = new ThemePlan();
@@ -1038,10 +1038,14 @@ public sealed class OpeningPiecesTests
       else plan.Fill(EnDimension.Z, 4, 8, 0, 12, 4, plan.ThickSlab);
       plan.RealizeAndCompare();
 
-      // Assert: The strip beside the wall is covered inside now; under the ceiling the strips are shorter there.
+      // Assert: The strip beside the wall is covered inside now; behind the ceiling the strips go on as before.
       var fill = WallFillOf(plan.Map, window).Select(SpanOf).ToList();
       if (axis == EnDimension.X) Assert.Equal((2, 1), (before, fill.Count));
-      else Assert.All(fill.Where(strip => strip.Side == EnFaceSide.B), strip => Assert.True(MathF.Abs(strip.Span.MaxV - 3.8f) <= Tolerance, $"{strip}."));
+      else
+      {
+        Assert.Equal((4, 4), (before, fill.Count));
+        Assert.All(fill, strip => Assert.True(MathF.Abs(strip.Span.MaxV - 4) <= Tolerance, $"{strip}."));
+      }
     }
   }
 
