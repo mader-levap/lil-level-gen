@@ -60,6 +60,7 @@ internal static partial class MapObjectChecks
       CheckPortalPassages,
       CheckAreaTree,
       CheckDegeneration,
+      CheckWear,
       CheckAreaContents,
       CheckAreaBounds,
       CheckOwnership,

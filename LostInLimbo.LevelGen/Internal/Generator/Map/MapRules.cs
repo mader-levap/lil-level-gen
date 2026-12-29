@@ -425,6 +425,11 @@ internal static class MapRules
   /// <returns><see langword="true"/> when it is valid.</returns>
   public static bool IsValidDegeneration(float degeneration) => float.IsFinite(degeneration) && degeneration >= 0f;
 
+  /// <summary>Whether a wear, of a map or an area, is valid: from 0 to 1.</summary>
+  /// <param name="wear">The value.</param>
+  /// <returns><see langword="true"/> when it is valid.</returns>
+  public static bool IsValidWear(float wear) => wear is >= 0f and <= 1f;
+
   /// <summary>
   /// Whether an entity's <see cref="LilEntity.Variant"/> is valid for its kind: null, or at least 0 on anything but a
   /// <see cref="EnEntityKind.Reserve"/>. Whether its asset has that many looks is not known here.

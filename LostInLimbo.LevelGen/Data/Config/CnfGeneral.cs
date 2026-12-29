@@ -17,6 +17,9 @@ public sealed record CnfGeneral
   /// <summary>Default degeneration degree - no degeneration at all.</summary>
   public const float DefaultDegeneration = 0.0f;
 
+  /// <summary>Default wear - everything looks new.</summary>
+  public const float DefaultWear = 0.0f;
+
   #region Defaults
 
   /// <summary>Default instance.</summary>
@@ -38,6 +41,12 @@ public sealed record CnfGeneral
   /// </summary>
   public float Degeneration { get; init; } = DefaultDegeneration;
 
+  /// <summary>
+  /// How worn the level looks, 0 (new) to 1 (fully worn out). Only natural ageing, such as chipped paint, dirt and rust; what
+  /// should not be there comes from <see cref="Degeneration"/>. It doesn't influence what is generated.
+  /// </summary>
+  public float Wear { get; init; } = DefaultWear;
+
   #endregion
 
   #region Helpers
@@ -45,10 +54,13 @@ public sealed record CnfGeneral
   /// <summary>
   /// Checks that this config can be used for generation.
   /// </summary>
-  /// <exception cref="ArgumentOutOfRangeException"><see cref="Degeneration"/> is not finite or is negative.</exception>
+  /// <exception cref="ArgumentOutOfRangeException">
+  /// <see cref="Degeneration"/> is not finite or is negative, or <see cref="Wear"/> is not from 0 to 1.
+  /// </exception>
   public void Validate()
   {
     ConfigChecks.FiniteAtLeast(Degeneration, 0f, nameof(Degeneration));
+    ConfigChecks.Chance(Wear, nameof(Wear));
   }
 
   #endregion

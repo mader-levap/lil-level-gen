@@ -48,6 +48,8 @@ internal static partial class TestCatalogs
     FullDegeneration = 150f,
     Context = Context(reversed),
     ComponentMismatch = 0.25f,
+    StartCorruption = 30f,
+    FullCorruption = 120f,
     Assets = List(DegenerationInclude("x.asset")),
     Materials = List(DegenerationInclude("x.material")),
   };

@@ -95,6 +95,7 @@ internal static class MapBinaryReader
 
     map.Pieces = ReadList(reader, "piece", MinPieceSize, ReadPiece);
     map.Degeneration = reader.ReadSingle();
+    map.Wear = reader.ReadSingle();
     map.Revision = reader.ReadInt64();
     if (map.Revision < 0) throw Fail(Invariant($"map revision {map.Revision} is negative."));
     map.RealizedRevision = reader.ReadInt64();
@@ -169,6 +170,7 @@ internal static class MapBinaryReader
       State = ReadEnum<EnAreaState>(reader, "area state"),
       Stage = reader.ReadInt32(),
       Degeneration = ReadFlag(reader, "area degeneration presence") ? reader.ReadSingle() : null,
+      Wear = ReadFlag(reader, "area wear presence") ? reader.ReadSingle() : null,
     };
   }
 

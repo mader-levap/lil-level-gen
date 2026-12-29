@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
@@ -17,6 +18,15 @@ public sealed class HomeOpeningSlotsTests
 
   /// <summary>Height of a storey, cells; rows of a tall window; row of the small and the high one.</summary>
   private const int StoreyHeight = 3, TallWindowHeight = 2, LowWindowHeight = 1;
+
+  /// <summary>Width of the post between the casements of the large window, m.</summary>
+  private const float PostWidth = 0.06f;
+
+  /// <summary>How far a sill may stand out of the wall, m.</summary>
+  private const float MinOverhang = 0.005f, MaxOverhang = 0.03f;
+
+  /// <summary>Largest error of sums of sizes, m.</summary>
+  private const float Tolerance = 1e-5f;
 
   /// <summary>Every pair of walls beside an opening, and whether a door and a narrow window have room between them in one cell.</summary>
   public static TheoryData<string, string, bool> WallPairs => new()
@@ -116,5 +126,88 @@ public sealed class HomeOpeningSlotsTests
     // Assert: Behind the front of the frame, and inside even the thinnest wall.
     Assert.True(leaf.Box.Max.Y < door.FrameProtrusion, "The leaf stands out of the frame.");
     Assert.True(leaf.Box.Min.Y > -HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness, "The leaf stands out of the wall's back.");
+  }
+
+  [Theory]
+  [InlineData("home.window.1x2", 0f)]
+  [InlineData("home.window.2x2", PostWidth)]
+  [InlineData("home.window.small", 0f)]
+  [InlineData("home.window.high", 0f)]
+  public void Casements_FillTheClearArea(string key, float post)
+  {
+    // Arrange: The casements from -X to +X, with the place of their pivot, which is at their hinge.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var window = assets[key];
+    var clear = window.Clear!.Value;
+    var casements = window.Components.Where(part => part.Asset.Contains(".casement", StringComparison.Ordinal))
+      .Select(part => (Part: part, Asset: assets[part.Asset], Hinge: part.Anchor!.Value.X * clear.Width))
+      .OrderBy(casement => casement.Hinge + casement.Asset.Box!.Min.X).ToList();
+
+    // Assert: They reach from edge to edge, with nothing but the post between them.
+    Assert.NotEmpty(casements);
+    Assert.Equal(0f, casements[0].Hinge + casements[0].Asset.Box!.Min.X, Tolerance);
+    Assert.Equal(clear.Width, casements[^1].Hinge + casements[^1].Asset.Box!.Max.X, Tolerance);
+    Assert.Equal(clear.Width - post, casements.Sum(casement => casement.Asset.Box!.Max.X - casement.Asset.Box.Min.X), Tolerance);
+    Assert.All(casements, casement =>
+    {
+      // Assert: As high as the clear area, movable, and with as many looks as the window, because parts take theirs by number.
+      Assert.Equal((0f, clear.Height), (casement.Asset.Box!.Min.Z, casement.Asset.Box.Max.Z));
+      Assert.True(casement.Part.Moves, $"{casement.Part.Asset} doesn't move.");
+      Assert.Equal(window.Variants.Count, casement.Asset.Variants.Count);
+
+      // Assert: In the outer half of the frame, so that it opens inwards without cutting into it.
+      Assert.True(casement.Asset.Box.Min.Y >= 0f && casement.Asset.Box.Max.Y <= window.Depth / 2, $"{casement.Part.Asset} leaves the frame's outer half.");
+    });
+  }
+
+  [Theory]
+  [InlineData("home.window.1x2")]
+  [InlineData("home.window.2x2")]
+  [InlineData("home.window.small")]
+  [InlineData("home.window.high")]
+  public void WindowHandles_StayOnTheirCasement(string key)
+  {
+    // Arrange: Each handle with its casement, which is named alike.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var components = assets[key].Components;
+    var handles = components.Where(part => part.Asset.Contains(".handle", StringComparison.Ordinal)).ToList();
+    Assert.NotEmpty(handles);
+    Assert.All(handles, handle =>
+    {
+      var casement = Assert.Single(components, part => part.Asset == handle.Asset.Replace(".handle", ".casement", StringComparison.Ordinal));
+      var (box, sash) = (assets[handle.Asset].Box!, assets[casement.Asset].Box!);
+
+      // Assert: It moves around the same hinge, on the inside and within the casement's outline.
+      Assert.True(handle.Moves, $"{handle.Asset} doesn't move.");
+      Assert.Equal(casement.Anchor, handle.Anchor);
+      Assert.Equal(sash.Min.Y, box.Max.Y);
+      Assert.True(box.Min.X > sash.Min.X && box.Max.X < sash.Max.X && box.Min.Z > sash.Min.Z && box.Max.Z < sash.Max.Z,
+        $"{handle.Asset} leaves its casement.");
+    });
+  }
+
+  [Theory]
+  [InlineData("home.window.1x2")]
+  [InlineData("home.window.1x2.left")]
+  [InlineData("home.window.1x2.middle")]
+  [InlineData("home.window.1x2.right")]
+  [InlineData("home.window.2x2")]
+  public void Sills_FollowTheThicknessOfTheWall(string key)
+  {
+    // Arrange: The sill, whose box is that in a wall 1 m thick.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var window = assets[key];
+    var component = Assert.Single(window.Components, part => part.Asset.EndsWith(".sill", StringComparison.Ordinal));
+    var sill = assets[component.Asset];
+    Assert.Equal((EnOpeningPlace.Through, EnThmAxes.Y), (component.Place, sill.Stretch));
+    foreach (var thickness in new[] { 0.2f, 0.3f, 0.4f, 0.5f, 0.6f })
+    {
+      // Act: Scale it to the wall.
+      var (inner, outer) = (sill.Box!.Min.Y * thickness, sill.Box.Max.Y * thickness);
+
+      // Assert: No gap at the frame, which it doesn't pierce, and a small overhang in front of the wall's inner surface.
+      Assert.True(MathF.Abs(outer) < window.Depth / 2, $"The sill doesn't start inside the frame in a wall of {thickness} m.");
+      Assert.InRange(-inner - thickness / 2, MinOverhang, MaxOverhang);
+    }
   }
 }

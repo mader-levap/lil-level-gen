@@ -126,9 +126,9 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized area: removed, parent, depth, priority, space, role, bounds presence,
-  /// theme, subtheme, zone, builder, seed, five list counts, state, stage, degeneration presence.
+  /// theme, subtheme, zone, builder, seed, five list counts, state, stage, degeneration and wear presence.
   /// </summary>
-  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 5 + EnumSize + IntSize + FlagSize;
+  public const int MinAreaSize = FlagSize + IntSize * 4 + EnumSize + FlagSize + IntSize * 4 + LongSize + CountSize * 5 + EnumSize + IntSize + FlagSize * 2;
 
   /// <summary>Smallest serialized facade: rect, front, bay count.</summary>
   public const int MinFacadeSize = FaceRectSize + EnumSize + CountSize;

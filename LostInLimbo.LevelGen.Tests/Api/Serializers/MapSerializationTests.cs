@@ -128,6 +128,7 @@ public sealed class MapSerializationTests
     writer.Write((byte)0);    // no bounds
     for (var list = 0; list < 8; list++) writer.Write(0); // areas ... entities, object links, pieces
     writer.Write(0f);         // degeneration
+    writer.Write(0f);         // wear
     writer.Write(revision);   // map revision
     writer.Write(realizedRevision);
     WriteChunks(writer, geometry);

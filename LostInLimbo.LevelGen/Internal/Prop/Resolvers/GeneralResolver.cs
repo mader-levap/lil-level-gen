@@ -25,6 +25,12 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   /// <summary>Lowest allowed degeneration; the range is clamped to it.</summary>
   private const float MinDegeneration = 0.0f;
 
+  /// <summary>Range of wear at the lowest difficulty.</summary>
+  private const float EasiestWearFrom = 0.1f, EasiestWearTo = 0.5f;
+
+  /// <summary>Range of wear at the highest difficulty.</summary>
+  private const float HardestWearFrom = 0.5f, HardestWearTo = 1.0f;
+
   /// <inheritdoc/>
   /// <remarks>
   /// Resolve general configuration based on given property dataset.
@@ -36,6 +42,7 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
     {
       Seed = ResolveSeed(),
       Degeneration = ResolveDegeneration(),
+      Wear = ResolveWear(), // drawn last, so the values above don't depend on it
     };
   }
 
@@ -65,6 +72,19 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
     float baseValue = PropMain.Difficulty * DegenerationPerDifficulty;
     float from = Math.Max(MinDegeneration, baseValue - DegenerationSpread);
     float to = baseValue + DegenerationSpread;
+    return Random.NextFloat(from, to);
+  }
+
+  /// <summary>
+  /// Resolve wear. Its range moves evenly with difficulty from the easiest to the hardest one, so even
+  /// the easiest level shows some age.
+  /// </summary>
+  /// <returns>Wear, 0 to 1.</returns>
+  private float ResolveWear()
+  {
+    float share = (float)PropMain.Difficulty / PropMain.MaxDifficulty;
+    float from = EasiestWearFrom + (HardestWearFrom - EasiestWearFrom) * share;
+    float to = EasiestWearTo + (HardestWearTo - EasiestWearTo) * share;
     return Random.NextFloat(from, to);
   }
 

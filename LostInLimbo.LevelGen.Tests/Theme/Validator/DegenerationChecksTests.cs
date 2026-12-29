@@ -23,11 +23,11 @@ public sealed class DegenerationChecksTests
   [Fact]
   public void Check_WithValuesAtTheirLimits_FindsNothing()
   {
-    // Arrange: A curve from just below its end, certain mismatch, and an include from just above 0.
+    // Arrange: Curves from just below their ends, certain mismatch, and an include from just above 0.
     var parts = new TestCatalogs.Valid();
     parts.Degeneration = new ThmDegeneration
     {
-      StartDegeneration = 199f, ComponentMismatch = 1f, Assets = [new ThmDegenerationInclude { Keys = ["rubble"], MinDegeneration = 0.1f }],
+      StartDegeneration = 199f, StartCorruption = 199f, ComponentMismatch = 1f, Assets = [new ThmDegenerationInclude { Keys = ["rubble"], MinDegeneration = 0.1f }],
     };
 
     // Act/Assert: Nothing to report.

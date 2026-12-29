@@ -76,6 +76,12 @@ public sealed record LilMap
   public float Degeneration { get; set; }
 
   /// <summary>
+  /// How worn every area looks that sets no wear and inherits none, 0 (new) to 1. Copied from the configuration like
+  /// <see cref="Degeneration"/>, and never changed.
+  /// </summary>
+  public float Wear { get; set; }
+
+  /// <summary>
   /// Revision of the last realization, −1 when never realized. Pieces are stale in the chunks stamped after it
   /// (<see cref="LilSpace.ChunksChangedSince"/>); the next realization redoes only those. At most <see cref="Revision"/>.
   /// </summary>

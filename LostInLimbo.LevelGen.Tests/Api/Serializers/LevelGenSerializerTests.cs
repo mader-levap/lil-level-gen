@@ -100,7 +100,7 @@ public sealed class LevelGenSerializerTests
         // Arrange: Config with non-default general and graph sections and a debug section.
         var config = CnfLevelGeneration.Default with
         {
-          General = new CnfGeneral { Seed = 1234, Degeneration = 0.5f },
+          General = new CnfGeneral { Seed = 1234, Degeneration = 0.5f, Wear = 0.25f },
           Graph = new CnfGraph { GraphBuilder = GraphTestSupport.CreateDefBuilder(EnGraphBuilder.Linear), Complexity = 5 },
           Debug = new CnfDebug { TestBuilderSleep = 42 },
         };

@@ -79,7 +79,7 @@ public sealed class LevelMapEditorAreaTests
       var id = editor.AddArea(new LilAreaSpec
       {
         SpaceId = 1, Priority = 3, Role = EnAreaRole.Reserved, Theme = "home", Subtheme = "flat", Zone = "kitchen", Builder = "simple",
-        Tags = ["s.storey", "s.flat", "m.entrance"], GraphNodeIds = [nodeA, nodeB], Degeneration = 12.5f,
+        Tags = ["s.storey", "s.flat", "m.entrance"], GraphNodeIds = [nodeA, nodeB], Degeneration = 12.5f, Wear = 0.25f,
       });
 
       // Assert: Fields copied; strings interned; tags sorted by string id, node ids sorted.
@@ -92,6 +92,7 @@ public sealed class LevelMapEditorAreaTests
       Assert.Equal(area.Tags.Order(), area.Tags);
       Assert.Equal([nodeB, nodeA], area.GraphNodeIds);
       Assert.Equal(12.5f, area.Degeneration);
+      Assert.Equal(0.25f, area.Wear);
     }
 
     [Fact]
@@ -599,6 +600,9 @@ public sealed class LevelMapEditorAreaTests
       new LilAreaSpec { SpaceId = 1, Degeneration = -0.1f },
       new LilAreaSpec { SpaceId = 1, Degeneration = float.NaN },
       new LilAreaSpec { SpaceId = 1, Degeneration = float.PositiveInfinity },
+      new LilAreaSpec { SpaceId = 1, Wear = -0.1f },
+      new LilAreaSpec { SpaceId = 1, Wear = 1.1f },
+      new LilAreaSpec { SpaceId = 1, Wear = float.NaN },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = null! },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [Guid.Empty] },
       new LilAreaSpec { SpaceId = 1, GraphNodeIds = [new Guid("00000000-0000-0000-0000-000000000001"), new Guid("00000000-0000-0000-0000-000000000001")] },

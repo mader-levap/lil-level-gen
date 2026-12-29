@@ -121,6 +121,7 @@ public sealed class ConfigGeneratorHighDifficultyTests
       violations.Add($"OptGoalAmount {objectives.OptGoalAmount} outside [0, {optGoalMax}]");
 
     // General section.
+    if (config.General.Wear is not (>= 0f and <= 1f)) violations.Add($"Wear {config.General.Wear} is not from 0 to 1");
     float degeneration = config.General.Degeneration;
     if (float.IsNaN(degeneration) || float.IsInfinity(degeneration) || degeneration < 0f)
       violations.Add($"Degeneration {degeneration} is not finite and >= 0");

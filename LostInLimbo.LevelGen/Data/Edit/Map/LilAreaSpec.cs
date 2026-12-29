@@ -55,4 +55,9 @@ public sealed record LilAreaSpec
   /// changed later.
   /// </summary>
   public float? Degeneration { get; init; }
+
+  /// <summary>
+  /// How worn the area and everything under it looks, 0 (new) to 1; <see langword="null"/> = inherit. It can't be changed later.
+  /// </summary>
+  public float? Wear { get; init; }
 }

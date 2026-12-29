@@ -114,6 +114,18 @@ internal static partial class MapObjectChecks
     }
   }
 
+  /// <summary>Wear of the map and of every live area that sets its own.</summary>
+  private static void CheckWear(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
+  {
+    if (!MapRules.IsValidWear(map.Wear))
+      issues.Error(EnIssueCode.MapWearInvalid, Invariant($"Map Wear {map.Wear} must be from 0 to 1."));
+    foreach (var area in MapObjects.Live(map.Areas))
+    {
+      if (area.Wear is { } wear && !MapRules.IsValidWear(wear))
+        issues.Error(EnIssueCode.MapWearInvalid, Invariant($"Area {area.Id} Wear {wear} must be from 0 to 1."), LilIssueSubject.Area(area.Id));
+    }
+  }
+
   /// <summary>Roles and states against live children and stages; graph node and POI ids; facades; theme path; tags.</summary>
   private static void CheckAreaContents(LilMap map, IssueCollector issues, CancellationToken cancellationToken)
   {

@@ -438,6 +438,8 @@ public enum EnIssueCode : ushort
   MapObjectLinkInvalid,
   /// <summary>The degeneration of the map or of an area is negative or not finite.</summary>
   MapDegenerationInvalid,
+  /// <summary>The wear of the map or of an area is not from 0 to 1.</summary>
+  MapWearInvalid,
   /// <summary>An entity's variant is negative, or a <c>Reserve</c> entity has one.</summary>
   MapEntityVariantInvalid,
   /// <summary>
@@ -609,7 +611,9 @@ public enum EnIssueCode : ushort
 
   #region Catalog: degeneration
 
-  /// <summary>The start of the degeneration curve is negative or not below its end, or a bound isn't finite.</summary>
+  /// <summary>
+  /// The start of the degeneration curve or of the corruption of surfaces is negative or not below its end, or a bound isn't finite.
+  /// </summary>
   CatalogDegenerationCurveInvalid = 580,
   /// <summary>The chance of a mismatched component lies outside 0 to 1.</summary>
   CatalogComponentMismatchInvalid,

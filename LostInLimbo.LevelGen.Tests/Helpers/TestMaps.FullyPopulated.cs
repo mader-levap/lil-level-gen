@@ -79,7 +79,7 @@ internal static partial class TestMaps
     /// <summary>Create an editor over a fresh map.</summary>
     public static LevelMapEditor CreateEditor()
     {
-      var editor = new LevelMapEditor(new LilMap { Degeneration = 0.5f }, WorldSeed);
+      var editor = new LevelMapEditor(new LilMap { Degeneration = 0.5f, Wear = 0.75f }, WorldSeed);
       AddSpacesAndAreas(editor);
       editor.BeginRevision();
       AddGeometry(editor);
@@ -102,7 +102,7 @@ internal static partial class TestMaps
       {
         SpaceId = MainSpace, Theme = "home", Subtheme = "flat", Builder = "simple", Tags = ["s.storey"], GraphNodeIds = [KitchenNode, HallNode, AnnexNode], PoiIds = [PoiId],
       });
-      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", Degeneration = 0.25f, GraphNodeIds = [KitchenNode], PoiIds = [PoiId] });
+      editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Priority = 2, Zone = "kitchen", Degeneration = 0.25f, Wear = 0.125f, GraphNodeIds = [KitchenNode], PoiIds = [PoiId] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, GraphNodeIds = [HallNode] });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat, Role = EnAreaRole.Reserved });
       editor.AddArea(new LilAreaSpec { SpaceId = MainSpace, ParentId = Flat });

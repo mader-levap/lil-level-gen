@@ -34,8 +34,8 @@ public sealed partial class LevelMapEditor
   /// The space or a non-zero parent is unknown or removed, the role is undefined, a list is
   /// <see langword="null"/>, a tag is <see langword="null"/>, empty, repeated or not an area tag
   /// (<see cref="TagNamespaces.IsAreaTag"/>), a graph node or POI id is empty or repeated, a reserved area gets POIs, the
-  /// theme, subtheme, zone or builder has broken Unicode (an unpaired surrogate or U+FFFE), or the degeneration is negative
-  /// or not finite.
+  /// theme, subtheme, zone or builder has broken Unicode (an unpaired surrogate or U+FFFE), the degeneration is negative
+  /// or not finite, or the wear is not from 0 to 1.
   /// </exception>
   /// <exception cref="InvalidOperationException">
   /// The parent is <see cref="EnAreaState.Finalized"/> or <see cref="EnAreaState.Building"/> (reset it first).
@@ -59,6 +59,8 @@ public sealed partial class LevelMapEditor
     CheckText(spec.Builder, "Builder", nameof(spec));
     if (spec.Degeneration is { } degeneration && !MapRules.IsValidDegeneration(degeneration))
       throw new ArgumentException(Invariant($"Degeneration {degeneration} must be finite and at least 0."), nameof(spec));
+    if (spec.Wear is { } wear && !MapRules.IsValidWear(wear))
+      throw new ArgumentException(Invariant($"Wear {wear} must be from 0 to 1."), nameof(spec));
 
     // Everything is checked; from here on the call only writes.
     var tags = new List<int>(spec.Tags.Count);
@@ -86,6 +88,7 @@ public sealed partial class LevelMapEditor
       PoiIds = poiIds,
       State = EnAreaState.Planned,
       Degeneration = spec.Degeneration,
+      Wear = spec.Wear,
     };
     Map.Areas.Add(area);
 

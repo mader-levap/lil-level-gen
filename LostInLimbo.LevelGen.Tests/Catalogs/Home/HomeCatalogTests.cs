@@ -28,6 +28,18 @@ public sealed class HomeCatalogTests
   }
 
   [Fact]
+  public void Materials_AreClean()
+  {
+    // Arrange: All looks. Wear is added to clean materials when a level is drawn, so a worn look would wear out twice.
+    var assets = HomeCatalog.Shared.Assets;
+    var looks = assets.Materials.Select(material => (material.Key, material.Value.Tags))
+      .Concat(assets.Assets.SelectMany(asset => asset.Value.Variants.Select(variant => (asset.Key, variant.Tags))));
+
+    // Assert
+    Assert.DoesNotContain(looks, look => look.Tags.Any(tag => tag.StartsWith("w.", StringComparison.Ordinal)));
+  }
+
+  [Fact]
   public void Block_ListsEveryZone()
   {
     // Act: What a block of flats may use.
@@ -216,8 +228,8 @@ public sealed class HomeCatalogTests
         // Arrange: What the zone looks like by default.
         var usual = DefaultsResolver.Resolve(HomeLooks.Theme, HomeCatalog.Block, zone, knobs).Finishes[role];
 
-        // Act: Ask for the finishes of a sound place.
-        var found = selector.MaterialCandidates(new ThmQuery { Path = HomeLooks.InBlock(zone), Require = [tag], Exclude = ["w.worn", "w.broken"] });
+        // Act: Ask for the finishes.
+        var found = selector.MaterialCandidates(new ThmQuery { Path = HomeLooks.InBlock(zone), Require = [tag] });
 
         // Assert: Enough, and the usual one among them.
         var place = $"{role} in {zone} ({HomeLooks.Text(knobs)}): [{string.Join(", ", found.Select(candidate => candidate.Key))}]";

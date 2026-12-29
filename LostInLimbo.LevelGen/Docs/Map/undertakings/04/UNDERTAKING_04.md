@@ -375,6 +375,7 @@ Decided against for now: pools of default finishes. A default is a single finish
 | `FullDegeneration` | number | the degeneration at which theme preferences are fully flat and the decay context fully applies (> 0 and above `StartDegeneration`; default 200, the centre of the config's range at the highest difficulty). Data rather than a constant, since it is tuning |
 | `Context` | `ThmContext` | decay preferences that grow with degeneration, e.g. `w.worn: 4`, `w.broken: 3`, `w.clean: 0.25`. They have no effect up to `StartDegeneration` and their full factor from `FullDegeneration` on (see Selection, Weight) |
 | `ComponentMismatch` | number | chance (0–1, default 0 = never) that a component of an opening draws its own look instead of matching the opening, reached at `FullDegeneration` (see Selection, Variants) *(decided 2026-12-24)* |
+| `StartCorruption`, `FullCorruption` | number | the degeneration up to which surfaces show nothing unnatural, and from which they are fully corrupted (≥ 0 and start below full; default 60 and 200). Only for consumers, through `SurfaceCorruption.At` *(decided 2026-12-29)* |
 | `Assets` | `ThmDegenerationInclude[]` | intrusions into every theme, e.g. rubble or "limbo" props |
 | `Materials` | `ThmDegenerationInclude[]` | the same for materials (stains, peeling paint) |
 

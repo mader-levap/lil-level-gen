@@ -135,24 +135,24 @@ public sealed class MapGeneratorTests
     }
 
     [Fact]
-    public void ExecuteStep_OfRoot_CopiesTheDegenerationIntoTheMap_OnlyOnce()
+    public void ExecuteStep_OfRoot_CopiesDegenerationAndWearIntoTheMap_OnlyOnce()
     {
-      // Arrange: A probe run with a degeneration.
+      // Arrange: A probe run with a degeneration and wear.
       var world = MapRunHelpers.NewWorld();
-      var config = CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed, Degeneration = 25f } };
+      var config = CnfLevelGeneration.Default with { General = new CnfGeneral { Seed = WorldSeed, Degeneration = 25f, Wear = 0.25f } };
       var builder = new ProbeBuilder();
 
       // Act: The root step, then another step of a new generator with an edited config.
       new MapGenerator(config, world, builder, _ => builder).ExecuteStep();
-      var afterRoot = world.Map.Degeneration;
+      var afterRoot = (world.Map.Degeneration, world.Map.Wear);
       var editor = new LevelMapEditor(world.Map, WorldSeed);
       editor.AddSpace();
       editor.AddArea(Area());
-      new MapGenerator(config with { General = config.General with { Degeneration = 99f } }, world, builder, _ => builder).ExecuteStep();
+      new MapGenerator(config with { General = config.General with { Degeneration = 99f, Wear = 0.99f } }, world, builder, _ => builder).ExecuteStep();
 
-      // Assert: The first value stays.
-      Assert.Equal(25f, afterRoot);
-      Assert.Equal(25f, world.Map.Degeneration);
+      // Assert: The first values stay.
+      Assert.Equal((25f, 0.25f), afterRoot);
+      Assert.Equal((25f, 0.25f), (world.Map.Degeneration, world.Map.Wear));
     }
 
     [Fact]

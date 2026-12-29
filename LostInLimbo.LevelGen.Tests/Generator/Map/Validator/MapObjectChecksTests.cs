@@ -1836,6 +1836,35 @@ public sealed class MapObjectChecksTests
       IssueAssert.Clean(Validate(map));
     }
 
+    [Theory]
+    [InlineData(-0.1f)]
+    [InlineData(1.1f)]
+    [InlineData(float.NaN)]
+    public void BadWear_IsReported(float wear)
+    {
+      // Arrange: One map with it, and one with an area with it.
+      var (map, area) = (Storey.Create(), Storey.Create());
+      map.Wear = wear;
+      area.Areas[1].Wear = wear;
+
+      // Act/Assert: Reported; only the area can be named.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapWearInvalid);
+      IssueAssert.SingleIssue(Validate(area), EnIssueCode.MapWearInvalid, LilIssueSubject.Area(2));
+    }
+
+    [Fact]
+    public void WearAtItsLimits_AndOfARemovedArea_IsAccepted()
+    {
+      // Arrange: 0 in an area, 1 in the map, and a bad one in a removed area.
+      var map = FullyPopulated.Create();
+      map.Wear = 1f;
+      map.Areas[0].Wear = 0f;
+      map.Areas.First(area => area.Removed).Wear = -1f;
+
+      // Act/Assert: Nothing to report.
+      IssueAssert.Clean(Validate(map));
+    }
+
     [Fact]
     public void ZoneWithoutTheme_IsReported()
     {

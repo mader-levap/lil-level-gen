@@ -116,6 +116,7 @@ internal sealed class MapGenerator
       map.Revision++;
       var context = NewContext(_config.General.Seed);
       map.Degeneration = _config.General.Degeneration;
+      map.Wear = _config.General.Wear;
       // Realization runs at every stop; what it uses goes first, so the tables do not depend on where it stops.
       RealizerEntries.AddTo(context.Editor, context.Catalog);
       _rootBuilder.BuildRoot(context);

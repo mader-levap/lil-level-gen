@@ -11,7 +11,7 @@ namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 /// <summary>Checks the degeneration data.</summary>
 internal static class DegenerationChecks
 {
-  /// <summary>Check the curve, the preferences and the includes.</summary>
+  /// <summary>Check the curves, the preferences and the includes.</summary>
   /// <param name="checks">The catalog and where issues go.</param>
   public static void Check(CatalogChecks checks)
   {
@@ -20,6 +20,9 @@ internal static class DegenerationChecks
     if (!IsNotNegative(data.StartDegeneration) || !IsPositive(data.FullDegeneration) || data.StartDegeneration >= data.FullDegeneration)
       checks.Error(EnIssueCode.CatalogDegenerationCurveInvalid, DegenerationPath,
         Text($"StartDegeneration {data.StartDegeneration} must be finite, at least 0 and below FullDegeneration {data.FullDegeneration}."));
+    if (!IsNotNegative(data.StartCorruption) || !IsPositive(data.FullCorruption) || data.StartCorruption >= data.FullCorruption)
+      checks.Error(EnIssueCode.CatalogDegenerationCurveInvalid, DegenerationPath,
+        Text($"StartCorruption {data.StartCorruption} must be finite, at least 0 and below FullCorruption {data.FullCorruption}."));
     if (!IsFraction(data.ComponentMismatch))
       checks.Error(EnIssueCode.CatalogComponentMismatchInvalid, DegenerationPath, Text($"ComponentMismatch {data.ComponentMismatch} must be between 0 and 1."));
     checks.CheckContext(DegenerationPath, data.Context);

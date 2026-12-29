@@ -5,5 +5,7 @@
   "context": {
     "prefer": { "w.worn": 3, "w.broken": 4 }
   },
-  "componentMismatch": 0.3
+  "componentMismatch": 0.3,
+  "startCorruption": 60,
+  "fullCorruption": 300
 }

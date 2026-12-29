@@ -1,15 +1,15 @@
 {
   "catalogVersion": 1,
   "id": "home",
-  "description": "Ordinary homes in blocks of flats: believable, lived-in and a little shabby, never clean showrooms and never caricatures. Low poly with a clear outline. Low-res textures without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
+  "description": "Ordinary homes in blocks of flats: believable and plain, never showrooms and never caricatures. Everything is described and made as new and clean: the editor adds wear, dirt and damage. Medium poly with a clear outline. Medium-res textures without baked light or shadow in the colour. No brands and no readable text. The other fields say size, pivot, front and material slots; where a description contradicts them, they are right. Everything stays inside the box. Z is up and the front of a model faces +Y, so to somebody looking at the front, +X is on the left. Colours are in the parameters of the materials.",
   "meta": {
-    "textureRes": 128,
+    "textureRes": 1024,
     "triangleBudget": {
       "t.stairs": 3000,
-      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.curtains": 1000,
-      "t.furniture": 1000, "t.sanitary": 1000, "t.appliance": 1000, "t.radiator": 1000, "t.radiator.bath": 1000,
-      "t.lamp": 300, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 300,
-      "t.small": 300
+      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.window.leaf": 1000, "t.curtains": 2000,
+      "t.furniture": 1500, "t.sanitary": 4000, "t.appliance": 2500, "t.radiator": 2500, "t.radiator.bath": 1500,
+      "t.lamp": 1000, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 1500,
+      "t.small": 800
     }
   },
   "boundaryTypes": {
@@ -24,267 +24,242 @@
     "home.fin.wall.paint.white": {
       "description": "Interior wall painted warm white: matte emulsion with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#EDEBE4", "pattern": "ceiling" }
+      "params": { "color": "#EDEBE4", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.wall.paint.cream": {
       "description": "Interior wall painted cream, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#EADFC0", "pattern": "ceiling" }
+      "params": { "color": "#EADFC0", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.wall.paint.green": {
       "description": "Interior wall painted pale green, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#BFD0B4", "pattern": "ceiling" }
+      "params": { "color": "#BFD0B4", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.wall.paint.blue": {
       "description": "Interior wall painted pale blue, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#BCCBD9", "pattern": "ceiling" }
-    },
-    "home.fin.wall.paint.white.worn": {
-      "description": "The warm white wall after years without care: yellowed, with grey smudges and hairline cracks in the plaster. No holes.",
-      "tags": ["o.home", "t.wall", "t.paint", "w.worn"],
-      "params": { "color": "#D9D3C2", "pattern": "ceiling" }
+      "params": { "color": "#BCCBD9", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.floral": {
-      "description": "Wallpaper with small, faded flowers on a cream ground, in regular rows. Matte paper.",
+      "description": "Wallpaper with small, pale flowers on a cream ground, in regular rows. Matte paper.",
       "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
-      "params": { "color": "#D9C7B0", "pattern": "wallpaper" }
+      "params": { "color": "#D9C7B0", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.striped": {
       "description": "Wallpaper with narrow vertical stripes in two close shades of sand. Matte paper.",
       "tags": ["o.home", "t.wall", "t.wallpaper"],
-      "params": { "color": "#CFC6A8", "pattern": "wallpaper" }
+      "params": { "color": "#CFC6A8", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.geometric": {
       "description": "Wallpaper with a large, calm geometric pattern of thin light lines on pale grey.",
       "tags": ["o.home", "t.wall", "t.wallpaper", "c.modern"],
-      "params": { "color": "#C4C9CC", "pattern": "wallpaper" }
+      "params": { "color": "#C4C9CC", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.soviet": {
       "description": "Wallpaper of a prefab flat of the seventies: a dense brown and ochre ornament, slightly glossy.",
       "tags": ["o.home", "t.wall", "t.wallpaper", "c.soviet", "c.cheap"],
-      "params": { "color": "#A98A63", "pattern": "wallpaper" }
+      "params": { "color": "#A98A63", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.damask": {
       "description": "Wallpaper with a large damask ornament, dark red on a slightly lighter red, with a faint sheen.",
       "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
-      "params": { "color": "#7E3B3F", "pattern": "wallpaper" }
+      "params": { "color": "#7E3B3F", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.child": {
       "description": "Wallpaper of a child's room: small stars and simple animals, widely spaced on light blue.",
       "tags": ["o.home", "t.wall", "t.wallpaper", "m.child"],
-      "params": { "color": "#BFE0EC", "pattern": "wallpaper" }
-    },
-    "home.fin.wall.wallpaper.peeling": {
-      "description": "Striped wallpaper that comes off the wall: loose seams, torn strips and bare grey plaster behind them, damp stains.",
-      "tags": ["o.home", "t.wall", "t.wallpaper", "w.broken"],
-      "params": { "color": "#A79D84", "pattern": "wallpaper" }
+      "params": { "color": "#BFE0EC", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.tile.white.small": {
       "description": "Small square wall tiles, 10 cm, glossy white, with thin light grey joints.",
       "tags": ["o.home", "t.wall", "t.tile"],
-      "params": { "color": "#E8ECEC" }
+      "params": { "color": "#E8ECEC", "wear": "ceramic" }
     },
     "home.fin.wall.tile.white.large": {
       "description": "Large rectangular wall tiles, 30 x 60 cm, satin white, with hardly visible joints.",
       "tags": ["o.home", "t.wall", "t.tile", "c.modern"],
-      "params": { "color": "#EEF1F1" }
+      "params": { "color": "#EEF1F1", "wear": "ceramic" }
     },
     "home.fin.wall.tile.mosaic.blue": {
       "description": "Glass mosaic of 2.5 cm squares in several close shades of blue, glossy, with light joints.",
       "tags": ["o.home", "t.wall", "t.tile"],
-      "params": { "color": "#5E8FB0" }
+      "params": { "color": "#5E8FB0", "wear": "ceramic" }
     },
     "home.fin.wall.tile.soviet": {
       "description": "Square ceramic wall tiles, 15 cm, glossy beige and slightly uneven in colour, with grey cement joints.",
       "tags": ["o.home", "t.wall", "t.tile", "c.soviet"],
-      "params": { "color": "#CDBB93" }
-    },
-    "home.fin.wall.tile.white.broken": {
-      "description": "The small white wall tiles, neglected: several cracked, some missing down to the grey mortar, dark joints.",
-      "tags": ["o.home", "t.wall", "t.tile", "w.broken"],
-      "params": { "color": "#C3C6C0" }
+      "params": { "color": "#CDBB93", "wear": "ceramic" }
     },
     "home.fin.wall.dado.green": {
       "description": "Wall of a public stairwell: glossy green oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
       "tags": ["o.home", "t.wall", "t.dado"],
-      "params": { "color": "#9DB094" }
+      "params": { "color": "#9DB094", "wear": "plaster" }
     },
     "home.fin.wall.dado.brown": {
       "description": "Wall of a public stairwell: glossy brown oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
       "tags": ["o.home", "t.wall", "t.dado"],
-      "params": { "color": "#B39C7C" }
+      "params": { "color": "#B39C7C", "wear": "plaster" }
     },
     "home.fin.wall.panelling.oak": {
       "description": "Oak wall panelling: upright boards in flat frames, dark and slightly satin. Flat, without relief.",
       "tags": ["o.home", "t.wall", "t.wood", "t.panelling", "c.old"],
-      "params": { "color": "#7A5230", "pattern": "wood" }
+      "params": { "color": "#7A5230", "pattern": "wood", "wear": "wood_paint" }
     },
     "home.fin.wall.brick.whitewashed": {
       "description": "Brick wall of a cellar under several coats of whitewash; the joints still show. Matte and chalky.",
       "tags": ["o.home", "t.wall", "t.brick"],
-      "params": { "color": "#DAD6CC" }
+      "params": { "color": "#DAD6CC", "wear": "brick" }
     },
     "home.fin.wall.concrete": {
       "description": "Bare concrete wall with faint seams of the formwork and few small pores. Matte.",
       "tags": ["o.home", "t.wall", "t.concrete"],
-      "params": { "color": "#9A9A96", "pattern": "concrete" }
+      "params": { "color": "#9A9A96", "pattern": "concrete", "wear": "concrete" }
     },
     "home.fin.floor.laminate.oak": {
       "description": "Laminate floor: light oak boards, 19 cm wide, with hardly visible joints. Slightly satin.",
       "tags": ["o.home", "t.floor", "t.wood", "c.modern"],
-      "params": { "color": "#B98F5E", "pattern": "wood.floor" }
+      "params": { "color": "#B98F5E", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.floor.parquet.oak": {
       "description": "Oak parquet of short straight staves, varnished, slightly satin.",
       "tags": ["o.home", "t.floor", "t.wood"],
-      "params": { "color": "#A9773F", "pattern": "wood.floor" }
+      "params": { "color": "#A9773F", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.floor.parquet.herringbone": {
       "description": "Oak parquet laid in herringbone, older and darker, waxed.",
       "tags": ["o.home", "t.floor", "t.wood", "c.old"],
-      "params": { "color": "#8F6135", "pattern": "wood.floor" }
-    },
-    "home.fin.floor.parquet.worn": {
-      "description": "Oak parquet with the varnish worn off along the paths, dull and scratched, with a few open joints.",
-      "tags": ["o.home", "t.floor", "t.wood", "w.worn"],
-      "params": { "color": "#8A6B45", "pattern": "wood.floor" }
+      "params": { "color": "#8F6135", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.floor.lino.brown": {
       "description": "Linoleum in marbled brown, slightly glossy, without joints.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
-      "params": { "color": "#8A5F3C" }
+      "params": { "color": "#8A5F3C", "wear": "lino" }
     },
     "home.fin.floor.lino.grey": {
       "description": "Linoleum in plain grey with fine speckles, satin.",
       "tags": ["o.home", "t.floor", "t.lino", "c.cheap"],
-      "params": { "color": "#9B9D99" }
+      "params": { "color": "#9B9D99", "wear": "lino" }
     },
     "home.fin.floor.lino.patterned": {
       "description": "Linoleum printed with a small pattern that imitates parquet squares, ochre and brown, slightly glossy.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
-      "params": { "color": "#B09A6B" }
+      "params": { "color": "#B09A6B", "wear": "lino" }
     },
     "home.fin.floor.carpet.beige": {
       "description": "Fitted carpet, short beige pile, completely matte.",
       "tags": ["o.home", "t.floor", "t.carpet"],
-      "params": { "color": "#CDB994" }
+      "params": { "color": "#CDB994", "wear": "cloth" }
     },
     "home.fin.floor.carpet.red": {
       "description": "Fitted carpet, dense dark red pile, completely matte.",
       "tags": ["o.home", "t.floor", "t.carpet", "c.old"],
-      "params": { "color": "#8E2F2F" }
+      "params": { "color": "#8E2F2F", "wear": "cloth" }
     },
     "home.fin.floor.tile.grey": {
       "description": "Floor tiles, 30 cm, matte mid grey, with darker joints.",
       "tags": ["o.home", "t.floor", "t.tile"],
-      "params": { "color": "#A3A6A6" }
+      "params": { "color": "#A3A6A6", "wear": "ceramic_flat" }
     },
     "home.fin.floor.tile.checker": {
       "description": "Black and white floor tiles, 20 cm, laid like a chessboard, slightly glossy.",
       "tags": ["o.home", "t.floor", "t.tile", "c.old"],
-      "params": { "color": "#8E8E8E" }
+      "params": { "color": "#8E8E8E", "wear": "ceramic_flat" }
     },
     "home.fin.floor.terrazzo": {
       "description": "Terrazzo: small chips of grey, white and brown stone in light cement, ground smooth and slightly satin.",
       "tags": ["o.home", "t.floor", "t.terrazzo"],
-      "params": { "color": "#B7B0A4" }
+      "params": { "color": "#B7B0A4", "wear": "concrete_flat" }
     },
     "home.fin.floor.concrete": {
-      "description": "Bare screed: grey, matte, dusty, with faint trowel marks.",
+      "description": "Bare screed: grey, matte, with faint trowel marks.",
       "tags": ["o.home", "t.floor", "t.concrete"],
-      "params": { "color": "#8F8F8B", "pattern": "concrete" }
+      "params": { "color": "#8F8F8B", "pattern": "concrete", "wear": "concrete_flat" }
     },
     "home.fin.floor.concrete.balcony": {
-      "description": "Bare concrete floor of a balcony: light grey, matte and slightly rough, weathered, with faint darker rain stains.",
+      "description": "Bare concrete floor of a balcony: light grey, matte and slightly rough, even.",
       "tags": ["o.home", "t.floor", "t.concrete", "c.soviet", "c.unfinished"],
-      "params": { "color": "#9C9B95", "pattern": "concrete" }
+      "params": { "color": "#9C9B95", "pattern": "concrete", "wear": "concrete_flat" }
     },
     "home.fin.floor.planks": {
       "description": "Rough wooden planks, about 15 cm wide, untreated, with open joints and nail heads.",
       "tags": ["o.home", "t.floor", "t.planks"],
-      "params": { "color": "#A88658", "pattern": "wood.floor" }
+      "params": { "color": "#A88658", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.ceiling.paint.white": {
       "description": "Ceiling painted plain white, matte, with a very faint plaster grain.",
       "tags": ["o.home", "t.ceiling", "t.paint"],
-      "params": { "color": "#F1F0EB", "pattern": "ceiling" }
+      "params": { "color": "#F1F0EB", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.ceiling.plaster.textured": {
       "description": "Ceiling of textured plaster: small, regular bumps under white paint. Matte.",
       "tags": ["o.home", "t.ceiling", "t.plaster"],
-      "params": { "color": "#E9E5D9", "pattern": "ceiling" }
-    },
-    "home.fin.ceiling.paint.stained": {
-      "description": "White ceiling with yellow rings of old water damage and a few hairline cracks.",
-      "tags": ["o.home", "t.ceiling", "t.paint", "w.worn"],
-      "params": { "color": "#D8CFB6", "pattern": "ceiling" }
+      "params": { "color": "#E9E5D9", "pattern": "ceiling", "wear": "plaster" }
     },
     "home.fin.ceiling.concrete": {
       "description": "Bare underside of a concrete slab seen from a cellar: grey, matte, with seams of the formwork.",
       "tags": ["o.home", "t.ceiling", "t.concrete"],
-      "params": { "color": "#8D8D89", "pattern": "concrete" }
+      "params": { "color": "#8D8D89", "pattern": "concrete", "wear": "concrete_flat" }
     },
     "home.fin.facade.render.grey": {
       "description": "Rendered facade in warm grey: matte, with a coarse even grain and faint streaks of rain.",
       "tags": ["o.home", "t.facade", "t.render"],
-      "params": { "color": "#B3AEA4", "pattern": "facade" }
+      "params": { "color": "#B3AEA4", "pattern": "facade", "wear": "plaster" }
     },
     "home.fin.facade.render.cream": {
       "description": "Rendered facade in cream, matte, with a coarse even grain.",
       "tags": ["o.home", "t.facade", "t.render"],
-      "params": { "color": "#DDCFAE", "pattern": "facade" }
+      "params": { "color": "#DDCFAE", "pattern": "facade", "wear": "plaster" }
     },
     "home.fin.facade.render.pastel": {
       "description": "Rendered facade in a pale pastel green, matte, with a coarse even grain.",
       "tags": ["o.home", "t.facade", "t.render"],
-      "params": { "color": "#C9D3C0", "pattern": "facade" }
+      "params": { "color": "#C9D3C0", "pattern": "facade", "wear": "plaster" }
     },
     "home.fin.facade.brick.red": {
       "description": "Facade of red bricks in running bond, matte, with light grey joints.",
       "tags": ["o.home", "t.facade", "t.brick", "c.old"],
-      "params": { "color": "#9A4B3A" }
+      "params": { "color": "#9A4B3A", "wear": "brick" }
     },
     "home.fin.facade.brick.yellow": {
       "description": "Facade of yellow bricks in running bond, matte, with grey joints.",
       "tags": ["o.home", "t.facade", "t.brick"],
-      "params": { "color": "#C9A866" }
+      "params": { "color": "#C9A866", "wear": "brick" }
     },
     "home.fin.facade.panel.soviet": {
       "description": "Facade of prefabricated concrete panels with exposed gravel; wide, dark sealed joints between the panels.",
       "tags": ["o.home", "t.facade", "t.concrete", "c.soviet"],
-      "params": { "color": "#B9B5AA", "pattern": "concrete" }
+      "params": { "color": "#B9B5AA", "pattern": "concrete", "wear": "concrete" }
     },
     "home.fin.roof.felt": {
       "description": "Flat roof of dark grey bitumen felt in overlapping strips 1 m wide, rough and matte.",
       "tags": ["o.home", "t.roof"],
-      "params": { "color": "#4A4B4D" }
+      "params": { "color": "#4A4B4D", "wear": "roof" }
     },
     "home.fin.roof.gravel": {
       "description": "Flat roof under a layer of light grey gravel.",
       "tags": ["o.home", "t.roof"],
-      "params": { "color": "#8D8A83" }
+      "params": { "color": "#8D8A83", "wear": "roof" }
     },
     "home.fin.underside.concrete": {
       "description": "Underside of a slab seen from outside: bare grey concrete, matte.",
       "tags": ["o.home", "t.underside", "t.concrete"],
-      "params": { "color": "#8A8A86", "pattern": "concrete" }
+      "params": { "color": "#8A8A86", "pattern": "concrete", "wear": "concrete_flat" }
     },
     "home.fin.underside.render": {
       "description": "Underside of a slab seen from outside: light painted render, matte.",
       "tags": ["o.home", "t.underside", "t.render"],
-      "params": { "color": "#BDB8AE", "pattern": "facade" }
+      "params": { "color": "#BDB8AE", "pattern": "facade", "wear": "plaster" }
     },
     "home.fin.mass.concrete": {
       "description": "Cut surface of solid concrete: grey, coarse, matte.",
       "tags": ["o.home", "t.mass", "t.concrete"],
-      "params": { "color": "#7E7E7C", "pattern": "concrete" }
+      "params": { "color": "#7E7E7C", "pattern": "concrete", "wear": "concrete" }
     },
     "home.fin.mass.brick": {
       "description": "Cut surface of solid masonry: red bricks and grey mortar, coarse, matte.",
       "tags": ["o.home", "t.mass", "t.brick"],
-      "params": { "color": "#8C5142" }
+      "params": { "color": "#8C5142", "wear": "brick" }
     },
     "home.fin.mass.earth": {
       "description": "Packed earth, dark brown with small stones, matte.",
@@ -294,312 +269,187 @@
     "home.fin.railing.metal.grey": {
       "description": "Railing of painted steel, mid grey, slightly satin.",
       "tags": ["o.home", "t.railing", "t.metal"],
-      "params": { "color": "#6E7276", "pattern": "metal.smooth" }
+      "params": { "color": "#6E7276", "pattern": "metal.smooth", "wear": "metal_paint" }
     },
     "home.mat.door.white": {
-      "description": "Smooth white paint on doors and their frames, satin.",
+      "description": "Smooth white paint on doors and their frames, satin, with a very fine roller grain that shows only close up.",
       "tags": ["o.home"],
-      "params": { "color": "#E6E4DD", "pattern": "wood.painted" }
+      "params": { "color": "#E6E4DD", "pattern": "wood.painted", "wear": "wood_paint" }
     },
     "home.mat.door.oak": {
-      "description": "Oak veneer on doors and their frames: straight grain along the boards, satin varnish.",
+      "description": "Oak veneer on doors and their frames: fine straight grain along the boards with short dark pores, satin varnish.",
       "tags": ["o.home"],
-      "params": { "color": "#B0834D", "pattern": "wood" }
+      "params": { "color": "#B0834D", "pattern": "wood", "wear": "wood_paint" }
     },
     "home.mat.door.brown": {
       "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks.",
       "tags": ["o.home"],
-      "params": { "color": "#6B4429", "pattern": "wood.painted" }
-    },
-    "home.mat.door.white.worn": {
-      "description": "The white door paint after many years: yellowed, greasy around the handle, chipped at the edges.",
-      "tags": ["o.home"],
-      "params": { "color": "#CFC7B2", "pattern": "wood.painted" }
-    },
-    "home.mat.door.white.broken": {
-      "description": "The white door paint coming off in large flakes, with bare grey wood, scratches and dents below.",
-      "tags": ["o.home"],
-      "params": { "color": "#A59C8A", "pattern": "wood.painted" }
+      "params": { "color": "#6B4429", "pattern": "wood.painted", "wear": "wood_paint" }
     },
     "home.mat.door.grille": {
       "description": "Small plastic ventilation grille: white slats with dark gaps.",
       "tags": ["o.home"],
-      "params": { "color": "#C9C9C4" }
+      "params": { "color": "#C9C9C4", "wear": "plastic" }
     },
     "home.mat.handle.metal": {
-      "description": "Brushed metal of door handles, light grey, slightly shiny.",
+      "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine brush marks along the lever.",
       "tags": ["o.home"],
-      "params": { "color": "#A9A9A6", "pattern": "metal.smooth" }
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed", "wear": "metal" }
     },
     "home.mat.threshold.wood": {
-      "description": "Hardwood threshold under a door: plain, varnished, darker along the middle where people step.",
+      "description": "Hardwood threshold under a door: plain, varnished, with a fine straight grain.",
       "tags": ["o.home"],
-      "params": { "color": "#7D5A3A", "pattern": "wood" }
+      "params": { "color": "#7D5A3A", "pattern": "wood", "wear": "wood_paint" }
     },
     "home.mat.window.white": {
-      "description": "White plastic or painted wood of window frames, satin.",
+      "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
       "tags": ["o.home"],
-      "params": { "color": "#E9E9E6", "pattern": "wood.painted" }
+      "params": { "color": "#E9E9E6", "pattern": "wood.painted", "material": "wood/painted", "wear": "wood_paint" }
     },
     "home.mat.window.brown": {
-      "description": "Brown varnished wood of window frames, satin, with a faint grain.",
+      "description": "Brown varnished wood of window frames, satin: fine straight grain along the boards with short dark pores.",
       "tags": ["o.home"],
-      "params": { "color": "#6A472C", "pattern": "wood" }
-    },
-    "home.mat.window.white.worn": {
-      "description": "White paint of old window frames: yellowed, cracked along the grain, dirt in the corners.",
-      "tags": ["o.home"],
-      "params": { "color": "#CBC4B0", "pattern": "wood.painted" }
+      "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.glass": {
       "description": "Clear window glass with a light tint, mostly transparent, clean.",
       "tags": ["o.home"],
       "params": { "color": "#A0C8EB" }
     },
-    "home.mat.glass.dirty": {
-      "description": "Window glass with dust, dried drops and grey corners; still transparent.",
-      "tags": ["o.home"],
-      "params": { "color": "#93A9B5" }
-    },
-    "home.mat.glass.broken": {
-      "description": "Window glass with long cracks that run from one point; no piece is missing.",
-      "tags": ["o.home"],
-      "params": { "color": "#86A2B4" }
-    },
     "home.mat.sill.white": {
-      "description": "Inner window sill of white laminate, satin.",
+      "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
       "tags": ["o.home"],
-      "params": { "color": "#E4E2DB" }
+      "params": { "color": "#E4E2DB", "material": "plastic/laminate", "wear": "plastic" }
     },
     "home.mat.sill.wood": {
-      "description": "Inner window sill of brown varnished wood, satin.",
+      "description": "Inner window sill of brown varnished wood, satin: fine straight grain along the sill with short dark pores.",
       "tags": ["o.home"],
-      "params": { "color": "#73502F", "pattern": "wood" }
-    },
-    "home.mat.sill.worn": {
-      "description": "White window sill with rings of flower pots, scratches and yellowed edges.",
-      "tags": ["o.home"],
-      "params": { "color": "#C8BFA9" }
+      "params": { "color": "#73502F", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.cloth.beige": {
-      "description": "Heavy, plain beige curtain cloth, matte. The folds are part of the model.",
+      "description": "Heavy, plain beige curtain cloth, matte, with a coarse, slightly uneven weave. The folds are part of the model.",
       "tags": ["o.home"],
-      "params": { "color": "#CDBB9A" }
+      "params": { "color": "#CDBB9A", "wear": "cloth" }
     },
     "home.mat.cloth.green": {
-      "description": "Heavy, plain dull green curtain cloth, matte.",
+      "description": "Heavy, plain dull green curtain cloth, matte, with the same coarse weave as the beige one.",
       "tags": ["o.home"],
-      "params": { "color": "#7D8F6E" }
+      "params": { "color": "#7D8F6E", "wear": "cloth" }
     },
     "home.mat.cloth.grey": {
       "description": "Plain mid grey curtain cloth with a fine weave, matte.",
       "tags": ["o.home"],
-      "params": { "color": "#9A9DA1" }
+      "params": { "color": "#9A9DA1", "wear": "cloth" }
     },
     "home.mat.cloth.patterned": {
-      "description": "Curtain cloth with large orange and brown flowers of the seventies, matte.",
+      "description": "Curtain cloth with large orange and brown flowers of the seventies, printed on a visible weave, matte.",
       "tags": ["o.home"],
-      "params": { "color": "#B5723C" }
+      "params": { "color": "#B5723C", "wear": "cloth" }
     },
     "home.mat.cloth.net": {
       "description": "White net curtain: thin, half transparent, with a fine woven pattern.",
       "tags": ["o.home"],
-      "params": { "color": "#F0F0EC" }
-    },
-    "home.mat.cloth.worn": {
-      "description": "Beige curtain cloth, faded in stripes by the sun and grey with dust.",
-      "tags": ["o.home"],
-      "params": { "color": "#B3A68C" }
-    },
-    "home.mat.cloth.torn": {
-      "description": "Beige curtain cloth with long tears, frayed edges and dark stains.",
-      "tags": ["o.home"],
-      "params": { "color": "#8F8369" }
+      "params": { "color": "#F0F0EC", "wear": "cloth" }
     },
     "home.mat.terry.blue": {
       "description": "Fluffy terry cloth of a bath mat, pale blue, matte, with short loops.",
       "tags": ["o.home"],
-      "params": { "color": "#9DB9CC" }
+      "params": { "color": "#9DB9CC", "wear": "cloth" }
     },
     "home.mat.terry.grey": {
       "description": "The same terry cloth, light grey.",
       "tags": ["o.home"],
-      "params": { "color": "#B4B6B8" }
+      "params": { "color": "#B4B6B8", "wear": "cloth" }
     },
     "home.mat.terry.pink": {
       "description": "The same terry cloth, dusty pink.",
       "tags": ["o.home"],
-      "params": { "color": "#D3A5AC" }
-    },
-    "home.mat.terry.worn": {
-      "description": "The same terry cloth, flattened, yellowish grey and stained.",
-      "tags": ["o.home"],
-      "params": { "color": "#A39C86" }
+      "params": { "color": "#D3A5AC", "wear": "cloth" }
     },
     "home.mat.blind.white": {
       "description": "Lacquered metal slats of a venetian blind, white, satin.",
       "tags": ["o.home"],
-      "params": { "color": "#E3E3DE" }
+      "params": { "color": "#E3E3DE", "wear": "metal_paint" }
     },
     "home.mat.blind.wood": {
-      "description": "Wooden slats of a venetian blind, light brown, satin.",
+      "description": "Wooden slats of a venetian blind, light brown, satin, with a fine grain along the slats.",
       "tags": ["o.home"],
-      "params": { "color": "#A97F50", "pattern": "wood" }
-    },
-    "home.mat.blind.worn": {
-      "description": "White metal slats of a venetian blind, dusty, yellowed and slightly bent.",
-      "tags": ["o.home"],
-      "params": { "color": "#C2BCA9" }
+      "params": { "color": "#A97F50", "pattern": "wood", "wear": "wood_paint" }
     },
     "home.mat.roller.beige": {
-      "description": "Coated fabric of a roller blind, plain beige, matte.",
+      "description": "Coated fabric of a roller blind, plain beige, matte, with a fine, even weave under the coating.",
       "tags": ["o.home"],
-      "params": { "color": "#D6C8AA" }
+      "params": { "color": "#D6C8AA", "wear": "cloth" }
     },
     "home.mat.roller.blue": {
-      "description": "Coated fabric of a roller blind, plain grey blue, matte.",
+      "description": "Coated fabric of a roller blind, plain grey blue, matte, with a fine, even weave under the coating.",
       "tags": ["o.home"],
-      "params": { "color": "#7F97AD" }
-    },
-    "home.mat.roller.worn": {
-      "description": "Beige fabric of a roller blind with creases, stains and a frayed lower edge.",
-      "tags": ["o.home"],
-      "params": { "color": "#B7AA8C" }
+      "params": { "color": "#7F97AD", "wear": "cloth" }
     },
     "home.mat.ceramic.white": {
       "description": "Glazed white ceramic of sanitary ware, glossy and clean.",
       "tags": ["o.home"],
-      "params": { "color": "#EEEDE8" }
-    },
-    "home.mat.ceramic.white.worn": {
-      "description": "Old white ceramic: limescale streaks, dull patches, a few hairline cracks.",
-      "tags": ["o.home"],
-      "params": { "color": "#D9D4C4" }
-    },
-    "home.mat.ceramic.white.broken": {
-      "description": "White ceramic with long dark cracks, chips and brown stains.",
-      "tags": ["o.home"],
-      "params": { "color": "#C6BDA6" }
+      "params": { "color": "#EEEDE8", "wear": "ceramic" }
     },
     "home.mat.enamel.white": {
       "description": "White enamel of a bathtub, smooth and glossy.",
       "tags": ["o.home"],
-      "params": { "color": "#F0EFEA" }
-    },
-    "home.mat.enamel.white.worn": {
-      "description": "Bathtub enamel worn dull, with a yellowish waterline.",
-      "tags": ["o.home"],
-      "params": { "color": "#DDD6C2" }
-    },
-    "home.mat.enamel.white.broken": {
-      "description": "Bathtub enamel chipped down to rusty iron in places, with rust streaks.",
-      "tags": ["o.home"],
-      "params": { "color": "#C4AF90" }
+      "params": { "color": "#F0EFEA", "wear": "metal_paint" }
     },
     "home.mat.iron.painted": {
       "description": "Cast iron painted dark green, thick paint with small runs.",
       "tags": ["o.home"],
-      "params": { "color": "#4F5B4C" }
+      "params": { "color": "#4F5B4C", "wear": "metal_paint" }
     },
     "home.mat.chrome": {
       "description": "Chromed metal of taps, rails and profiles, slightly spotted with water.",
       "tags": ["o.home"],
-      "params": { "color": "#C9CDD0" }
+      "params": { "color": "#C9CDD0", "wear": "metal" }
     },
     "home.mat.plastic.white": {
       "description": "White plastic of household things, satin.",
       "tags": ["o.home"],
-      "params": { "color": "#E9E8E3" }
-    },
-    "home.mat.plastic.white.worn": {
-      "description": "White plastic gone yellow, scratched, dirt in the edges.",
-      "tags": ["o.home"],
-      "params": { "color": "#D3CAB0" }
+      "params": { "color": "#E9E8E3", "wear": "plastic" }
     },
     "home.mat.furniture.white": {
       "description": "Smooth white boards of simple furniture.",
       "tags": ["o.home"],
-      "params": { "color": "#E8E6DF" }
-    },
-    "home.mat.furniture.white.worn": {
-      "description": "White boards with swollen edges, scratches and water stains.",
-      "tags": ["o.home"],
-      "params": { "color": "#CFC8B8" }
+      "params": { "color": "#E8E6DF", "wear": "wood_paint" }
     },
     "home.mat.furniture.brown": {
-      "description": "Brown wood veneer of old furniture, half glossy.",
+      "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",
       "tags": ["o.home"],
-      "params": { "color": "#6E4A2E" }
+      "params": { "color": "#6E4A2E", "wear": "wood_paint" }
     },
     "home.mat.glass.shower": {
       "description": "Lightly frosted shower glass, mostly transparent.",
       "tags": ["o.home"],
       "params": { "color": "#C7DDE0" }
     },
-    "home.mat.glass.shower.dirty": {
-      "description": "Shower glass covered with limescale, half transparent.",
-      "tags": ["o.home"],
-      "params": { "color": "#BCC5BC" }
-    },
     "home.mat.curtain.shower": {
       "description": "White shower curtain with thin pale blue stripes, half transparent.",
       "tags": ["o.home"],
-      "params": { "color": "#D9E4E8" }
-    },
-    "home.mat.curtain.shower.worn": {
-      "description": "Shower curtain with yellowed folds and mould along its lower edge.",
-      "tags": ["o.home"],
-      "params": { "color": "#C3BFA5" }
-    },
-    "home.mat.curtain.shower.torn": {
-      "description": "Mouldy shower curtain torn off some of its rings.",
-      "tags": ["o.home"],
-      "params": { "color": "#A9A48B" }
+      "params": { "color": "#D9E4E8", "wear": "plastic" }
     },
     "home.mat.mirror": {
       "description": "Clean mirror; reflects, or a light grey-blue gradient where reflections are too costly.",
       "tags": ["o.home"],
-      "params": { "color": "#B9C6CC" }
-    },
-    "home.mat.mirror.worn": {
-      "description": "Mirror with dark spots along its edges.",
-      "tags": ["o.home"],
-      "params": { "color": "#A3ABAB" }
-    },
-    "home.mat.mirror.broken": {
-      "description": "Mirror cracked from one corner.",
-      "tags": ["o.home"],
-      "params": { "color": "#8E989B" }
+      "params": { "color": "#B9C6CC", "wear": "mirror" }
     },
     "home.mat.glass.lamp": {
       "description": "Milk glass of lamps, evenly white; glows when the lamp is on.",
       "tags": ["o.home"],
       "params": { "color": "#FFF3DC" }
     },
-    "home.mat.glass.lamp.dirty": {
-      "description": "Milk glass of lamps with dust and dead flies inside.",
-      "tags": ["o.home"],
-      "params": { "color": "#D8C9A0" }
-    },
     "home.mat.radiator.paint": {
       "description": "Off-white radiator paint, half glossy.",
       "tags": ["o.home"],
-      "params": { "color": "#E3DFD2" }
-    },
-    "home.mat.radiator.paint.worn": {
-      "description": "Yellowed radiator paint flaking off rusty metal.",
-      "tags": ["o.home"],
-      "params": { "color": "#BFA988" }
+      "params": { "color": "#E3DFD2", "wear": "metal_paint" }
     },
     "home.mat.wicker": {
-      "description": "Light brown wicker, woven.",
+      "description": "Light brown wicker, woven of thin round strands.",
       "tags": ["o.home"],
       "params": { "color": "#B08D5B" }
-    },
-    "home.mat.wicker.worn": {
-      "description": "Darkened wicker with broken strands.",
-      "tags": ["o.home"],
-      "params": { "color": "#86694A" }
     },
     "home.mat.paper.white": {
       "description": "Soft white paper.",
@@ -726,9 +576,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/frame",
       "fits": { "openings": { "Doorway": ["Wall"] } },
@@ -753,9 +601,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/frame",
       "fits": { "openings": { "Doorway": ["Wall"] } },
@@ -780,9 +626,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/frame",
       "depth": 0.02
@@ -795,9 +639,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ]
     },
     "home.door.interior.leaf": {
@@ -808,9 +650,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf",
       "depth": 0.04
@@ -823,9 +663,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf_mirrored",
       "depth": 0.04
@@ -841,9 +679,7 @@
       ],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf_bathroom",
       "depth": 0.04
@@ -859,9 +695,7 @@
       ],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/leaf_bathroom_mirrored",
       "depth": 0.04
@@ -909,9 +743,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/frame",
       "fits": { "openings": { "Doorway": ["Wall"] } },
@@ -936,9 +768,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.door.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.door.white.broken" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
       ],
       "model": "doors/home/frame",
       "fits": { "openings": { "Doorway": ["Wall"] } },
@@ -958,13 +788,11 @@
     },
     "home.window.1x2": {
       "kind": "Opening",
-      "description": "Narrow window with one casement: a frame around a single high pane, with a small handle on the inside.",
+      "description": "Fixed frame of a narrow window with one casement: a plain frame around it. Casement, handle and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/narrow",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -973,18 +801,41 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }],
+      "components": [
+        { "asset": "home.window.1x2.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.1x2.handle", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.1x2.sill", "place": "Through" }
+      ],
       "parts": { "left": "home.window.1x2.left", "middle": "home.window.1x2.middle", "right": "home.window.1x2.right" }
+    },
+    "home.window.1x2.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the narrow window, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.7, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow_casement",
+      "depth": 0.035
+    },
+    "home.window.1x2.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.6625, -0.045, 0.6], "max": [0.6875, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/narrow_handle",
+      "depth": 0.045
     },
     "home.window.1x2.left": {
       "kind": "Opening",
-      "description": "End of a row of joined windows, at its -X side: like the narrow window, but without a frame at its +X side, where the pane reaches the edge.",
+      "description": "End of a row of joined windows, at its -X side: like the frame of the narrow window, but without a frame at its +X side, where the fixed pane reaches the edge.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/narrow_left",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -993,7 +844,7 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
     },
     "home.window.1x2.middle": {
       "kind": "Opening",
@@ -1001,9 +852,7 @@
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/narrow_middle",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1012,7 +861,7 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Through" }]
     },
     "home.window.1x2.right": {
       "kind": "Opening",
@@ -1020,9 +869,7 @@
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/narrow_right",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1031,45 +878,39 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.1x2.sill", "place": "Back" }]
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
     },
     "home.window.1x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [0.84, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [0.84, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
       ],
-      "model": "windows/home/sill_narrow",
-      "depth": 0.12
+      "model": "windows/home/sill_narrow"
     },
     "home.window.1x2.middle.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [1.0, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [1.0, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
       ],
-      "model": "windows/home/sill_middle",
-      "depth": 0.12
+      "model": "windows/home/sill_middle"
     },
     "home.window.2x2": {
       "kind": "Opening",
-      "description": "Large window of a living room with two casements side by side and an upright post between them.",
+      "description": "Fixed frame of a large window of a living room with two casements side by side: a plain frame with an upright post, 6 cm wide, in the middle. Casements, handles and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.large", "f.living", "f.dining"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/large",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1078,31 +919,75 @@
       "frameProtrusion": 0.02,
       "depth": 0.07,
       "place": "Middle",
-      "components": [{ "asset": "home.window.2x2.sill", "place": "Back" }]
+      "components": [
+        { "asset": "home.window.2x2.casement.left", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.2x2.handle.left", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.2x2.casement.right", "place": "Middle", "anchor": [1, 0], "moves": true },
+        { "asset": "home.window.2x2.handle.right", "place": "Middle", "anchor": [1, 0], "moves": true },
+        { "asset": "home.window.2x2.sill", "place": "Through" }
+      ]
+    },
+    "home.window.2x2.casement.left": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its -X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.72, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/large_casement_left",
+      "depth": 0.035
+    },
+    "home.window.2x2.handle.left": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.6825, -0.045, 0.6], "max": [0.7075, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/large_handle_left",
+      "depth": 0.045
+    },
+    "home.window.2x2.casement.right": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its +X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its +X side. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [-0.72, 0, 0], "max": [0, 0.035, 1.4] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/large_casement_right",
+      "depth": 0.035
+    },
+    "home.window.2x2.handle.right": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [-0.7075, -0.045, 0.6], "max": [-0.6825, 0, 0.72] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/large_handle_right",
+      "depth": 0.045
     },
     "home.window.2x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge.",
+      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0, -0.1, 0], "max": [1.7, 0.02, 0.03] },
+      "box": { "min": [0, -0.54, 0], "max": [1.7, 0, 0.03] },
+      "stretch": "Y",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.sill.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.sill.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
       ],
-      "model": "windows/home/sill_large",
-      "depth": 0.12
+      "model": "windows/home/sill_large"
     },
     "home.window.small": {
       "kind": "Opening",
-      "description": "Small square window for places where no larger one fits: one pane of frosted glass that tilts.",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement with frosted glass tilts. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.small"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/small",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1110,17 +995,40 @@
       "frame": { "minU": 0.08, "minV": 0.08, "maxU": 0.08, "maxV": 0.08 },
       "frameProtrusion": 0.02,
       "depth": 0.07,
-      "place": "Middle"
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.small.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.small.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+      ]
+    },
+    "home.window.small.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the small window, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf", "g.tilt"],
+      "box": { "min": [0, 0, 0], "max": [0.6, 0.035, 0.6] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/small_casement",
+      "depth": 0.035
+    },
+    "home.window.small.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.24, -0.045, 0.5625], "max": [0.36, 0, 0.5875] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/small_handle",
+      "depth": 0.045
     },
     "home.window.high": {
       "kind": "Opening",
-      "description": "Low, wide window of a bathroom, right under the ceiling: one long pane of frosted glass that tilts.",
+      "description": "Fixed frame of a low, wide window of a bathroom, right under the ceiling. Its one long casement with frosted glass tilts. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.high", "f.bathroom"],
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } },
-        { "tags": ["w.worn"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.dirty" } },
-        { "tags": ["w.broken"], "materials": { "frame": "home.mat.window.white.worn", "glass": "home.mat.glass.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/high",
       "fits": { "openings": { "Window": ["Wall"] } },
@@ -1128,7 +1036,32 @@
       "frame": { "minU": 0.06, "minV": 0.06, "maxU": 0.06, "maxV": 0.06 },
       "frameProtrusion": 0.02,
       "depth": 0.07,
-      "place": "Middle"
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.high.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.high.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+      ]
+    },
+    "home.window.high.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the window under the ceiling, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf", "g.tilt"],
+      "box": { "min": [0, 0, 0], "max": [1.2, 0.035, 0.35] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/high_casement",
+      "depth": 0.035
+    },
+    "home.window.high.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.54, -0.045, 0.3125], "max": [0.66, 0, 0.3375] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "windows/home/high_handle",
+      "depth": 0.045
     },
     "home.dress.curtains": {
       "kind": "Dressing",
@@ -1141,9 +1074,7 @@
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.cloth.green" } },
         { "tags": ["c.modern"], "materials": { "body": "home.mat.cloth.grey" } },
         { "tags": ["c.soviet"], "materials": { "body": "home.mat.cloth.patterned" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.cloth.net" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.cloth.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.cloth.torn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.cloth.net" } }
       ],
       "model": "props/home/curtains",
       "fits": { "dresses": ["Window"] }
@@ -1156,8 +1087,7 @@
       "stretch": "X, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.blind.white" }],
       "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.blind.wood" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.blind.worn" } }
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.blind.wood" } }
       ],
       "model": "props/home/blinds",
       "fits": { "dresses": ["Window"] }
@@ -1170,8 +1100,7 @@
       "stretch": "X, Z",
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.roller.beige" }],
       "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.roller.blue" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.roller.worn" } }
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.roller.blue" } }
       ],
       "model": "props/home/rollerblind",
       "fits": { "dresses": ["Window"] }
@@ -1184,10 +1113,6 @@
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] },
       "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/toilet",
       "occupancy": "Body",
       "mount": "Floor",
@@ -1200,10 +1125,6 @@
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/toilet_highcistern",
       "occupancy": "Body",
       "mount": "Floor",
@@ -1222,10 +1143,6 @@
         { "slot": "box", "from": "Fixed", "material": "home.mat.furniture.white" },
         { "slot": "plate", "from": "Fixed", "material": "home.mat.chrome" }
       ],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn", "box": "home.mat.furniture.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken", "box": "home.mat.furniture.white.worn" } }
-      ],
       "model": "props/home/toilet_enclosed",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1] }],
@@ -1240,10 +1157,6 @@
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/sink",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
@@ -1258,10 +1171,6 @@
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/sink_cabinet",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
@@ -1276,10 +1185,6 @@
       "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] },
       "mapCollisions": [{ "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] }, { "min": [-0.18, 0.15, 1], "max": [0.18, 0.55, 1.8], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/handbasin",
       "occupancy": "Body",
       "mount": "Floor",
@@ -1293,10 +1198,6 @@
       "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
       "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "home.mat.chrome" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.enamel.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.enamel.white.broken" } }
-      ],
       "model": "props/home/tub",
       "occupancy": "Body",
       "mount": "Floor",
@@ -1309,10 +1210,6 @@
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 0.12] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.ceramic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.ceramic.white.broken" } }
-      ],
       "model": "props/home/shower_tray",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
@@ -1325,10 +1222,6 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
-        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.broken" } }
-      ],
       "model": "props/home/shower_screen",
       "occupancy": "Body",
       "restFaces": "Bottom",
@@ -1340,10 +1233,6 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "curtain": "home.mat.curtain.shower.worn" } },
-        { "tags": ["w.broken"], "materials": { "curtain": "home.mat.curtain.shower.torn" } }
-      ],
       "model": "props/home/shower_curtain",
       "occupancy": "Body",
       "restFaces": "Bottom",
@@ -1356,10 +1245,6 @@
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.shower.dirty" } },
-        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.broken" } }
-      ],
       "model": "props/home/shower_cabin",
       "occupancy": "Body",
       "mount": "Floor",
@@ -1372,10 +1257,6 @@
       "tags": ["o.home", "t.appliance", "t.washingmachine"],
       "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.85] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.plastic.white.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.plastic.white.worn", "glass": "home.mat.glass.broken" } }
-      ],
       "model": "props/home/washingmachine",
       "occupancy": "Body",
       "surfaces": [{ "min": [-0.3, -0.3, 0.85], "max": [0.3, 0.3, 0.85] }],
@@ -1391,8 +1272,7 @@
       "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] }, { "min": [-0.2, -0.15, 0.55], "max": [0.2, 0.15, 0.9], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
       "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.wicker.worn" } }
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.plastic.white" } }
       ],
       "model": "props/home/laundrybasket",
       "occupancy": "Body",
@@ -1407,9 +1287,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "towel", "from": "Fixed", "material": "home.mat.cloth.beige" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "towel": "home.mat.cloth.grey" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.radiator.paint" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn", "towel": "home.mat.cloth.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn", "towel": "home.mat.cloth.torn" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.radiator.paint" } }
       ],
       "model": "props/home/towelrail",
       "occupancy": "Surface",
@@ -1423,10 +1301,6 @@
       "box": { "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] },
       "mapCollisions": [{ "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] }, { "min": [-0.225, 0.08, -0.75], "max": [0.225, 0.3, 0.75], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
-      ],
       "model": "props/home/radiator_bath",
       "occupancy": "Surface",
       "mount": "Wall"
@@ -1438,10 +1312,6 @@
       "box": { "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] },
       "mapCollisions": [{ "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] }, { "min": [-0.2, 0.01, -0.3], "max": [0.2, 0.3, 0.3], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
-      ],
       "model": "props/home/mirror",
       "occupancy": "Surface",
       "mount": "Wall"
@@ -1453,10 +1323,6 @@
       "box": { "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] },
       "mapCollisions": [{ "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] }, { "min": [-0.15, 0.01, -0.25], "max": [0.15, 0.3, 0.25], "clear": true }],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
-      ],
       "model": "props/home/mirror_narrow",
       "occupancy": "Surface",
       "mount": "Wall"
@@ -1469,9 +1335,7 @@
       "box": { "min": [-0.9, 0, -0.9], "max": [0.9, 0.04, 0.9] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.mirror" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }],
       "variants": [
-        { "tags": ["c.old"], "materials": { "frame": "home.mat.furniture.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.mirror.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.mirror.broken" } }
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.furniture.brown" } }
       ],
       "model": "props/home/mirror_large",
       "occupancy": "Surface",
@@ -1485,8 +1349,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
       ],
       "model": "props/home/wallcabinet",
       "occupancy": "Body",
@@ -1500,8 +1363,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
       ],
       "model": "props/home/wallshelf_narrow",
       "occupancy": "Body",
@@ -1516,8 +1378,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.furniture.white.worn" } }
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
       ],
       "model": "props/home/wallshelf",
       "occupancy": "Body",
@@ -1530,9 +1391,6 @@
       "tags": ["o.home", "t.small", "t.paperholder"],
       "box": { "min": [-0.07, 0, -0.07], "max": [0.07, 0.12, 0.07] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } }
-      ],
       "model": "props/home/paperholder",
       "occupancy": "Surface",
       "mount": "Wall"
@@ -1546,8 +1404,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
       ],
       "model": "props/home/bathmat",
       "occupancy": "Surface",
@@ -1562,8 +1419,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
       ],
       "model": "props/home/bathmat_round",
       "occupancy": "Surface",
@@ -1578,8 +1434,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
       ],
       "model": "props/home/toiletmat",
       "occupancy": "Surface",
@@ -1594,8 +1449,7 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
       "variants": [
         { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } },
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.terry.worn" } }
+        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
       ],
       "model": "props/home/toiletmat_narrow",
       "occupancy": "Surface",
@@ -1607,10 +1461,6 @@
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling"],
       "box": { "min": [-0.17, -0.17, -0.09], "max": [0.17, 0.17, 0] },
       "materialSlots": [{ "slot": "base", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
-        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
-      ],
       "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.0, "range": 4.5, "offset": [0, 0, -0.12] },
       "model": "props/home/lamp_flush",
       "occupancy": "Surface",
@@ -1623,10 +1473,6 @@
       "tags": ["o.home", "t.lamp", "t.lamp.spot", "c.modern"],
       "box": { "min": [-0.045, -0.045, -0.02], "max": [0.045, 0.045, 0] },
       "materialSlots": [{ "slot": "ring", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
-        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
-      ],
       "light": { "kind": "Spot", "color": "#FFE9C8", "intensity": 0.35, "range": 4, "offset": [0, 0, -0.03], "direction": [0, 0, -1], "angle": 100 },
       "model": "props/home/lamp_halogen",
       "occupancy": "Surface",
@@ -1639,9 +1485,7 @@
       "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
       "materialSlots": [{ "slot": "shade", "from": "Fixed", "material": "home.mat.cloth.beige" }, { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" }],
       "variants": [
-        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.cloth.patterned" } },
-        { "tags": ["w.worn"], "materials": { "shade": "home.mat.cloth.worn" } },
-        { "tags": ["w.broken"], "materials": { "shade": "home.mat.cloth.torn" } }
+        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.cloth.patterned" } }
       ],
       "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5] },
       "model": "props/home/lamp_pendant",
@@ -1654,10 +1498,6 @@
       "tags": ["o.home", "t.lamp", "t.lamp.wall"],
       "box": { "min": [-0.09, 0, -0.12], "max": [0.09, 0.2, 0.12] },
       "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "glass": "home.mat.glass.lamp.dirty" } },
-        { "tags": ["w.broken"], "materials": { "glass": "home.mat.glass.lamp.dirty" } }
-      ],
       "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 0.6, "range": 3.5, "offset": [0, 0.14, 0.02] },
       "model": "props/home/lamp_wall",
       "occupancy": "Surface",
@@ -1669,10 +1509,6 @@
       "tags": ["o.home", "t.radiator", "c.modern"],
       "box": { "min": [-0.4, 0, -0.3], "max": [0.4, 0.1, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
-      ],
       "model": "props/home/radiator_panel",
       "occupancy": "Surface",
       "mount": "Wall"
@@ -1683,10 +1519,6 @@
       "tags": ["o.home", "t.radiator", "c.soviet", "c.old"],
       "box": { "min": [-0.35, 0, -0.3], "max": [0.35, 0.16, 0.3] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
-      "variants": [
-        { "tags": ["w.worn"], "materials": { "body": "home.mat.radiator.paint.worn" } },
-        { "tags": ["w.broken"], "materials": { "body": "home.mat.radiator.paint.worn" } }
-      ],
       "model": "props/home/radiator_ribbed",
       "occupancy": "Surface",
       "mount": "Wall"

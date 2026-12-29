@@ -158,8 +158,9 @@ public sealed class HomeRoomsTests
     // Assert: The ends of a row, each with its sill and curtains, and the windows chosen by name.
     AssertHas(RowMin, "home.window.1x2.right", "home.window.1x2.sill", "home.dress.curtains");
     AssertHas(RowMax, "home.window.1x2.left", "home.window.1x2.sill", "home.dress.curtains");
-    AssertHas(LargeWindow, "home.window.2x2", "home.window.2x2.sill", "home.dress.blinds");
-    AssertHas(HighWindow, "home.window.high");
+    AssertHas(LargeWindow, "home.window.2x2", "home.window.2x2.sill", "home.window.2x2.casement.left", "home.window.2x2.handle.left",
+      "home.window.2x2.casement.right", "home.window.2x2.handle.right", "home.dress.blinds");
+    AssertHas(HighWindow, "home.window.high", "home.window.high.casement", "home.window.high.handle");
   }
 
   [Fact]

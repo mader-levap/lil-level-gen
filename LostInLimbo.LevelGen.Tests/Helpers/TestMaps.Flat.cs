@@ -42,6 +42,7 @@ internal static partial class TestMaps
     {
       var world = new LilWorld { Meta = new LilWorldMeta { Catalog = DebugThemeCatalog.Shared }, Graph = GraphFixtures.Locked() };
       world.Map.Degeneration = 50f;
+      world.Map.Wear = 0.5f;
       var editor = new LevelMapEditor(world.Map, 1);
       var space = editor.AddSpace();
       var wall = new LilFace(editor.AddBoundaryType(
@@ -53,7 +54,7 @@ internal static partial class TestMaps
       editor.SetFacades(Building, [new LilFacade { Rect = new LilFaceRect(EnDimension.Y, 0, 0, 0, 8, 2), Front = EnFaceSide.A, Bays = [3, 3, 2] }]);
       editor.AddArea(new LilAreaSpec
       {
-        SpaceId = space, ParentId = Building, GraphNodeIds = [Id(1), Id(2)], PoiIds = [Id(GraphFixtures.Start), Id(GraphFixtures.Key)], Degeneration = 20f,
+        SpaceId = space, ParentId = Building, GraphNodeIds = [Id(1), Id(2)], PoiIds = [Id(GraphFixtures.Start), Id(GraphFixtures.Key)], Degeneration = 20f, Wear = 0.75f,
         Tags = ["s.unit", "f.flat"],
       });
       Add(Unit, EnAreaRole.Normal, [Id(1)], [Id(GraphFixtures.Start)]);

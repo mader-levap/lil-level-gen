@@ -238,6 +238,38 @@ public sealed class LevelMapQueriesTests
     Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveDegeneration(map, 3));
   }
 
+  [Fact]
+  public void ResolveWear_ComesFromTheNearestAreaSettingIt_ElseFromTheMap()
+  {
+    // Arrange: A worn building; a wing with its own wear and a degeneration, a room in it, and a new cellar in that room.
+    var map = Tree(
+      new LilMapArea(),
+      new LilMapArea { ParentId = 1, Wear = 0.4f, Degeneration = 7f },
+      new LilMapArea { ParentId = 2 },
+      new LilMapArea { ParentId = 3, Wear = 0f },
+      new LilMapArea { ParentId = 1, Degeneration = 9f });
+    map.Wear = 0.15f;
+
+    // Act: Resolve every area.
+    var resolved = Enumerable.Range(1, 5).Select(id => LevelMapQueries.ResolveWear(map, id));
+
+    // Assert: The wing's reaches its room, 0 counts as set, the rest has the map's; degeneration plays no part.
+    Assert.Equal([0.15f, 0.4f, 0.4f, 0f, 0.15f], resolved);
+  }
+
+  [Fact]
+  public void ResolveWear_BadIdOrTree_Throws()
+  {
+    // Arrange: Two areas that are each other's parent, and one with a parent that doesn't exist.
+    var map = Tree(new LilMapArea { ParentId = 2 }, new LilMapArea { ParentId = 1 }, new LilMapArea { ParentId = 9 });
+
+    // Act/Assert: Bad arguments, then the cycle and the missing parent.
+    Assert.Throws<ArgumentNullException>(() => LevelMapQueries.ResolveWear(null!, 1));
+    Assert.Throws<ArgumentOutOfRangeException>(() => LevelMapQueries.ResolveWear(map, 0));
+    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveWear(map, 1));
+    Assert.Throws<InvalidOperationException>(() => LevelMapQueries.ResolveWear(map, 3));
+  }
+
   #endregion
 
   #region Movement and sight

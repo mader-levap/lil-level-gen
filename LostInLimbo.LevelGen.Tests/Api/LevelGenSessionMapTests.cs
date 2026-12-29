@@ -417,22 +417,23 @@ public sealed class LevelGenSessionMapTests
     }
 
     [Fact]
-    public void Restore_AfterTheConfigWasEdited_KeepsTheDegenerationOfTheMap()
+    public void Restore_AfterTheConfigWasEdited_KeepsDegenerationAndWearOfTheMap()
     {
-      // Arrange: A world with a started map and a degeneration; its config is then edited.
+      // Arrange: A world with a started map, a degeneration and wear; its config is then edited.
       var config = PlaceholderConfig(Seeds[0]);
-      config = config with { General = config.General with { Degeneration = 30f } };
+      config = config with { General = config.General with { Degeneration = 30f, Wear = 0.3f } };
       var world = StepTo(1, config, null).World()!;
       for (var stops = 2; world.Map.Areas.Count == 0; stops++) world = StepTo(stops, config, null).World()!;
       Assert.True(world.Phase != EnPhase.Completed, "The run finished before the map could be restored.");
-      world.Meta.Config = config with { General = config.General with { Degeneration = 90f } };
+      world.Meta.Config = config with { General = config.General with { Degeneration = 90f, Wear = 0.9f } };
 
       // Act: Continue it.
       var session = new LevelGenSession();
       Assert.True(session.Restore(world), "The restore was refused.");
 
-      // Assert: The level keeps the value it was started with.
-      Assert.Equal(30f, Finish(session, EnRunKind.All).Map.Degeneration);
+      // Assert: The level keeps the values it was started with.
+      var map = Finish(session, EnRunKind.All).Map;
+      Assert.Equal((30f, 0.3f), (map.Degeneration, map.Wear));
     }
 
     [Fact]

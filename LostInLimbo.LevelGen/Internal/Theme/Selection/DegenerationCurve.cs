@@ -17,13 +17,22 @@ internal static class DegenerationCurve
   /// <param name="degeneration">Degeneration, in config units; finite and at least 0.</param>
   /// <returns>Progress, 0 to 1.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="degeneration"/> is negative or not finite.</exception>
-  public static double Progress(ThmDegeneration data, float degeneration)
+  public static double Progress(ThmDegeneration data, float degeneration) =>
+    ShareBetween(data.StartDegeneration, data.FullDegeneration, degeneration);
+
+  /// <summary>How far degeneration has got between two bounds: 0 up to the first, 1 from the second on, linear between them.</summary>
+  /// <param name="start">Where it starts; below <paramref name="full"/>.</param>
+  /// <param name="full">Where it is complete.</param>
+  /// <param name="degeneration">Degeneration, in config units; finite and at least 0.</param>
+  /// <returns>Progress, 0 to 1.</returns>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="degeneration"/> is negative or not finite.</exception>
+  public static double ShareBetween(float start, float full, float degeneration)
   {
     if (!(degeneration >= 0f) || float.IsInfinity(degeneration))
       throw new ArgumentOutOfRangeException(nameof(degeneration), degeneration, "Degeneration must be finite and at least 0.");
-    if (degeneration <= data.StartDegeneration) return 0;
-    if (degeneration >= data.FullDegeneration) return 1;
-    return ((double)degeneration - data.StartDegeneration) / ((double)data.FullDegeneration - data.StartDegeneration);
+    if (degeneration <= start) return 0;
+    if (degeneration >= full) return 1;
+    return ((double)degeneration - start) / ((double)full - start);
   }
 
   /// <summary>A theme preference: the whole factor at progress 0, exactly 1 at progress 1.</summary>

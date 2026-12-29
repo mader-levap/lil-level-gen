@@ -49,7 +49,7 @@ public sealed class CatalogSerializationTests
 
       // Assert: Plain values are there even at their defaults; the null context and the empty lists are not.
       Assert.Equal(
-        ["catalogVersion", "startDegeneration", "fullDegeneration", "componentMismatch"],
+        ["catalogVersion", "startDegeneration", "fullDegeneration", "componentMismatch", "startCorruption", "fullCorruption"],
         document.RootElement.EnumerateObject().Select(property => property.Name));
     }
 

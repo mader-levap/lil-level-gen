@@ -15,7 +15,7 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// </summary>
 /// <remarks>
 /// Helpers that follow references inside the map (<see cref="BlocksMovement"/>, <see cref="BlocksSight"/>,
-/// <see cref="ResolveTheme"/>, <see cref="ResolveDegeneration"/>) expect sound references; on a broken map they throw
+/// <see cref="ResolveTheme"/>, <see cref="ResolveDegeneration"/>, <see cref="ResolveWear"/>) expect sound references; on a broken map they throw
 /// <see cref="InvalidOperationException"/> rather than guess. Run the map validator to find out why.
 /// </remarks>
 public static class LevelMapQueries
@@ -248,7 +248,29 @@ public static class LevelMapQueries
   /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="areaId"/> names no area.</exception>
   /// <exception cref="InvalidOperationException">A parent id is out of range or the parents form a cycle.</exception>
-  public static float ResolveDegeneration(LilMap map, int areaId)
+  public static float ResolveDegeneration(LilMap map, int areaId) => ResolveInherited(map, areaId, area => area.Degeneration) ?? map.Degeneration;
+
+  /// <summary>
+  /// Resolve how worn an area looks: the wear of the nearest area, itself included, up the tree that sets one, otherwise the map's
+  /// (<see cref="LilMap.Wear"/>). It never changes once areas own cells, so it may be cached per area.
+  /// </summary>
+  /// <param name="map">The map.</param>
+  /// <param name="areaId">Id of the area (removed areas resolve too).</param>
+  /// <returns>The wear, 0 to 1 on a valid map.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="areaId"/> names no area.</exception>
+  /// <exception cref="InvalidOperationException">A parent id is out of range or the parents form a cycle.</exception>
+  public static float ResolveWear(LilMap map, int areaId) => ResolveInherited(map, areaId, area => area.Wear) ?? map.Wear;
+
+  /// <summary>Find the value of the nearest area, itself included, up the tree that sets one.</summary>
+  /// <param name="map">The map.</param>
+  /// <param name="areaId">Id of the area.</param>
+  /// <param name="valueOf">Gives an area's own value; null when it sets none.</param>
+  /// <returns>The value; null when no area up the tree sets one.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="map"/> is null.</exception>
+  /// <exception cref="ArgumentOutOfRangeException"><paramref name="areaId"/> names no area.</exception>
+  /// <exception cref="InvalidOperationException">A parent id is out of range or the parents form a cycle.</exception>
+  private static float? ResolveInherited(LilMap map, int areaId, Func<LilMapArea, float?> valueOf)
   {
     if (map == null) throw new ArgumentNullException(nameof(map));
     if (areaId < 1 || areaId > map.Areas.Count)
@@ -262,10 +284,10 @@ public static class LevelMapQueries
       if (id < 1 || id > map.Areas.Count)
         throw new InvalidOperationException(Invariant($"Area {areaId} has an ancestor with out-of-range id {id}."));
       var area = map.Areas[id - 1];
-      if (area.Degeneration is { } degeneration) return degeneration;
+      if (valueOf(area) is { } value) return value;
       id = area.ParentId;
     }
-    return map.Degeneration;
+    return null;
   }
 
   #endregion

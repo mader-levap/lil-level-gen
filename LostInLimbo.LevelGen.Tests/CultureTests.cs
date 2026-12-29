@@ -65,6 +65,8 @@ public sealed class CultureTests
     ["infinite rotation"] = map => map.Entities[0].Rotation = new Quaternion(float.PositiveInfinity, -0.5f, 0f, 0f),
     ["piece scale"] = map => map.Pieces[0].Scale = new Vector3(-0.5f, 1f, 1f),
     ["map degeneration"] = map => map.Degeneration = -0.5f,
+    ["map wear"] = map => map.Wear = -0.5f,
+    ["area wear"] = map => map.Areas[1].Wear = 1.5f,
     ["feature inner box"] = map => map.Features.First(feature => !feature.Removed).InnerMin = new Vector3(-0.5f, 0f, 0f),
     ["area bounds"] = map => map.Areas[1].Bounds = new LilBox(new LilPoint(-30, -30, 0), new LilPoint(1, 1, 1)),
     ["anchor"] = map => map.Entities[0].Anchor = new LilPoint(-30, -30, -1),

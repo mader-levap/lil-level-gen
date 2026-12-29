@@ -90,4 +90,11 @@ public sealed record LilMapArea : IMapObject
   /// <see cref="Api.Map.LevelMapQueries.ResolveDegeneration"/>.
   /// </summary>
   public float? Degeneration { get; set; }
+
+  /// <summary>
+  /// How worn the area and everything under it looks, 0 (new) to 1, replacing the inherited value; <see langword="null"/> =
+  /// inherit. Written only when the area is added. Read effective values through
+  /// <see cref="Api.Map.LevelMapQueries.ResolveWear"/>.
+  /// </summary>
+  public float? Wear { get; set; }
 }

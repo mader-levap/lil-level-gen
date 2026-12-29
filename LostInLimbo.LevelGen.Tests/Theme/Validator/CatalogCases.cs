@@ -382,6 +382,12 @@ internal static class CatalogCases
     new("negative start", CatalogDegenerationCurveInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with { StartDegeneration = -1f }),
     new("endless curve", CatalogDegenerationCurveInvalid, "degeneration",
       parts => parts.Degeneration = parts.Degeneration with { FullDegeneration = float.PositiveInfinity }),
+    new("corruption starts at its end", CatalogDegenerationCurveInvalid, "degeneration",
+      parts => parts.Degeneration = parts.Degeneration with { StartCorruption = 200f }),
+    new("negative start of corruption", CatalogDegenerationCurveInvalid, "degeneration",
+      parts => parts.Degeneration = parts.Degeneration with { StartCorruption = -1f }),
+    new("endless corruption", CatalogDegenerationCurveInvalid, "degeneration",
+      parts => parts.Degeneration = parts.Degeneration with { FullCorruption = float.PositiveInfinity }),
     new("mismatch above 1", CatalogComponentMismatchInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with { ComponentMismatch = 1.5f }),
     new("negative decay factor", CatalogWeightInvalid, "degeneration", parts => parts.Degeneration = parts.Degeneration with
     {

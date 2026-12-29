@@ -76,4 +76,34 @@ public sealed class GeneralResolverTests
         $"Degeneration {config.Degeneration} is outside [{from}, {to}).");
     }
   }
+
+  /// <summary>Tests wear resolution, which follows degeneration in the same stream.</summary>
+  public sealed class WearTests
+  {
+    /// <summary>Wear drawn from an internal seed at a difficulty.</summary>
+    private static float Wear(long propSeed, int difficulty) =>
+      new GeneralResolver(new PropMain { Difficulty = difficulty }, PropData.Default with { Seed = propSeed }).Execute().Wear;
+
+    [Fact]
+    public void Execute_WithFixedPropSeed_MatchesPinnedValue()
+    {
+      // Act/Assert: The value matches the pinned reference, so generated configs stay reproducible.
+      Assert.Equal(0.47216171f, Wear(42, 0));
+    }
+
+    [Theory]
+    [InlineData(0, 0.1f, 0.5f)]
+    [InlineData(10, 0.3f, 0.75f)]
+    [InlineData(PropMain.MaxDifficulty, 0.5f, 1f)]
+    public void Execute_WithDifficulty_FillsItsRange(int difficulty, float from, float to)
+    {
+      // Act: Draw from many seeds.
+      var drawn = Enumerable.Range(0, 500).Select(seed => Wear(seed, difficulty)).ToArray();
+
+      // Assert: All lie in the range of the difficulty and come close to both ends.
+      const float rounding = 1e-6f, near = 0.02f;
+      Assert.True(drawn.Min() >= from - rounding && drawn.Max() <= to + rounding, $"{drawn.Min()} to {drawn.Max()} leaves {from} to {to}.");
+      Assert.True(drawn.Min() < from + near && drawn.Max() > to - near, $"{drawn.Min()} to {drawn.Max()} doesn't fill {from} to {to}.");
+    }
+  }
 }

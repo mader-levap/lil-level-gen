@@ -151,6 +151,7 @@ public static class WorldCopy
       ObjectLinks = source.ObjectLinks.ConvertAll(link => link with { }),
       Pieces = source.Pieces.ConvertAll(piece => piece with { }),
       Degeneration = source.Degeneration,
+      Wear = source.Wear,
       RealizedRevision = source.RealizedRevision,
       Revision = source.Revision,
     };

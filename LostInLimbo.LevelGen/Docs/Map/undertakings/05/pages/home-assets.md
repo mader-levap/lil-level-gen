@@ -13,7 +13,7 @@ Marks in the tables:
 
 Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback F11), so no tag means two things. `storage` used to be both what a thing is and where it belongs; now it is `t.storage` and `f.storage`.
 
-- **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.door.leaf`, `t.window`, `t.small` (a small thing that no other tag of the triangle budget covers).
+- **`t.` what it is:** `t.furniture`, `t.fixture` (built in, plumbed or wired: sinks, toilets, kitchen units, boilers), `t.appliance`, `t.seat`, `t.table`, `t.bed`, `t.storage`, `t.lamp`, `t.decor`, `t.clutter`, `t.tabletop` (small enough to stand on furniture), `t.door`, `t.door.leaf`, `t.window`, `t.window.leaf` *(casements, 2026-12-28)*, `t.small` (a small thing that no other tag of the triangle budget covers).
   - **Roles** *(2026-12-26)*: a sub-builder never names an asset, it asks for a role by tag, and the broad tags above can't tell a sink from a toilet. So every thing that a sub-builder asks for has a tag of its own beside them: `t.toilet`, `t.sink`, `t.tub`, `t.shower`, `t.bidet`, `t.washingmachine`, `t.stove`, `t.fridge`, `t.counter`, `t.wallunit`, `t.hood`, `t.kitchenette` (sink and hotplate in one piece), `t.bed`, `t.nightstand`, `t.wardrobe`, `t.dresser`, `t.sofa`, `t.tv`, `t.tvstand`, `t.shelf`, `t.desk`, `t.chair`, `t.mirror`, `t.radiator`, `t.radiator.bath`, `t.towelrail`, `t.plant`, `t.vase`, `t.picture`, `t.clock`, `t.rug`, `t.doormat`, and for lamps `t.lamp.ceiling`, `t.lamp.spot`, `t.lamp.wall`, `t.lamp.floor`, `t.lamp.table`. The list grows with the builders; a test checks that each role asked for has an asset.
   - **Openings and dressing** *(P1.2)*: `t.door.interior`, `t.door.bathroom`, `t.window.narrow`, `t.window.large`, `t.window.small`, `t.window.high` *(2026-12-27)*, `t.curtains`, `t.blinds` (also the roller blind); `t.door.low` for the doors of low walls *(P4.1)*.
   - **Triangle budget** *(2026-12-28)*: `triangleBudget` in the `meta` of `_assets.json` gives a number to some of these tags. So every asset with a model needs one of them, or a number of its own (`triangles` in its `meta`); a test checks that. A new kind of thing gets a fitting broad tag, such as `t.furniture`, or a new line in `triangleBudget`.
@@ -21,13 +21,14 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 - **`c.` character:** `c.cheap`, `c.luxury`, `c.modern`, `c.soviet`, `c.old`, `c.rustic`, `c.unfinished` (left bare where others lay a floor covering; only `era = soviet` admits it).
 - **`f.` where it belongs:** the same strings as area function tags: `f.hall`, `f.living`, `f.kitchen`, `f.dining`, `f.bedroom`, `f.study`, `f.bathroom`, `f.toilet`, `f.storage`, `f.utility`, `f.boiler`, `f.cellar`, `f.garage`, `f.attic`, `f.balcony`, `f.corridor`, `f.lobby`, `f.landing`, `f.conservatory`. An asset may carry several. The area tag `f.shaft` (an empty elevator shaft) has no assets of its own: it only says that the shaft is circulation.
 - **`m.` modifier:** the same strings as area modifier tags, for things that suit one variety of a room: `m.child` (toys, a child's bed), `m.public` (a block's corridor and lobby), `m.salon`, `m.library`, `m.wine`, `m.master`, `m.guest`, `m.servants`, `m.shared`, `m.gallery`, `m.kitchenette`, `m.studio` (a living room that is also the bedroom), `m.bedsit` (beside `m.studio`: with sink and hotplate too), `m.wardrobe`, `m.bikes`, `m.rubbish`, `m.meters`, `m.workshop`, `m.washing` (the one room of a unit that gets the washing machine).
-- **`w.` condition:** `w.clean`, `w.worn`, `w.broken` (mostly on variants).
+- **`w.` condition:** `w.clean`, `w.worn`, `w.broken`. No material, asset or variant has one since 2026-12-29: everything is described clean, and the editor adds wear, as much as the level's `Wear` says. Kept for assets whose shape is broken; the preferences in `home.json` and `_degeneration.json` have no effect until there are some.
 - **`o.` origin:** `o.home` on every home asset, for the theme's broad include.
 - **`g.` game conventions:**
   - `g.poi.start`, `g.poi.exit`, `g.poi.goal`, `g.poi.optional`, `g.poi.solution`;
   - `g.marker.lock` on the lock dressing, the temporary marker of a locked opening (not a lock family, so not `g.lock.*`);
   - deferred with lock families (05 open question 5): `g.solves.<family>` on a solution asset, `g.lock.<family>` on a door that this family opens, `g.lock.multi` on a door with several locks (`multi` is reserved, never a family name);
   - `g.secret` on disguised openings;
+  - `g.tilt` on a casement that tilts around its lower edge instead of swinging around an upright one *(2026-12-28)*;
   - `g.oneway` on doors that open from one side only;
   - `g.sealed` on closed dressing. Closed doors need no tag: they are ordinary doors that nobody can pass (`EnOpeningPass.None`).
 
@@ -75,7 +76,7 @@ Walls with relief (panelling, stucco) are half panels of their own and come late
 
 `pattern` can only be what the editor app knows. It has nothing for tiles, brick, lino, carpet and terrazzo, so they are drawn plain in their colour for now.
 
-Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, and `shape` = `sphere` for the graph markers.
+Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic` or `metal`; left out where none fits), and `shape` = `sphere` for the graph markers.
 
 By surface role, with home's default first (`Defaults.Finishes`). Variants of each come from tints and wear.
 
@@ -190,9 +191,11 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.boarded`, `.keypad`, `.electric`, `.chained` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | nobody yet (lock families) |
 | `home.door.bolted` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | builder: one-way edges that aren't secret |
 | `home.arch.*` | Front, 0.02 | 0.02 | back face, lining | 0.12 | no | builder: by the width of the slot |
-| `home.window.1x2`, its parts | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | default, `ExteriorWall` |
-| `home.window.2x2` | Middle, 0.07 | 0.02 | sill (Back, 0.12) | 0.3 | no | builder: living rooms |
-| `home.window.high`, `home.window.small`, `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: bathrooms; where nothing larger fits; landings |
+| `home.window.1x2` | Middle, 0.07 | 0.02 | casement 0.035, handle, sill (Through) | 0.3 | no | default, `ExteriorWall` |
+| `home.window.1x2.left`, `.middle`, `.right` | Middle, 0.07 | 0.02 | sill (Through); the pane is fixed | 0.3 | no | joined rows |
+| `home.window.2x2` | Middle, 0.07 | 0.02 | two casements 0.035, two handles, sill (Through) | 0.3 | no | builder: living rooms |
+| `home.window.high`, `home.window.small` | Middle, 0.07 | 0.02 | casement 0.035 that tilts, handle | 0.3 | no | builder: bathrooms; where nothing larger fits |
+| `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: landings |
 | `home.hatch.attic` | Front, 0.02 | 0.02 | back face, lining, leaf 0.03 | 0.25 | no | default, `FloorSlab` |
 | `home.hatch.floor` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.25 | no | builder: ladders and drops between storeys |
 | `home.secret.hatch` | Front, 0.04: the floor and rug on the leaf | 0 | back face, lining, leaf 0.04 | 0.25 | no | secret default, `FloorSlab` |
@@ -202,8 +205,12 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face, lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
 | `home.secret.panel`, `.low`, `.crawl` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
 
-- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
+- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.casement` and `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
 - **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box.
+- **Casements** *(2026-12-28)*: what opens of a window is a `.casement` (tag `t.window.leaf`), hinged like a leaf; `.casement.left` and `.right` for two. Its box is as large as the clear area (less the post between two) and lies in the outer half of the frame, Y 0 to 0.035, because the pivot is in the middle of the wall: reaching further in, it would cut into the frame when it opens inwards. A casement hinged along its lower edge has the tag `g.tilt`. It takes its look from the window's by number, so both have equally many variants. The windows of a joined row don't open.
+- **Glass** *(2026-12-28)*: the material slot `glass` is on whatever holds the pane: the casement, or the window itself where the pane is fixed. Engines draw it as a flat pane, so models leave a hole for it.
+- **Handles of windows** aren't tagged as those of doors: they are only on the inside.
+- **Sills follow the thickness of the wall** *(2026-12-28)*: `Through` with `stretch: "Y"`, box Y −0.54 to 0 in a wall 1 m thick. So a sill starts inside the frame and ends 1 to 2.5 cm in front of the wall's inner surface, whatever the wall. It closes no side of the reveal.
 - **Sides:** a model's front faces +Y, so to somebody looking at the front, −X is on the right. A leaf with its hinge at X = 0 has it on the right as seen from the front, and `.left` of a joined row, at −X, is on the left only as seen from the room.
 - **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`.
 - **Two leaves** need two parts, `.leaf.left` (anchor 0, 0) and `.leaf.right` (anchor 1, 0), because the pivot of a leaf is at its hinge.

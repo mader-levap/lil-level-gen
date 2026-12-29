@@ -67,6 +67,7 @@ public sealed class ConfigLimitsTests
   private static readonly Dictionary<string, FractionLimit> FractionLimits = new()
   {
     ["General.Degeneration"] = new(value => CnfLevelGeneration.Default with { General = CnfGeneral.Default with { Degeneration = value } }),
+    ["General.Wear"] = new(value => CnfLevelGeneration.Default with { General = CnfGeneral.Default with { Wear = value } }, 1f),
     ["Simple.ChokepointChance"] = new(value => Simple(simple => simple with { ChokepointChance = value }), 1f),
     ["Linear.ChanceObstacleBypass"] = new(value => Linear(linear => linear with { ChanceObstacleBypass = value }), 1f),
     ["Linear.ChanceReserveSecretSlots"] = new(value => Linear(linear => linear with { ChanceReserveSecretSlots = value }), 1f),

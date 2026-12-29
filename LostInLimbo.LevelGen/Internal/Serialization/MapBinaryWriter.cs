@@ -24,7 +24,7 @@ namespace LostInLimbo.LevelGen.Internal.Serialization;
 /// rest faces, key, surfaces). Entry 0 is written like any other.</item>
 /// <item>Space headers (removed, bounds).</item>
 /// <item>Areas, openings, features, passages, portals, entities, object links, pieces: fields in declaration order.</item>
-/// <item>Degeneration; revision, then realized revision.</item>
+/// <item>Degeneration, then wear; revision, then realized revision.</item>
 /// <item>Grids, one block per space in list order: geometry chunks (key, then cells and faces), then
 /// owner chunks (key, then owners), then chunk revisions (key, revision). Chunks go in (Z, Y, X) key order;
 /// all-default chunks are skipped, so equal content gives equal bytes whatever the allocation history.</item>
@@ -115,6 +115,7 @@ internal static class MapBinaryWriter
     WriteList(writer, pieces, (itemWriter, piece) => WritePiece(itemWriter, Require(piece, "Map.Pieces item")));
     CheckRevisions(map);
     writer.Write(map.Degeneration);
+    writer.Write(map.Wear);
     writer.Write(map.Revision);
     writer.Write(map.RealizedRevision);
 
@@ -199,6 +200,8 @@ internal static class MapBinaryWriter
     writer.Write(area.Stage);
     WriteFlag(writer, area.Degeneration.HasValue);
     if (area.Degeneration is { } degeneration) writer.Write(degeneration);
+    WriteFlag(writer, area.Wear.HasValue);
+    if (area.Wear is { } wear) writer.Write(wear);
   }
 
   /// <summary>Writes a facade: rect, front, bays.</summary>

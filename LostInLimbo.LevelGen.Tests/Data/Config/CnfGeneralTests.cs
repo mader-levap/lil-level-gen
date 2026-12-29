@@ -34,6 +34,20 @@ public sealed class CnfGeneralTests
     general.Validate();
   }
 
+  [Theory]
+  [InlineData(-0.01f)]
+  [InlineData(1.01f)]
+  [InlineData(float.NaN)]
+  [InlineData(float.PositiveInfinity)]
+  public void Validate_WithWearOutsideValidRange_ThrowsNamingWear(float wear)
+  {
+    // Arrange: General config with a wear that is no share.
+    var general = new CnfGeneral { Wear = wear };
+
+    // Act/Assert: Rejected, naming the property.
+    Assert.Throws<ArgumentOutOfRangeException>("Wear", () => general.Validate());
+  }
+
   [Fact]
   public void Validate_WithDefaultInstance_DoesNotThrow()
   {

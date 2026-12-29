@@ -55,7 +55,7 @@ Several degeneration ideas break Euclidean geometry: room bigger on the inside, 
 - **Owner grid is separate from geometry.** Ownership exists before geometry (a planned area owns its volume while nothing is built), and most geometry consumers don't need it. Both grids share one generic chunked-grid implementation.
 - **Themes inherit by prefix.** (`Theme`, `Subtheme`, `Zone`) on an area: 0 = inherit from the parent. A room usually sets only its zone; a theme switch (castle room in a home flat) sets the theme, which resets subtheme and zone, because they only mean something within their theme. Re-theming a subtree is one write; effective values come from one resolving helper. Tags, builder, role, priority and seed don't inherit.
 - The tree is kept in the final output: the editor needs it for debugging, morphers need it, the game can use it for ambience zones, lighting, local degeneration, monster territories and names ("Flat 3B").
-- **Degeneration inherits down the tree** like the theme: the map holds the level's value, and an area may override it for its subtree. It is part of the saved map, so the game can read an area's value for local effects (`LevelMapQueries.ResolveDegeneration`).
+- **Degeneration inherits down the tree** like the theme: the map holds the level's value, and an area may override it for its subtree. It is part of the saved map, so the game can read an area's value for local effects (`LevelMapQueries.ResolveDegeneration`). `Wear`, how worn the place looks, works the same way (`LevelMapQueries.ResolveWear`).
 
 ### D5. Planned passages are the contract with the graph
 
