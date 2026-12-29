@@ -322,9 +322,14 @@
       "params": { "color": "#A0C8EB", "material": "glass/clear", "opacity": "0.3", "roughness": "0.1" }
     },
     "home.mat.glass.frosted": {
-      "description": "Frosted window glass of a bathroom: whitish and matt, lets light through but nearly hides what is behind it. Perfectly even, so it has no images.",
+      "description": "Frosted window glass of a bathroom: whitish and matt, with a very fine grain. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
       "tags": ["o.home"],
-      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.85", "roughness": "0.6" }
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.7", "roughness": "0.6", "frost": "0.5" }
+    },
+    "home.mat.glass.rippled": {
+      "description": "Patterned privacy glass: clear, slightly greenish, pressed with soft round dimples of about 1 cm that distort what is behind it. Its only image is the pattern (normal).",
+      "tags": ["o.home"],
+      "params": { "color": "#D3E4E0", "material": "glass/rippled", "opacity": "0.4", "roughness": "0.2", "frost": "0.2" }
     },
     "home.mat.sill.white": {
       "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
