@@ -296,6 +296,11 @@
       "tags": ["o.home"],
       "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed", "wear": "metal" }
     },
+    "home.mat.handle.keyhole": {
+      "description": "The dark inside of a keyhole: a plain, matte near-black without images.",
+      "tags": ["o.home"],
+      "params": { "color": "#0E0D0C" }
+    },
     "home.mat.threshold.wood": {
       "description": "Hardwood threshold under a door: plain, varnished, with a fine straight grain.",
       "tags": ["o.home"],
@@ -312,9 +317,14 @@
       "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.glass": {
-      "description": "Clear window glass with a light tint, mostly transparent, clean.",
+      "description": "Clear window glass with a light tint, mostly transparent, clean. Perfectly even, so it has no images.",
       "tags": ["o.home"],
-      "params": { "color": "#A0C8EB" }
+      "params": { "color": "#A0C8EB", "material": "glass/clear", "opacity": "0.3", "roughness": "0.1" }
+    },
+    "home.mat.glass.frosted": {
+      "description": "Frosted window glass of a bathroom: whitish and matt, lets light through but nearly hides what is behind it. Perfectly even, so it has no images.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.85", "roughness": "0.6" }
     },
     "home.mat.sill.white": {
       "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
@@ -644,7 +654,7 @@
     },
     "home.door.interior.leaf": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
@@ -657,7 +667,7 @@
     },
     "home.door.interior.leaf.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
@@ -702,36 +712,42 @@
     },
     "home.door.interior.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.565, -0.09, 0.985], "max": [0.685, 0.06, 1.015] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "box": { "min": [0.565, -0.09, 0.86], "max": [0.69, 0.06, 1.05] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" },
+        { "slot": "keyhole", "from": "Fixed", "material": "home.mat.handle.keyhole" }
+      ],
       "model": "doors/home/handle",
       "depth": 0.15
     },
     "home.door.interior.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [-0.685, -0.09, 0.985], "max": [-0.565, 0.06, 1.015] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "box": { "min": [-0.69, -0.09, 0.86], "max": [-0.565, 0.06, 1.05] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" },
+        { "slot": "keyhole", "from": "Fixed", "material": "home.mat.handle.keyhole" }
+      ],
       "model": "doors/home/handle_mirrored",
       "depth": 0.15
     },
     "home.door.bathroom.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.565, -0.09, 0.905], "max": [0.685, 0.06, 1.015] },
+      "box": { "min": [0.565, -0.09, 0.86], "max": [0.69, 0.06, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom",
       "depth": 0.15
     },
     "home.door.bathroom.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with a small knob for the lock below the lever inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [-0.685, -0.09, 0.905], "max": [-0.565, 0.06, 1.015] },
+      "box": { "min": [-0.69, -0.09, 0.86], "max": [-0.565, 0.06, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom_mirrored",
       "depth": 0.15
@@ -983,7 +999,7 @@
     },
     "home.window.small": {
       "kind": "Opening",
-      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement with frosted glass tilts. Casement and handle are assets of their own.",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement tilts. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.small"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -1047,7 +1063,7 @@
       "description": "Casement of the window under the ceiling, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf", "g.tilt"],
       "box": { "min": [0, 0, 0], "max": [1.2, 0.035, 0.35] },
-      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
