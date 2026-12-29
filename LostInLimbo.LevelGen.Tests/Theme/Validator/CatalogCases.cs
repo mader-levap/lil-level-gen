@@ -211,7 +211,19 @@ internal static class CatalogCases
     new("negative range", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Range = -1f } })),
     new("spot without a direction", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Direction = null } })),
     new("spot without an angle", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = null } })),
-    new("spot of 180 degrees", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 180f } })),
+    new("spot of 360 degrees", CatalogLightInvalid, "assets/lamp", parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 360f } })),
+    new("light profile of one number", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Profile = [1f] } })),
+    new("light profile of too many numbers", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Profile = new float[65].Select(_ => 1f).ToArray() } })),
+    new("light profile below 0", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Profile = [1f, -0.1f] } })),
+    new("light profile with something that isn't a number", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Profile = [1f, float.NaN] } })),
+    new("light profile without light", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Profile = [0f, 0f, 0f] } })),
+    new("profile of a point light without a direction", CatalogLightInvalid, "assets/lamp",
+      parts => parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Kind = EnThmLightKind.Point, Direction = null, Angle = null, Profile = [1f, 0f] } })),
   ];
 
   /// <summary>Openings, their components, parts and twins, and dressings.</summary>

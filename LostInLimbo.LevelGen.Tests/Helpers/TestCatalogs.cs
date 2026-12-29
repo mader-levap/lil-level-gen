@@ -145,6 +145,7 @@ internal static partial class TestCatalogs
       Offset = new Vector3(0f, 0.1f, 1.5f),
       Direction = new Vector3(0f, 0f, -1f),
       Angle = 45f,
+      Profile = List(1f, 0.5f, 0f),
     },
     Model = "props/test",
     Occupancy = EnOccupancy.Body | EnOccupancy.Surface,

@@ -740,7 +740,7 @@ Built in T5: `MapRealizer` *(named by the user's decision; `MapRealizerCatalog` 
   - stacking data: a surface outside the asset's box; a surface with more or less than one face; surfaces on an asset without `Body` occupancy; surfaces, rest faces or an inner box on anything but an `Entity`; an inner box outside the box (errors); a surface whose `Face` is neither `Bottom` nor among the asset's resolved rest faces, since it can never be offered (a warning);
   - a `Defaults.Features` key that is missing, not a `Feature` asset, or not fitting its kind or shape (an error). A theme needn't cover every kind: one without stairs is valid;
   - a `ThmSubthemeGraph` with `NodesMin` < 1 or `NodesMax` < `NodesMin`; a `ThmZoneGraph` with a negative or non-finite size, or `RelSizeMax` < `RelSizeMin` (errors);
-  - a spot light without `Direction` or with an `Angle` outside (0°, 180°); a light `Color` that isn't `#RRGGBB`;
+  - a spot light without `Direction` or with an `Angle` outside (0°, 360°); a light `Color` that isn't `#RRGGBB`;
   - a theme without defaults for any role a builder may leave 0 (a warning). One warning per subtheme (or for a theme without subthemes) lists everything missing with the default knob values *(decided 2026-12-24, T2)*:
     - a finish for every surface role, `Mass` and `Filler`;
     - a boundary type for every boundary role, and panels for each of those types: a half panel and a fill panel, or a two-sided panel where the type is see-through;

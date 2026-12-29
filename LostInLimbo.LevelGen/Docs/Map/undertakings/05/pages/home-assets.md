@@ -402,6 +402,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 **Models** *(2026-12-29)*: `.flush`, `.halogen`, `.pendant` and `.wall` have one each.
 
 - The pendant is a cone of cloth with a visible bulb, which is a slot of its own (`bulb`). Its shade has cloth of its own, `home.mat.lampshade.beige`, and `.patterned` with flowers for `c.soviet`, because the cloth of curtains doesn't glow.
+- **Light profiles** *(2026-12-29)*: the pendant and the halogen have a `profile` in their light, how bright it is at each angle from `direction`. The pendant shines fully through its open bottom (up to 63°, where the shade ends) and nearly so through its top (from 145°), with a quarter through the cloth in between. The halogen is brightest in the middle and fades to nothing at the edge of its cone. When a model changes, so must these numbers. The wall lamp is a spot light that shines up with a cone of 290°, so it is dark below, where its holder is in the way. That is darker than the real shadow of a glass ball, which is so soft that it can't be seen (60 % of the light is left straight down). The flush ceiling lamp shines evenly.
 - What glows says so in the `params` of its material: `glow`, 0 to 1. Chrome has `metal` there. The library only carries both, the editor uses them.
 
 ## POI assets and lock families

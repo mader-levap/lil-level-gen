@@ -459,12 +459,12 @@
     "home.mat.lampshade.beige": {
       "description": "Plain beige linen of lampshades, matte, with an uneven weave of thicker and thinner threads. The light of the lamp shines softly through it.",
       "tags": ["o.home"],
-      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "roughness": "0.95", "glow": "0.1", "wear": "cloth" }
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
     },
     "home.mat.lampshade.patterned": {
       "description": "Lampshade cloth of the seventies with large orange and brown flowers on a light orange ground, matte, on the same weave as the beige one. The light of the lamp shines softly through it.",
       "tags": ["o.home"],
-      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "roughness": "0.95", "glow": "0.1", "wear": "cloth" }
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
     },
     "home.mat.radiator.paint": {
       "description": "Off-white radiator paint, half glossy.",
@@ -1596,7 +1596,8 @@
       "tags": ["o.home", "t.lamp", "t.lamp.spot", "c.modern"],
       "box": { "min": [-0.045, -0.045, -0.02], "max": [0.045, 0.045, 0] },
       "materialSlots": [{ "slot": "ring", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
-      "light": { "kind": "Spot", "color": "#FFE9C8", "intensity": 0.35, "range": 4, "offset": [0, 0, -0.03], "direction": [0, 0, -1], "angle": 100 },
+      "light": { "kind": "Spot", "color": "#FFE9C8", "intensity": 0.35, "range": 4, "offset": [0, 0, -0.03], "direction": [0, 0, -1], "angle": 100,
+        "profile": [1, 0.95, 0.8, 0.6, 0.42, 0.26, 0.13, 0.04, 0] },
       "model": "props/home/lamp_halogen",
       "occupancy": "Surface",
       "mount": "Ceiling"
@@ -1614,7 +1615,8 @@
       "variants": [
         { "tags": ["c.soviet"], "materials": { "shade": "home.mat.lampshade.patterned" } }
       ],
-      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5] },
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5], "direction": [0, 0, -1],
+        "profile": [1, 1, 1, 1, 1, 1, 0.75, 0.35, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.4, 0.8, 0.9, 0.9, 0.9] },
       "model": "props/home/lamp_pendant",
       "occupancy": "Body",
       "mount": "Ceiling"
@@ -1625,7 +1627,7 @@
       "tags": ["o.home", "t.lamp", "t.lamp.wall"],
       "box": { "min": [-0.09, 0, -0.12], "max": [0.09, 0.2, 0.12] },
       "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
-      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 0.6, "range": 3.5, "offset": [0, 0.14, 0.02] },
+      "light": { "kind": "Spot", "color": "#FFE2B8", "intensity": 0.6, "range": 3.5, "offset": [0, 0.14, 0.02], "direction": [0, 0, 1], "angle": 290 },
       "model": "props/home/lamp_wall",
       "occupancy": "Surface",
       "mount": "Wall"

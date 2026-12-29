@@ -339,6 +339,7 @@ public sealed class ThmCatalogTests
       { "assets", "Assets[a] must", () => With(AssetOf(null!)) },
       { "assets", "Assets[a].MaterialSlots[0].Slot must", () => With(AssetOf(new ThmAsset { MaterialSlots = [new ThmMaterialSlot { Slot = null! }] })) },
       { "assets", "Assets[a].Light.Color must", () => With(AssetOf(new ThmAsset { Light = new ThmLight { Color = null! } })) },
+      { "assets", "Assets[a].Light.Profile must", () => With(AssetOf(new ThmAsset { Light = new ThmLight { Profile = null! } })) },
       { "assets", "Assets[a].Tags must", () => With(AssetOf(new ThmAsset { Tags = null! })) },
       { "assets", "Assets[a].Tags[1] must", () => With(AssetOf(new ThmAsset { Tags = ["t.a", null!] })) },
       { "assets", "Assets[a].Components[0].Asset must", () => With(AssetOf(new ThmAsset { Components = [new ThmOpeningComponent { Asset = null! }] })) },

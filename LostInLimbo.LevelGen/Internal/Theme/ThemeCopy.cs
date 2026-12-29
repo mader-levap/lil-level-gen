@@ -186,11 +186,11 @@ internal sealed class ThemeCopy
     Materials = Exact(source.Materials, path + ".Materials", KeyIn(_materials)),
   };
 
-  /// <summary>Check a light.</summary>
+  /// <summary>Copy a light.</summary>
   private ThmLight Light(ThmLight source, string path)
   {
     Require(source.Color, path + ".Color");
-    return source;
+    return source with { Profile = Values(source.Profile, path + ".Profile") };
   }
 
   /// <summary>Copy what an asset fits.</summary>

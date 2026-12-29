@@ -171,15 +171,26 @@ internal static class AssetChecks
     if (!IsColor(light.Color)) checks.Error(EnIssueCode.CatalogLightInvalid, path, $"the light's color \"{light.Color}\" must look like #RRGGBB.");
     if (!IsNotNegative(light.Intensity) || !IsNotNegative(light.Range) || !IsFinite(light.Offset))
       checks.Error(EnIssueCode.CatalogLightInvalid, path, "the light's intensity, range and offset must be finite, the first two at least 0.");
-    if (light.Kind != EnThmLightKind.Spot) return;
-    if (light.Direction is not { } direction || !IsFinite(direction) || direction == Vector3.Zero)
-      checks.Error(EnIssueCode.CatalogLightInvalid, path, "the spot light needs a direction.");
+    var hasProfile = light.Profile.Count > 0;
+    if (hasProfile && (light.Profile.Count is < MinProfileValues or > MaxProfileValues || !light.Profile.All(IsNotNegative) || light.Profile.All(value => value == 0f)))
+      checks.Error(EnIssueCode.CatalogLightInvalid, path,
+        Text($"the light's profile needs {MinProfileValues} to {MaxProfileValues} finite numbers, at least 0 and not all 0."));
+    var isSpot = light.Kind == EnThmLightKind.Spot;
+    if ((isSpot || hasProfile) && (light.Direction is not { } direction || !IsFinite(direction) || direction == Vector3.Zero))
+      checks.Error(EnIssueCode.CatalogLightInvalid, path, isSpot ? "the spot light needs a direction." : "the light's profile needs a direction.");
+    if (!isSpot) return;
     if (light.Angle is not (> 0f and < MaxSpotAngle))
       checks.Error(EnIssueCode.CatalogLightInvalid, path, Text($"the spot light needs an angle above 0 and below {MaxSpotAngle} degrees."));
   }
 
+  /// <summary>Smallest number of values of a light's profile: its two ends.</summary>
+  private const int MinProfileValues = 2;
+
+  /// <summary>Largest number of values of a light's profile: steps of less than 3 degrees for a point light.</summary>
+  private const int MaxProfileValues = 64;
+
   /// <summary>Upper limit (exclusive) of a spot light's full cone angle, degrees.</summary>
-  private const float MaxSpotAngle = 180f;
+  private const float MaxSpotAngle = 360f;
 
   /// <summary>Whether a text is a color: <c>#</c> and six hexadecimal digits.</summary>
   private static bool IsColor(string text) =>

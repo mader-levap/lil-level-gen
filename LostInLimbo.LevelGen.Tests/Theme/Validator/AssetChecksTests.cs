@@ -27,7 +27,7 @@ public sealed class AssetChecksTests
   {
     // Arrange: Values that are only just allowed.
     var parts = new TestCatalogs.Valid();
-    parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 179.9f, Intensity = 0f, Range = 0f } });
+    parts.Asset("lamp", asset => asset with { Light = asset.Light! with { Angle = 359.9f, Intensity = 0f, Range = 0f } });
     // A clearance touching the asset, and a flat one that only claims a surface.
     parts.Asset("sofa", asset => asset with
       { Clearance = [asset.Clearance[0], new ThmClearance { Box = new(new Vector3(1f, 0f, 0f), new Vector3(2f, 1f, 0f)), Occupancy = EnOccupancy.Surface }] });
@@ -36,6 +36,9 @@ public sealed class AssetChecksTests
     parts.Materials["1_a.b2"] = new ThmMaterial();
     // A color with the first and last digits and letters, in both cases.
     parts.Asset("vase", asset => asset with { Light = new ThmLight { Color = "#09afAF" } });
+    // The shortest and the longest profile of a light. A light that shines in all directions needs a direction only for it.
+    parts.Asset("sofa", asset => asset with { Light = new ThmLight { Direction = Vector3.UnitX, Profile = [0f, 0.1f] } });
+    parts.Asset("ladder", asset => asset with { Light = new ThmLight { Direction = Vector3.UnitZ, Profile = new float[64].Select(_ => 2f).ToArray() } });
 
     // Act/Assert: Nothing to report.
     IssueAssert.Clean(parts.Validate());
