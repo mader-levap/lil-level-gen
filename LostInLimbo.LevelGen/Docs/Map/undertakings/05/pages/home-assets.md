@@ -28,7 +28,6 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
   - `g.marker.lock` on the lock dressing, the temporary marker of a locked opening (not a lock family, so not `g.lock.*`);
   - deferred with lock families (05 open question 5): `g.solves.<family>` on a solution asset, `g.lock.<family>` on a door that this family opens, `g.lock.multi` on a door with several locks (`multi` is reserved, never a family name);
   - `g.secret` on disguised openings;
-  - `g.tilt` on a casement that tilts around its lower edge instead of swinging around an upright one *(2026-12-28)*;
   - `g.oneway` on doors that open from one side only;
   - `g.sealed` on closed dressing. Closed doors need no tag: they are ordinary doors that nobody can pass (`EnOpeningPass.None`).
 
@@ -191,10 +190,10 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.door.boarded`, `.keypad`, `.electric`, `.chained` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | nobody yet (lock families) |
 | `home.door.bolted` | Front, 0.02 | 0.02 | back face, lining, leaf of its own 0.04 | 0.12 | yes | builder: one-way edges that aren't secret |
 | `home.arch.*` | Front, 0.02 | 0.02 | back face, lining | 0.12 | no | builder: by the width of the slot |
-| `home.window.1x2` | Middle, 0.07 | 0.02 | casement 0.035, handle, sill (Through) | 0.3 | no | default, `ExteriorWall` |
+| `home.window.1x2` | Middle, 0.07 | 0.02 | casement 0.055, handle, sill (Through) | 0.3 | no | default, `ExteriorWall` |
 | `home.window.1x2.left`, `.middle`, `.right` | Middle, 0.07 | 0.02 | sill (Through); the pane is fixed | 0.3 | no | joined rows |
-| `home.window.2x2` | Middle, 0.07 | 0.02 | two casements 0.035, two handles, sill (Through) | 0.3 | no | builder: living rooms |
-| `home.window.high`, `home.window.small` | Middle, 0.07 | 0.02 | casement 0.035 that tilts, handle | 0.3 | no | builder: bathrooms; where nothing larger fits |
+| `home.window.2x2` | Middle, 0.07 | 0.02 | two casements 0.055, two handles, sill (Through) | 0.3 | no | builder: living rooms |
+| `home.window.high`, `home.window.small` | Middle, 0.07 | 0.02 | casement 0.055 that tilts, handle | 0.3 | no | builder: bathrooms; where nothing larger fits |
 | `home.window.stair` | Middle, 0.07 | 0.02 | – | 0.3 | no | builder: landings |
 | `home.hatch.attic` | Front, 0.02 | 0.02 | back face, lining, leaf 0.03 | 0.25 | no | default, `FloorSlab` |
 | `home.hatch.floor` | Front, 0.02 | 0.02 | back face, lining, leaf 0.04 | 0.25 | no | builder: ladders and drops between storeys |
@@ -205,14 +204,15 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 | `home.secret.wardrobe` | Front, 0.55: the wardrobe | 0.45 | back face, lining, leaf 0.04: its back panel | 0.12 | no | builder: bedrooms |
 | `home.secret.panel`, `.low`, `.crawl` | Front, 0.02 | 0 | back face, lining, leaf 0.04 | 0.12 | yes | builder: where no furniture suits |
 
-- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` at its hinge, `Moves`), `.casement` and `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
-- **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box. Its plates on both faces of the leaf belong to it *(2026-12-29)*: with a keyhole on doors between rooms, with a knob and a slotted disc on bathroom doors.
-- **Casements** *(2026-12-28)*: what opens of a window is a `.casement` (tag `t.window.leaf`), hinged like a leaf; `.casement.left` and `.right` for two. Its box is as large as the clear area (less the post between two) and lies in the outer half of the frame, Y 0 to 0.035, because the pivot is in the middle of the wall: reaching further in, it would cut into the frame when it opens inwards. A casement hinged along its lower edge has the tag `g.tilt`. It takes its look from the window's by number, so both have equally many variants. The windows of a joined row don't open.
+- **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` and a `Hinge`, `Moves`), `.casement` and `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
+- **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor and hinge as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box. Its plates on both faces of the leaf belong to it *(2026-12-29)*: with a keyhole on doors between rooms, with a knob and a slotted disc on bathroom doors.
+- **Casements** *(2026-12-28)*: what opens of a window is a `.casement` (tag `t.window.leaf`), hinged like a leaf; `.casement.left` and `.right` for two. Its box is 1.5 cm larger than its share of the clear area on every side and 5.5 cm deep: the inner 2 cm are a lip that lies on the inner face of the frame *(changed 2026-12-29)*. The hinge is at the lip's inner edge, `Offset` (∓0.015, −0.055, −0.015), so it opens without cutting into the frame: by 110° about Z, or by 30° about X where it tilts about its lower edge. It takes its look from the window's by number, so both have equally many variants. The windows of a joined row don't open.
 - **Glass** *(2026-12-29)*: the material slot `glass` is on whatever holds the pane: the casement, or the window itself where the pane is fixed. It is part of the model. How transparent it is stands in the `params` of its material (`opacity`), which the library passes on without reading them. Only the bathroom window has frosted glass (`home.mat.glass.frosted`), all others have clear one.
 - **Handles of windows** aren't tagged as those of doors: they are only on the inside.
 - **Sills follow the thickness of the wall** *(2026-12-28)*: `Through` with `stretch: "Y"`, box Y −0.54 to 0 in a wall 1 m thick. So a sill starts inside the frame and ends 1 to 2.5 cm in front of the wall's inner surface, whatever the wall. It closes no side of the reveal.
 - **Sides:** a model's front faces +Y, so to somebody looking at the front, −X is on the right. A leaf with its hinge at X = 0 has it on the right as seen from the front, and `.left` of a joined row, at −X, is on the left only as seen from the room.
 - **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`.
+- **Hinges of doors** *(2026-12-29)*: level with the front of the frame, `Offset` (0, 0.02, 0), as real ones are; at the wall's surface the leaf would cut into the frame. They open by 90° about Z, twins by −90°. There is often a wall right beside a door, so not further.
 - **Two leaves** need two parts, `.leaf.left` (anchor 0, 0) and `.leaf.right` (anchor 1, 0), because the pivot of a leaf is at its hinge.
 - **Twins** (`Mirror`) are named with `.mirrored` and have a leaf of their own with its anchor at (1, 0). Openings that look the same mirrored need none.
 - **Middle** without a lining shows the wall in the reveal, as deep outer walls do.

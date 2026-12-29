@@ -146,6 +146,14 @@ internal static class PanelFrame
   public static Vector3 Corner(EnDimension normal, bool isTurned, float n, PlaneSpan span) =>
     ToWorld(normal, n, isTurned ? span.MaxU : span.MinU, span.MinV);
 
+  /// <summary>Turn a step along a model's local axes into one along the world axes, without rounding.</summary>
+  /// <param name="normal">Normal of the model's plane.</param>
+  /// <param name="isTurned">Whether the model is turned round.</param>
+  /// <param name="step">The step along the local axes.</param>
+  /// <returns>The same step along the world axes.</returns>
+  public static Vector3 StepToWorld(EnDimension normal, bool isTurned, Vector3 step) =>
+    ToWorld(normal, SignOf(FrontOf(normal, isTurned)) * step.Y, isTurned ? -step.X : step.X, step.Z);
+
   /// <summary>The direction from a plane to one of its sides, along the normal.</summary>
   /// <param name="side">The side.</param>
   /// <returns>−1 for A, 1 for B.</returns>

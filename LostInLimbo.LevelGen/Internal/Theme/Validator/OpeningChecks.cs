@@ -138,12 +138,32 @@ internal static class OpeningChecks
       if (component.Anchor is { } anchor && !IsFraction(anchor)) ReportAnchor(checks, path, $"the anchor of {name}", anchor);
       if (component.Closes != EnOpeningEdges.None && component.Place != EnOpeningPlace.Through)
         checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} closes edges, which only one standing through the wall can.");
+      if (component.Hinge is { } hinge) CheckHinge(checks, path, index, component, hinge);
       if (checks.FindAsset(path, component.Asset, EnThmAssetKind.OpeningPart, name) is not { } part) continue;
       if (component.Place == EnOpeningPlace.Through && (part.Stretch & EnThmAxes.Y) == 0)
         checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} (\"{component.Asset}\") stands through the wall but doesn't stretch along Y.");
+      if (component.Hinge is { } moved && moved.Offset != default && part.Box is null)
+        checks.Error(EnIssueCode.CatalogComponentInvalid, path,
+          $"the hinge of {name} is away from its anchor, but \"{component.Asset}\" has no Box that says where the part is then.");
       CheckVariantCount(checks, path, asset, component.Asset, part);
     }
     CheckOutlinePlaces(checks, path, asset);
+  }
+
+  /// <summary>Check how a component turns, and that it is one that can.</summary>
+  private static void CheckHinge(CatalogChecks checks, string path, int index, ThmOpeningComponent component, ThmHinge hinge)
+  {
+    const float halfTurn = 180f;
+    checks.CheckDefined(path, Invariant($"Components[{index}].Hinge.Axis"), hinge.Axis);
+    if (!component.Moves) Report("but doesn't move");
+    if (component.Place == EnOpeningPlace.Through) Report("but stands through the wall, where it is stretched");
+    else if (component.Anchor is null) Report("but no anchor to measure it from");
+    if (!(float.IsFinite(hinge.Offset.X) && float.IsFinite(hinge.Offset.Y) && float.IsFinite(hinge.Offset.Z)))
+      Report(Invariant($"whose Offset {hinge.Offset} isn't finite"));
+    if (!(MathF.Abs(hinge.OpenAngle) is > 0f and <= halfTurn))
+      Report(Invariant($"whose OpenAngle {hinge.OpenAngle} must be from -{halfTurn} to {halfTurn} degrees and not 0"));
+
+    void Report(string problem) => checks.Error(EnIssueCode.CatalogComponentInvalid, path, Invariant($"component {index} has a hinge, {problem}."));
   }
 
   /// <summary>

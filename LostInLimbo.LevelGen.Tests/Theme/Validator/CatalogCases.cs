@@ -255,6 +255,24 @@ internal static class CatalogCases
     })),
     new("face where the own model stands", CatalogComponentInvalid, "assets/door.secret",
       parts => Component(parts, 0, component => component with { Place = EnOpeningPlace.Front })),
+    new("hinge of a part that doesn't move", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Moves = false, Hinge = Hinge() })),
+    new("hinge without an anchor", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Place = EnOpeningPlace.Middle, Anchor = null, Hinge = Hinge() })),
+    new("hinge of a part through the wall", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 1, component => component with { Moves = true, Hinge = Hinge() })),
+    new("hinge at no place", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { Offset = new Vector3(0f, float.NaN, 0f) } })),
+    new("hinge that doesn't open", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { OpenAngle = 0f } })),
+    new("hinge that opens to no angle", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { OpenAngle = float.NaN } })),
+    new("hinge that opens more than half a turn", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { OpenAngle = -180.5f } })),
+    new("hinge about no axis", CatalogEnumUndefined, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { Axis = (EnDimension)3 } })),
+    new("hinge away from the anchor of a part without a box", CatalogComponentInvalid, "assets/door.secret",
+      parts => Component(parts, 2, component => component with { Hinge = Hinge() with { Offset = Vector3.UnitY } })),
     new("unknown component", CatalogReferenceMissing, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door.gone" })),
     new("door as a component", CatalogAssetKindWrong, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door" })),
     new("dressing as a part of a window", CatalogAssetKindWrong, "assets/window",
@@ -551,6 +569,9 @@ internal static class CatalogCases
     components[index] = change(components[index]);
     return asset with { Components = components };
   });
+
+  /// <summary>A hinge at the anchor.</summary>
+  private static ThmHinge Hinge() => new() { OpenAngle = 90f };
 
   /// <summary>Change the default panels of a boundary kind in <c>home</c>.</summary>
   private static void Panels(Valid parts, EnBoundaryKind kind, Func<ThmPanelSet, ThmPanelSet> change)

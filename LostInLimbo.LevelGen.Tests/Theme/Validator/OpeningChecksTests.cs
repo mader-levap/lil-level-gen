@@ -29,8 +29,16 @@ public sealed class OpeningChecksTests
     parts.Asset("sign", asset => asset with { Anchor = Vector2.One, Mirror = "sign.mirrored", Box = new(Vector3.Zero, new Vector3(1f, 0.499f, 1f)) });
     // A dressing has none of an opening's sizes, so its twin needs only the same kinds.
     parts.Assets["sign.mirrored"] = parts.Assets["sign"] with { Anchor = Vector2.UnitY, Mirror = "sign" };
-    // Exactly the size to walk through.
-    parts.Asset("door.secret", asset => asset with { Clear = new ThmClear(0.6f, 1.7f) });
+    // Exactly the size to walk through, with a leaf that opens as far as one can, its hinge in front of the wall.
+    parts.Asset("door.leaf", asset => asset with { Box = new(Vector3.Zero, Vector3.One) });
+    parts.Asset("door.secret", asset => asset with
+    {
+      Clear = new ThmClear(0.6f, 1.7f),
+      Components =
+      [
+        .. asset.Components.Select(part => part.Moves ? part with { Hinge = new ThmHinge { Offset = new Vector3(-1f, 1f, 0f), OpenAngle = -180f } } : part),
+      ],
+    });
 
     // Act/Assert: Nothing to report.
     IssueAssert.Clean(parts.Validate());

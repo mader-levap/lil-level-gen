@@ -23,7 +23,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// <para>
 /// In depth, a piece centered in the wall or going through it has its local Y = 0 at the middle of the wall. One on a surface
 /// has it on that surface: its model starts <see cref="ThmAsset.FrameProtrusion"/> of the opening's asset in front of it and
-/// reaches back by its own <see cref="ThmAsset.Depth"/>. On the back it is turned round, to face away from the wall.
+/// reaches back by its own <see cref="ThmAsset.Depth"/>. On the back it is turned round, to face away from the wall. A part with
+/// a <see cref="ThmHinge"/> has its pivot there instead, and its box says where it is.
 /// </para>
 /// </remarks>
 internal sealed class OpeningLayout
@@ -173,6 +174,15 @@ internal sealed class OpeningLayout
   /// </param>
   /// <returns>The position, meters.</returns>
   public Vector3 PositionAt(EnOpeningPlace place, Vector2? anchor) => PositionAt(DepthAt(place), IsTurnedAt(place), anchor);
+
+  /// <summary>Position of a component: that of its pivot, moved to its hinge.</summary>
+  /// <param name="component">A component of the asset drawn.</param>
+  /// <returns>The position, meters.</returns>
+  public Vector3 PositionOf(ThmOpeningComponent component)
+  {
+    var position = PositionAt(component.Place, component.Anchor);
+    return component.Hinge is { } hinge ? position + PanelFrame.StepToWorld(Normal, IsTurnedAt(component.Place), hinge.Offset) : position;
+  }
 
   /// <summary>Position of a piece with a pivot at some depth.</summary>
   /// <param name="n">Coordinate along the normal, meters.</param>

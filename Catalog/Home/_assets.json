@@ -603,8 +603,10 @@
       "components": [
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
-        { "asset": "home.door.interior.leaf", "place": "Front", "anchor": [0, 0], "moves": true },
-        { "asset": "home.door.interior.handle", "place": "Front", "anchor": [0, 0], "moves": true }
+        { "asset": "home.door.interior.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } },
+        { "asset": "home.door.interior.handle", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
       ],
       "mirror": "home.door.interior.mirrored",
       "openingClearance": { "front": 0.9, "back": 0.9 }
@@ -628,8 +630,10 @@
       "components": [
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
-        { "asset": "home.door.interior.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true },
-        { "asset": "home.door.interior.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true }
+        { "asset": "home.door.interior.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } },
+        { "asset": "home.door.interior.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
       ],
       "mirror": "home.door.interior",
       "openingClearance": { "front": 0.9, "back": 0.9 }
@@ -659,9 +663,9 @@
     },
     "home.door.interior.leaf": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
-      "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
@@ -672,9 +676,9 @@
     },
     "home.door.interior.leaf.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
-      "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
         { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
@@ -685,9 +689,9 @@
     },
     "home.door.bathroom.leaf": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
-      "box": { "min": [0, -0.035, 0], "max": [0.74, 0.005, 2.0] },
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
         { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
@@ -701,9 +705,9 @@
     },
     "home.door.bathroom.leaf.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, and not visible. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
-      "box": { "min": [-0.74, -0.035, 0], "max": [0, 0.005, 2.0] },
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
         { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
@@ -717,9 +721,9 @@
     },
     "home.door.interior.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.565, -0.09, 0.86], "max": [0.69, 0.06, 1.05] },
+      "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" },
         { "slot": "keyhole", "from": "Fixed", "material": "home.mat.handle.keyhole" }
@@ -729,9 +733,9 @@
     },
     "home.door.interior.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [-0.69, -0.09, 0.86], "max": [-0.565, 0.06, 1.05] },
+      "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" },
         { "slot": "keyhole", "from": "Fixed", "material": "home.mat.handle.keyhole" }
@@ -741,18 +745,18 @@
     },
     "home.door.bathroom.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.565, -0.09, 0.86], "max": [0.69, 0.06, 1.05] },
+      "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom",
       "depth": 0.15
     },
     "home.door.bathroom.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [-0.69, -0.09, 0.86], "max": [-0.565, 0.06, 1.05] },
+      "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "doors/home/handle_bathroom_mirrored",
       "depth": 0.15
@@ -776,8 +780,10 @@
       "components": [
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
-        { "asset": "home.door.bathroom.leaf", "place": "Front", "anchor": [0, 0], "moves": true },
-        { "asset": "home.door.bathroom.handle", "place": "Front", "anchor": [0, 0], "moves": true }
+        { "asset": "home.door.bathroom.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } },
+        { "asset": "home.door.bathroom.handle", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
       ],
       "mirror": "home.door.bathroom.mirrored",
       "openingClearance": { "front": 0.9, "back": 0.9 }
@@ -801,8 +807,10 @@
       "components": [
         { "asset": "home.door.interior.back", "place": "Back" },
         { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
-        { "asset": "home.door.bathroom.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true },
-        { "asset": "home.door.bathroom.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true }
+        { "asset": "home.door.bathroom.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } },
+        { "asset": "home.door.bathroom.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
       ],
       "mirror": "home.door.bathroom",
       "openingClearance": { "front": 0.9, "back": 0.9 }
@@ -823,29 +831,31 @@
       "depth": 0.07,
       "place": "Middle",
       "components": [
-        { "asset": "home.window.1x2.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
-        { "asset": "home.window.1x2.handle", "place": "Middle", "anchor": [0, 0], "moves": true },
+        { "asset": "home.window.1x2.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.1x2.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
         { "asset": "home.window.1x2.sill", "place": "Through" }
       ],
       "parts": { "left": "home.window.1x2.left", "middle": "home.window.1x2.middle", "right": "home.window.1x2.right" }
     },
     "home.window.1x2.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the narrow window, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "description": "Casement of the narrow window, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its -X side. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
-      "box": { "min": [0, 0, 0], "max": [0.7, 0.035, 1.4] },
+      "box": { "min": [0, 0, 0], "max": [0.73, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/narrow_casement",
-      "depth": 0.035
+      "depth": 0.055
     },
     "home.window.1x2.handle": {
       "kind": "OpeningPart",
       "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.6625, -0.045, 0.6], "max": [0.6875, 0, 0.72] },
+      "box": { "min": [0.685, -0.045, 0.615], "max": [0.71, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "windows/home/narrow_handle",
       "depth": 0.045
@@ -941,51 +951,55 @@
       "depth": 0.07,
       "place": "Middle",
       "components": [
-        { "asset": "home.window.2x2.casement.left", "place": "Middle", "anchor": [0, 0], "moves": true },
-        { "asset": "home.window.2x2.handle.left", "place": "Middle", "anchor": [0, 0], "moves": true },
-        { "asset": "home.window.2x2.casement.right", "place": "Middle", "anchor": [1, 0], "moves": true },
-        { "asset": "home.window.2x2.handle.right", "place": "Middle", "anchor": [1, 0], "moves": true },
+        { "asset": "home.window.2x2.casement.left", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.2x2.handle.left", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.2x2.casement.right", "place": "Middle", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0.015, -0.055, -0.015], "axis": "Z", "openAngle": 110 } },
+        { "asset": "home.window.2x2.handle.right", "place": "Middle", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0.015, -0.055, -0.015], "axis": "Z", "openAngle": 110 } },
         { "asset": "home.window.2x2.sill", "place": "Through" }
       ]
     },
     "home.window.2x2.casement.left": {
       "kind": "OpeningPart",
-      "description": "Casement of the large window at its -X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its -X side. The handle is an asset of its own.",
+      "description": "Casement of the large window at its -X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its -X side. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
-      "box": { "min": [0, 0, 0], "max": [0.72, 0.035, 1.4] },
+      "box": { "min": [0, 0, 0], "max": [0.75, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/large_casement_left",
-      "depth": 0.035
+      "depth": 0.055
     },
     "home.window.2x2.handle.left": {
       "kind": "OpeningPart",
       "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.6825, -0.045, 0.6], "max": [0.7075, 0, 0.72] },
+      "box": { "min": [0.705, -0.045, 0.615], "max": [0.73, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "windows/home/large_handle_left",
       "depth": 0.045
     },
     "home.window.2x2.casement.right": {
       "kind": "OpeningPart",
-      "description": "Casement of the large window at its +X side, opened inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The origin is at the hinges, at its +X side. The handle is an asset of its own.",
+      "description": "Casement of the large window at its +X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its +X side. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
-      "box": { "min": [-0.72, 0, 0], "max": [0, 0.035, 1.4] },
+      "box": { "min": [-0.75, 0, 0], "max": [0, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/large_casement_right",
-      "depth": 0.035
+      "depth": 0.055
     },
     "home.window.2x2.handle.right": {
       "kind": "OpeningPart",
       "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [-0.7075, -0.045, 0.6], "max": [-0.6825, 0, 0.72] },
+      "box": { "min": [-0.73, -0.045, 0.615], "max": [-0.705, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "windows/home/large_handle_right",
       "depth": 0.045
@@ -1018,27 +1032,29 @@
       "depth": 0.07,
       "place": "Middle",
       "components": [
-        { "asset": "home.window.small.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
-        { "asset": "home.window.small.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+        { "asset": "home.window.small.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } },
+        { "asset": "home.window.small.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } }
       ]
     },
     "home.window.small.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the small window, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
-      "tags": ["o.home", "t.window.leaf", "g.tilt"],
-      "box": { "min": [0, 0, 0], "max": [0.6, 0.035, 0.6] },
+      "description": "Casement of the small window, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The hinges are along the lower, inner edge of the lip, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.63, 0.055, 0.63] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/small_casement",
-      "depth": 0.035
+      "depth": 0.055
     },
     "home.window.small.handle": {
       "kind": "OpeningPart",
       "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.24, -0.045, 0.5625], "max": [0.36, 0, 0.5875] },
+      "box": { "min": [0.255, -0.045, 0.585], "max": [0.375, 0, 0.61] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "windows/home/small_handle",
       "depth": 0.045
@@ -1059,27 +1075,29 @@
       "depth": 0.07,
       "place": "Middle",
       "components": [
-        { "asset": "home.window.high.casement", "place": "Middle", "anchor": [0, 0], "moves": true },
-        { "asset": "home.window.high.handle", "place": "Middle", "anchor": [0, 0], "moves": true }
+        { "asset": "home.window.high.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } },
+        { "asset": "home.window.high.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } }
       ]
     },
     "home.window.high.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the window under the ceiling, tilted inwards: four bars about 5 cm wide around the pane, in the outer half of the fixed frame. The hinges are along its lower edge, and the origin is at their -X end. The handle is an asset of its own.",
-      "tags": ["o.home", "t.window.leaf", "g.tilt"],
-      "box": { "min": [0, 0, 0], "max": [1.2, 0.035, 0.35] },
+      "description": "Casement of the window under the ceiling, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The hinges are along the lower, inner edge of the lip, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [1.23, 0.055, 0.38] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }],
       "variants": [
         { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
       ],
       "model": "windows/home/high_casement",
-      "depth": 0.035
+      "depth": 0.055
     },
     "home.window.high.handle": {
       "kind": "OpeningPart",
       "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
       "tags": ["o.home", "t.small"],
-      "box": { "min": [0.54, -0.045, 0.3125], "max": [0.66, 0, 0.3375] },
+      "box": { "min": [0.555, -0.045, 0.335], "max": [0.675, 0, 0.36] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
       "model": "windows/home/high_handle",
       "depth": 0.045

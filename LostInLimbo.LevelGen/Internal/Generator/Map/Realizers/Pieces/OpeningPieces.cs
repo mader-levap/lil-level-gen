@@ -92,7 +92,7 @@ internal sealed class OpeningPieces
       return Missing(layout, layout.DepthAt(component.Place), isTurned, isThrough ? 2 * layout.Half : PieceContext.MinDepth);
     var look = layout.Area is { } area ? _context.Variants.OfComponent(asset, layout.Look, area.Leaf, layout.Opening.Id, index) : 0;
     var scale = isThrough ? Vector3.One with { Y = MathF.Max(2 * layout.Half, PieceContext.MinDepth) } : Vector3.One;
-    return new PieceData(part.KeyId, look, layout.PositionAt(component.Place, component.Anchor), PanelFrame.Rotation(layout.Normal, isTurned), scale, default);
+    return new PieceData(part.KeyId, look, layout.PositionOf(component), PanelFrame.Rotation(layout.Normal, isTurned), scale, default);
   }
 
   /// <summary>

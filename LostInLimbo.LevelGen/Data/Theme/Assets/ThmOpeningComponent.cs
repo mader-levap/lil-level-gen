@@ -23,13 +23,20 @@ public sealed record ThmOpeningComponent
 
   /// <summary>
   /// Where the pivot sits in the clear area, as fractions (0 to 1) of its width and height; null for the outline's minimum
-  /// corner, as for the opening's own model. A leaf's pivot is its hinge, so rotating the piece swings it.
+  /// corner, as for the opening's own model. A leaf's pivot is its hinge, so rotating the piece swings it; when the hinge isn't
+  /// right there, <see cref="Hinge"/> says how far away it is.
   /// </summary>
   public Vector2? Anchor { get; init; }
 
   /// <summary>
-  /// Whether the game may move it. It is always placed closed, and never hides anything behind it. How it moves is up to the
-  /// game.
+  /// Whether the game may move it. It is always placed closed, and never hides anything behind it. How it turns says
+  /// <see cref="Hinge"/>; any other way to move is up to the game.
   /// </summary>
   public bool Moves { get; init; }
+
+  /// <summary>
+  /// Where its hinge is and how far it opens; only for one that <see cref="Moves"/> and has an <see cref="Anchor"/>. Null when it
+  /// doesn't turn or nothing is known. Parts that move together, such as a leaf and its handle, need the same one.
+  /// </summary>
+  public ThmHinge? Hinge { get; init; }
 }

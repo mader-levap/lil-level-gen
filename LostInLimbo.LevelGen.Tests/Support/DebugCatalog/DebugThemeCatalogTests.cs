@@ -81,11 +81,13 @@ public sealed class DebugThemeCatalogTests
   [Fact]
   public void DoorLeaf_FillsTheClearAreaBehindTheFramesFront()
   {
-    // Arrange: The door and its leaf, whose pivot is the lower corner of the clear area on the wall's surface.
+    // Arrange: The door and its leaf, whose pivot is the lower corner of the clear area on the front of the frame.
     var assets = DebugThemeCatalog.Shared.Assets.Assets;
     var (door, leaf) = (assets[DebugKeys.Door], assets[DebugKeys.DoorLeaf]);
     var component = Assert.Single(door.Components, part => part.Moves);
     Assert.Equal((DebugKeys.DoorLeaf, Vector2.Zero), (component.Asset, component.Anchor));
+    var hinge = component.Hinge!;
+    Assert.Equal((new Vector3(0f, door.FrameProtrusion, 0f), EnDimension.Z), (hinge.Offset, hinge.Axis));
 
     // Act/Assert: As large as the clear area.
     Assert.True(leaf.Box is not null, "The leaf has no box.");
@@ -94,9 +96,9 @@ public sealed class DebugThemeCatalogTests
     Assert.Equal((door.Clear!.Value.Width, door.Clear.Value.Height), (max.X, max.Z));
 
     // Assert: Clearly behind the front of the frame, as thick as it says, and with its back inside even the thinnest wall.
-    Assert.Equal(0.015f, door.FrameProtrusion - max.Y, 1e-5f);
+    Assert.Equal(0.015f, door.FrameProtrusion - (hinge.Offset.Y + max.Y), 1e-5f);
     Assert.Equal(leaf.Depth!.Value, max.Y - min.Y, 1e-5f);
-    Assert.True(min.Y > -DebugStructure.WallThickness, "The leaf stands out of the back of the wall.");
+    Assert.True(hinge.Offset.Y + min.Y > -DebugStructure.WallThickness, "The leaf stands out of the back of the wall.");
   }
 
   [Theory]

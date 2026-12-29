@@ -1,4 +1,6 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -21,6 +23,9 @@ public sealed class HomeOpeningSlotsTests
 
   /// <summary>Width of the post between the casements of the large window, m.</summary>
   private const float PostWidth = 0.06f;
+
+  /// <summary>How far a casement lies on the frame on every side, m.</summary>
+  private const float Overlap = 0.015f;
 
   /// <summary>How far a sill may stand out of the wall, m.</summary>
   private const float MinOverhang = 0.005f, MaxOverhang = 0.03f;
@@ -111,12 +116,14 @@ public sealed class HomeOpeningSlotsTests
   [InlineData("home.door.bathroom.mirrored")]
   public void DoorLeaf_FillsTheClearArea(string key)
   {
-    // Arrange: The leaf, whose pivot is its hinge.
+    // Arrange: The leaf, whose pivot is its hinge, beside the clear area on the front of the frame.
     var assets = HomeCatalog.Shared.Assets.Assets;
     var door = assets[key];
     var component = Assert.Single(door.Components, part => part.Asset.Contains(".leaf", StringComparison.Ordinal));
     var leaf = assets[component.Asset];
     var hinge = component.Anchor!.Value.X * door.Clear!.Value.Width;
+    var offset = component.Hinge!.Offset;
+    Assert.Equal(new Vector3(0f, door.FrameProtrusion, 0f), offset);
 
     // Act/Assert: Exactly as large as the clear area, and movable.
     Assert.Equal((0f, door.Clear.Value.Width), (hinge + leaf.Box!.Min.X, hinge + leaf.Box!.Max.X));
@@ -124,8 +131,8 @@ public sealed class HomeOpeningSlotsTests
     Assert.True(component.Moves, "The leaf doesn't move.");
 
     // Assert: Behind the front of the frame, and inside even the thinnest wall.
-    Assert.True(leaf.Box.Max.Y < door.FrameProtrusion, "The leaf stands out of the frame.");
-    Assert.True(leaf.Box.Min.Y > -HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness, "The leaf stands out of the wall's back.");
+    Assert.True(leaf.Box.Max.Y < 0f, "The leaf stands out of the frame.");
+    Assert.True(offset.Y + leaf.Box.Min.Y > -HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness, "The leaf stands out of the wall's back.");
   }
 
   [Theory]
@@ -133,31 +140,70 @@ public sealed class HomeOpeningSlotsTests
   [InlineData("home.window.2x2", PostWidth)]
   [InlineData("home.window.small", 0f)]
   [InlineData("home.window.high", 0f)]
-  public void Casements_FillTheClearArea(string key, float post)
+  public void Casements_OverlapTheFrame(string key, float post)
   {
-    // Arrange: The casements from -X to +X, with the place of their pivot, which is at their hinge.
+    // Arrange: The casements from -X to +X, with the place of their pivot, which is at their hinge, in the clear area and in depth.
     var assets = HomeCatalog.Shared.Assets.Assets;
     var window = assets[key];
     var clear = window.Clear!.Value;
     var casements = window.Components.Where(part => part.Asset.Contains(".casement", StringComparison.Ordinal))
-      .Select(part => (Part: part, Asset: assets[part.Asset], Hinge: part.Anchor!.Value.X * clear.Width))
-      .OrderBy(casement => casement.Hinge + casement.Asset.Box!.Min.X).ToList();
+      .Select(part => (Part: part, Asset: assets[part.Asset], Hinge: new Vector3(part.Anchor!.Value.X * clear.Width, 0f, 0f) + part.Hinge!.Offset))
+      .OrderBy(casement => casement.Hinge.X + casement.Asset.Box!.Min.X).ToList();
 
-    // Assert: They reach from edge to edge, with nothing but the post between them.
+    // Assert: They lie on the frame on both sides, and on the post between them.
     Assert.NotEmpty(casements);
-    Assert.Equal(0f, casements[0].Hinge + casements[0].Asset.Box!.Min.X, Tolerance);
-    Assert.Equal(clear.Width, casements[^1].Hinge + casements[^1].Asset.Box!.Max.X, Tolerance);
-    Assert.Equal(clear.Width - post, casements.Sum(casement => casement.Asset.Box!.Max.X - casement.Asset.Box.Min.X), Tolerance);
+    Assert.Equal(-Overlap, casements[0].Hinge.X + casements[0].Asset.Box!.Min.X, Tolerance);
+    Assert.Equal(clear.Width + Overlap, casements[^1].Hinge.X + casements[^1].Asset.Box!.Max.X, Tolerance);
+    Assert.Equal(clear.Width - post + 2 * Overlap * casements.Count, casements.Sum(casement => casement.Asset.Box!.Max.X - casement.Asset.Box.Min.X), Tolerance);
+    Assert.True(post == 0f || post > 2 * Overlap, "The casements meet on the post.");
     Assert.All(casements, casement =>
     {
-      // Assert: As high as the clear area, movable, and with as many looks as the window, because parts take theirs by number.
-      Assert.Equal((0f, clear.Height), (casement.Asset.Box!.Min.Z, casement.Asset.Box.Max.Z));
+      // Assert: They lie on it above and below as well, movable, and with as many looks as the window, because parts take theirs by number.
+      var (min, max) = (casement.Hinge + casement.Asset.Box!.Min, casement.Hinge + casement.Asset.Box.Max);
+      Assert.Equal(-Overlap, min.Z, Tolerance);
+      Assert.Equal(clear.Height + Overlap, max.Z, Tolerance);
       Assert.True(casement.Part.Moves, $"{casement.Part.Asset} doesn't move.");
       Assert.Equal(window.Variants.Count, casement.Asset.Variants.Count);
 
-      // Assert: In the outer half of the frame, so that it opens inwards without cutting into it.
-      Assert.True(casement.Asset.Box.Min.Y >= 0f && casement.Asset.Box.Max.Y <= window.Depth / 2, $"{casement.Part.Asset} leaves the frame's outer half.");
+      // Assert: The hinge is at the inner edge, in front of the frame, so that it opens inwards without cutting into it.
+      Assert.Equal((0f, 0f), (casement.Asset.Box.Min.Y, casement.Asset.Box.Min.Z));
+      Assert.True(min.Y < -window.Depth / 2 && max.Y > -window.Depth / 2 && max.Y <= window.Depth / 2, $"{casement.Part.Asset} doesn't lie on the frame.");
+
+      // Assert: It opens to the inside: what is far from the hinge goes toward -Y first.
+      var hinge = casement.Part.Hinge!;
+      var axis = hinge.Axis == EnDimension.X ? Vector3.UnitX : Vector3.UnitZ;
+      var far = new Vector3(MathF.Abs(casement.Asset.Box.Max.X) > Tolerance ? casement.Asset.Box.Max.X : casement.Asset.Box.Min.X, 0f, casement.Asset.Box.Max.Z);
+      Assert.True((MathF.Sign(hinge.OpenAngle) * Vector3.Cross(axis, far)).Y < 0f, $"{casement.Part.Asset} opens to the outside.");
     });
+  }
+
+  [Fact]
+  public void EverythingThatMoves_HasAHinge_AndPartsAtOneAnchorTheSame()
+  {
+    // Arrange: Every opening with parts that move.
+    var openings = HomeCatalog.Shared.Assets.Assets.Where(pair => pair.Value.Components.Any(part => part.Moves)).ToList();
+    Assert.NotEmpty(openings);
+    foreach (var (key, asset) in openings)
+      foreach (var together in asset.Components.Where(part => part.Moves).GroupBy(part => part.Anchor))
+      {
+        // Assert: A leaf and its handle turn together.
+        Assert.True(together.All(part => part.Hinge is not null), $"Something of {key} moves without a hinge.");
+        Assert.True(together.Select(part => part.Hinge).Distinct().Count() == 1, $"Parts of {key} at {together.Key} turn apart.");
+      }
+  }
+
+  [Theory]
+  [InlineData("home.door.interior")]
+  [InlineData("home.door.bathroom")]
+  public void DoorTwins_OpenTheOtherWayRound(string key)
+  {
+    // Arrange: The leaves of both.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    ThmHinge HingeOf(string door) => Assert.Single(assets[door].Components, part => part.Asset.Contains(".leaf", StringComparison.Ordinal)).Hinge!;
+
+    // Act/Assert: Both toward the front: +X turns there about +Z, and -X about -Z.
+    Assert.True(HingeOf(key).OpenAngle > 0f, "It doesn't open toward its front.");
+    Assert.Equal(-HingeOf(key).OpenAngle, HingeOf(assets[key].Mirror!).OpenAngle);
   }
 
   [Theory]

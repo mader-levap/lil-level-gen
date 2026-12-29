@@ -46,6 +46,9 @@ internal static class DebugOpenings
   /// <summary>How far the front of the door's leaf lies behind the front of its frame, meters.</summary>
   private const float DoorLeafSetback = 0.015f;
 
+  /// <summary>How far the door's leaf opens, degrees: at a right angle, because a wall may stand right beside the door.</summary>
+  private const float DoorOpenAngle = 90f;
+
   /// <summary>Depth of a window's frame, meters: thinner than the thinnest wall, so the reveal shows.</summary>
   private const float WindowDepth = 0.07f;
 
@@ -105,21 +108,24 @@ internal static class DebugOpenings
       {
         Asset = DebugKeys.DoorLining, Place = EnOpeningPlace.Through, Closes = EnOpeningEdges.MinU | EnOpeningEdges.MaxU | EnOpeningEdges.MaxV,
       },
-      new ThmOpeningComponent { Asset = DebugKeys.DoorLeaf, Place = EnOpeningPlace.Front, Anchor = Vector2.Zero, Moves = true },
+      new ThmOpeningComponent
+      {
+        Asset = DebugKeys.DoorLeaf, Place = EnOpeningPlace.Front, Anchor = Vector2.Zero, Moves = true,
+        Hinge = new ThmHinge { Offset = new Vector3(0f, FrameProtrusion, 0f), OpenAngle = DoorOpenAngle },
+      },
     ],
     MaterialSlots = DebugMaterials.Fixed(DebugMaterials.DoorFrame),
   };
 
   /// <summary>
   /// The door's leaf: it fills the clear area, a little behind the front of the frame. Its pivot is the lower corner at the hinges,
-  /// on the wall's surface.
+  /// on the front of the frame, so that it turns without cutting into it.
   /// </summary>
   private static ThmAsset DoorLeaf()
   {
-    const float front = FrameProtrusion - DoorLeafSetback;
     return Part(DoorLeafDepth, EnThmAxes.None) with
     {
-      Box = new(new Vector3(0f, front - DoorLeafDepth, 0f), new Vector3(DoorClearWidth, front, DoorClearHeight)),
+      Box = new(new Vector3(0f, -DoorLeafSetback - DoorLeafDepth, 0f), new Vector3(DoorClearWidth, -DoorLeafSetback, DoorClearHeight)),
     };
   }
 

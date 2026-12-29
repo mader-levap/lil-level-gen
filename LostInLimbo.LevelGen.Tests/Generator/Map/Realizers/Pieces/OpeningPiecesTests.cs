@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
+using LostInLimbo.LevelGen.Support.DebugCatalog;
 using static LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.RealizerMaps;
 using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
 
@@ -99,10 +100,10 @@ public sealed class OpeningPiecesTests
       AssertAt(PartOf(plan.Map, door, DebugKeys.Door), axis, sign * half, outline, toFront);
       AssertAt(PartOf(plan.Map, door, DebugKeys.DoorBack), axis, -sign * half, outline, toBack);
 
-      // Assert: The lining goes through the wall from its middle; the leaf hangs at the clear area's lower corner on the front.
+      // Assert: The lining goes through the wall from its middle; the leaf hangs at the clear area's lower corner, on the front of the frame.
       var lining = PartOf(plan.Map, door, DebugKeys.DoorLining);
       AssertAt(lining, axis, 0, outline, toFront);
-      AssertAt(PartOf(plan.Map, door, DebugKeys.DoorLeaf), axis, sign * half, new PlaneSpan(1.1f, 1.9f, 0.115f, 1.9f), toFront);
+      AssertAt(PartOf(plan.Map, door, DebugKeys.DoorLeaf), axis, sign * (half + DebugOpenings.FrameProtrusion), new PlaneSpan(1.1f, 1.9f, 0.115f, 1.9f), toFront);
 
       // Assert: The threshold fills the gap below, through the wall.
       var threshold = PartOf(plan.Map, door, DebugKeys.ThresholdSeam);
@@ -111,6 +112,38 @@ public sealed class OpeningPiecesTests
       // Assert: Only they are scaled, the lining just to the wall's thickness.
       Assert.True(Near(lining.Scale, new Vector3(1, ThemePlan.ThickWallThickness, 1)), $"Lining scale {lining.Scale}.");
       Assert.All(PiecesOfOpening(plan.Map, door).Except([lining, threshold]), piece => Assert.Equal(Vector3.One, piece.Scale));
+    }
+
+    [Theory]
+    [InlineData(EnOpeningPlace.Middle, EnFaceSide.B, 0.5f, 0f)]
+    [InlineData(EnOpeningPlace.Middle, EnFaceSide.A, 1.3f, 0f)]
+    [InlineData(EnOpeningPlace.Front, EnFaceSide.B, 0.5f, 1f)]
+    [InlineData(EnOpeningPlace.Front, EnFaceSide.A, 1.3f, -1f)]
+    [InlineData(EnOpeningPlace.Back, EnFaceSide.B, 1.3f, -1f)]
+    [InlineData(EnOpeningPlace.Back, EnFaceSide.A, 0.5f, 1f)]
+    public void Hinge_MovesThePivotAlongThePartsOwnAxes_AndNothingElse(EnOpeningPlace place, EnFaceSide front, float atU, float surface)
+    {
+      // Arrange: The same door twice, 0.8 m clear from U = 0.5; the leaf of the second has its hinge away from the anchor.
+      var offset = new Vector3(-0.015f, 0.055f, 0.02f);
+      LilPiece LeafWith(ThmHinge? hinge)
+      {
+        var catalog = new Catalog().Change(Catalog.WideDoor, door => door with
+        {
+          Components = [.. door.Components.Select(part => part.Moves ? part with { Place = place, Hinge = hinge } : part)],
+        });
+        var plan = WithFloors(Wall(catalog: catalog));
+        var opening = plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2),
+          change: spec => spec with { Asset = Catalog.WideDoor, Front = front, Inset = new LilInset(0.3f, 0.1f, 0.5f, 0.3f) });
+        return PartOf(plan.Realize().Map, opening, Catalog.WideLeaf);
+      }
+
+      // Act: Realize both.
+      var (plain, hinged) = (LeafWith(null), LeafWith(new ThmHinge { Offset = offset, OpenAngle = 90f }));
+
+      // Assert: Without a hinge at the anchor; with one, moved as the part itself is turned. It is still closed.
+      Assert.True(Near(plain.Position, new Vector3(atU, surface * ThemePlan.WallThickness / 2, 0.1f)), $"{plain.Position}.");
+      Assert.True(Near(hinged.Position - plain.Position, Vector3.Transform(offset, plain.Rotation)), $"{hinged.Position - plain.Position}.");
+      Assert.Equal((plain.Rotation, plain.Scale), (hinged.Rotation, hinged.Scale));
     }
 
     [Fact]

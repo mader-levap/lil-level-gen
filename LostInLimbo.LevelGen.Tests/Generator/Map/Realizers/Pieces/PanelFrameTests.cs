@@ -31,6 +31,18 @@ public sealed class PanelFrameTests
 
   [Theory]
   [MemberData(nameof(Frames))]
+  public void StepToWorld_IsTheStepRotated(EnDimension normal, bool isTurned)
+  {
+    // Arrange: Another length along each axis.
+    var step = new Vector3(0.1f, 0.2f, -0.3f);
+
+    // Act/Assert: The same as with the rotation of the model.
+    var world = PanelFrame.StepToWorld(normal, isTurned, step);
+    Assert.True(Near(world, Vector3.Transform(step, PanelFrame.Rotation(normal, isTurned))), $"{world}.");
+  }
+
+  [Theory]
+  [MemberData(nameof(Frames))]
   public void TryRead_GivesBackWhatTheRotationIsFor(EnDimension normal, bool isTurned)
   {
     // Act/Assert: The rotation says which it is; facing its front needs exactly that turn.
