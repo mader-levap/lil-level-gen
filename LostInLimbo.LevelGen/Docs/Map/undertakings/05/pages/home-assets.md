@@ -399,6 +399,11 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.lamp.wall` | point, ~0.6 | sconces in halls, mansion corridors, and where no ceiling lamp can hang *(built in P2.1)* |
 | `home.lamp.stair` | point, ~1 | landings, timer switch (later: light states) |
 
+**Models** *(2026-12-29)*: `.flush`, `.halogen`, `.pendant` and `.wall` have one each.
+
+- The pendant is a cone of cloth with a visible bulb, which is a slot of its own (`bulb`). Its shade has cloth of its own, `home.mat.lampshade.beige`, and `.patterned` with flowers for `c.soviet`, because the cloth of curtains doesn't glow.
+- What glows says so in the `params` of its material: `glow`, 0 to 1. Chrome has `metal` there. The library only carries both, the editor uses them.
+
 ## POI assets and lock families
 
 ### For now: debug spheres

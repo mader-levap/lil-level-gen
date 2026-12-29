@@ -417,14 +417,14 @@
       "params": { "color": "#4F5B4C", "wear": "metal_paint" }
     },
     "home.mat.chrome": {
-      "description": "Chromed metal of taps, rails and profiles, slightly spotted with water.",
+      "description": "Chromed metal of taps, rails and profiles: smooth and shiny, with a barely visible unevenness. Its images are only normal and roughness.",
       "tags": ["o.home"],
-      "params": { "color": "#C9CDD0", "wear": "metal" }
+      "params": { "color": "#C9CDD0", "material": "metal/chrome", "metal": "1", "wear": "metal" }
     },
     "home.mat.plastic.white": {
       "description": "White plastic of household things, satin.",
       "tags": ["o.home"],
-      "params": { "color": "#E9E8E3", "wear": "plastic" }
+      "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic" }
     },
     "home.mat.furniture.white": {
       "description": "Smooth white boards of simple furniture.",
@@ -452,9 +452,19 @@
       "params": { "color": "#B9C6CC", "wear": "mirror" }
     },
     "home.mat.glass.lamp": {
-      "description": "Milk glass of lamps, evenly white; glows when the lamp is on.",
+      "description": "Milk glass of lamps, evenly white and glossy; glows when the lamp is on. Perfectly even, so it has no images.",
       "tags": ["o.home"],
-      "params": { "color": "#FFF3DC" }
+      "params": { "color": "#FFF3DC", "material": "glass/milk", "roughness": "0.15", "glow": "1", "wear": "ceramic" }
+    },
+    "home.mat.lampshade.beige": {
+      "description": "Plain beige linen of lampshades, matte, with an uneven weave of thicker and thinner threads. The light of the lamp shines softly through it.",
+      "tags": ["o.home"],
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "roughness": "0.95", "glow": "0.1", "wear": "cloth" }
+    },
+    "home.mat.lampshade.patterned": {
+      "description": "Lampshade cloth of the seventies with large orange and brown flowers on a light orange ground, matte, on the same weave as the beige one. The light of the lamp shines softly through it.",
+      "tags": ["o.home"],
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "roughness": "0.95", "glow": "0.1", "wear": "cloth" }
     },
     "home.mat.radiator.paint": {
       "description": "Off-white radiator paint, half glossy.",
@@ -1593,12 +1603,16 @@
     },
     "home.lamp.ceiling.pendant": {
       "kind": "Entity",
-      "description": "Lamp with a wide cloth or metal shade hanging from the ceiling on a cable.",
+      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom, with the bulb in it.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
       "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
-      "materialSlots": [{ "slot": "shade", "from": "Fixed", "material": "home.mat.cloth.beige" }, { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" }],
+      "materialSlots": [
+        { "slot": "shade", "from": "Fixed", "material": "home.mat.lampshade.beige" },
+        { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" },
+        { "slot": "bulb", "from": "Fixed", "material": "home.mat.glass.lamp" }
+      ],
       "variants": [
-        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.cloth.patterned" } }
+        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.lampshade.patterned" } }
       ],
       "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5] },
       "model": "props/home/lamp_pendant",
