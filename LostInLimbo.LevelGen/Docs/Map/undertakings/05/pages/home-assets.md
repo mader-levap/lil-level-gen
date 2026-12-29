@@ -64,7 +64,7 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 | `home.geo.seam.floor` | Seam | none | `Seams.Floor` | a metal or wooden strip where two floors meet |
 | `home.geo.seam.wall` | Seam | none | `Seams.Wall` | |
 | `home.geo.seam.ceiling` | Seam | none | `Seams.Ceiling` | |
-| `home.geo.seam.threshold` | Seam | X, Y, Z | `Seams.Threshold` | wood, under inner doors |
+| `home.geo.seam.threshold` | Seam | X, Y, Z | `Seams.Threshold` | wood, under inner doors; model `doors/home/threshold` |
 | `home.geo.seam.threshold.stone` | Seam | X, Y, Z | – | named by entrance, front and balcony doors as their `Threshold` |
 
 Walls with relief (panelling, stucco) are half panels of their own and come later.
@@ -75,7 +75,7 @@ Walls with relief (panelling, stucco) are half panels of their own and come late
 
 `pattern` can only be what the editor app knows. It has nothing for tiles, brick, lino, carpet and terrazzo, so they are drawn plain in their colour for now.
 
-Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic` or `metal`; left out where none fits), and `shape` = `sphere` for the graph markers.
+Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic`, `metal` or `glass`; left out where none fits), and `shape` = `sphere` for the graph markers.
 
 By surface role, with home's default first (`Defaults.Finishes`). Variants of each come from tints and wear.
 
@@ -206,12 +206,13 @@ By surface role, with home's default first (`Defaults.Finishes`). Variants of ea
 
 - **Components** are `OpeningPart` assets of their own, named after their opening: `.back` (`Back`, as large as the front, 0.02 deep), `.lining` (`Through`, closing both sides and the top, and for hatches and vents all four edges), `.leaf` (with an `Anchor` and a `Hinge`, `Moves`), `.casement` and `.sill`. A sill can't stretch along the wall, so each width is an asset: 0.84, 1.0 (middle of a joined row) and 1.7 m.
 - **Handles** *(changed in P1.2)*: `.handle`, a component with the same anchor and hinge as the leaf, `Moves`. In the leaf's model it would make the leaf's box 0.15 m deep, and previews draw that box. Its plates on both faces of the leaf belong to it *(2026-12-29)*: with a keyhole on doors between rooms, with a knob and a slotted disc on bathroom doors.
+- **Leaves with frosted glass** *(2026-12-29)*: `.leaf.glass` is an alternative of `.leaf` with weight 0.5, so about 1 door in 3 has it; every door draws for itself. Between rooms it has a large pane above a panel, in bathroom doors a small window of 30 × 40 cm at eye level, and the grille stays. Same box, hinge and colours as the leaf without glass, so everything else about the door is the same.
 - **Casements** *(2026-12-28)*: what opens of a window is a `.casement` (tag `t.window.leaf`), hinged like a leaf; `.casement.left` and `.right` for two. Its box is 1.5 cm larger than its share of the clear area on every side and 5.5 cm deep: the inner 2 cm are a lip that lies on the inner face of the frame *(changed 2026-12-29)*. The hinge is at the lip's inner edge, `Offset` (∓0.015, −0.055, −0.015), so it opens without cutting into the frame: by 110° about Z, or by 30° about X where it tilts about its lower edge. It takes its look from the window's by number, so both have equally many variants. The windows of a joined row don't open.
-- **Glass** *(2026-12-29)*: the material slot `glass` is on whatever holds the pane: the casement, or the window itself where the pane is fixed. It is part of the model. How transparent it is stands in the `params` of its material (`opacity`), which the library passes on without reading them. Only the bathroom window has frosted glass (`home.mat.glass.frosted`), all others have clear one.
+- **Glass** *(2026-12-29)*: the material slot `glass` is on whatever holds the pane: the casement, or the window itself where the pane is fixed. It is part of the model. How transparent it is stands in the `params` of its material (`opacity`), which the library passes on without reading them. Bathroom windows and leaves of inner doors have frosted glass (`home.mat.glass.frosted`), all other windows have clear one.
 - **Handles of windows** aren't tagged as those of doors: they are only on the inside.
 - **Sills follow the thickness of the wall** *(2026-12-28)*: `Through` with `stretch: "Y"`, box Y −0.54 to 0 in a wall 1 m thick. So a sill starts inside the frame and ends 1 to 2.5 cm in front of the wall's inner surface, whatever the wall. It closes no side of the reveal.
 - **Sides:** a model's front faces +Y, so to somebody looking at the front, −X is on the right. A leaf with its hinge at X = 0 has it on the right as seen from the front, and `.left` of a joined row, at −X, is on the left only as seen from the room.
-- **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`.
+- **Sharing:** back face and lining are shared by openings with equal `Clear` and `Frame`, so all doors of 0.74 × 2.0 with a 0.05 frame use those of `home.door.interior`. The lining is a model too (`doors/home/lining`), stretched to the thickness of the wall.
 - **Hinges of doors** *(2026-12-29)*: level with the front of the frame, `Offset` (0, 0.02, 0), as real ones are; at the wall's surface the leaf would cut into the frame. They open by 90° about Z, twins by −90°. There is often a wall right beside a door, so not further.
 - **Two leaves** need two parts, `.leaf.left` (anchor 0, 0) and `.leaf.right` (anchor 1, 0), because the pivot of a leaf is at its hinge.
 - **Twins** (`Mirror`) are named with `.mirrored` and have a leaf of their own with its anchor at (1, 0). Openings that look the same mirrored need none.

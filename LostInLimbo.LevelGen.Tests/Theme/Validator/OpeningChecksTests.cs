@@ -85,4 +85,55 @@ public sealed class OpeningChecksTests
     // Assert: Now it needs one.
     IssueAssert.SingleIssue(result, EnIssueCode.CatalogAssetFieldMissing, LilIssueSubject.Catalog("assets/door.lining"));
   }
+
+  [Theory]
+  [InlineData("same", false)]
+  [InlineData("tags in another order", false)]
+  [InlineData("none", true)]
+  [InlineData("weight", true)]
+  [InlineData("tag", true)]
+  [InlineData("scope", true)]
+  [InlineData("one more", true)]
+  public void CheckMirror_WhenTwinsWouldDrawDifferentParts_ReportsBoth(string change, bool isWrong)
+  {
+    // Arrange: A door and its twin whose leaves have an alternative; one thing about that of the twin is changed.
+    var parts = new TestCatalogs.Valid();
+    parts.Assets["door.glass"] = parts.Assets["door.leaf"] with { Tags = ["c.old", "c.cheap"] };
+    parts.Assets["door.glass.mirrored"] = parts.Assets["door.leaf"] with
+    {
+      Tags = change switch { "tag" => ["c.old"], "tags in another order" => ["c.cheap", "c.old"], _ => ["c.old", "c.cheap"] },
+    };
+    parts.Assets["door.third"] = parts.Assets["door.leaf"];
+    var glass = new ThmAlternative { Asset = "door.glass", Weight = 0.5f };
+    var twin = glass with { Asset = "door.glass.mirrored", Weight = change == "weight" ? 1f : 0.5f };
+    void Leaf(string door, IReadOnlyList<ThmAlternative> alternatives, EnAlternativeScope scope) => parts.Asset(door, asset => asset with
+    {
+      Components = [.. asset.Components.Select(part => part.Moves ? part with { Alternatives = alternatives, AlternativeScope = scope } : part)],
+    });
+    Leaf("door", [glass], EnAlternativeScope.Opening);
+    Leaf("door.mirrored", change switch { "none" => [], "one more" => [twin, new ThmAlternative { Asset = "door.third" }], _ => [twin] },
+      change == "scope" ? EnAlternativeScope.Unit : EnAlternativeScope.Opening);
+
+    // Act: Check it.
+    var result = parts.Validate();
+
+    // Assert: Each of the two names the other.
+    if (isWrong) IssueAssert.OnlyCode(result, EnIssueCode.CatalogMirrorDiffers, 2);
+    else IssueAssert.Clean(result);
+  }
+
+  [Fact]
+  public void Check_SoundAlternatives_FindsNothing()
+  {
+    // Arrange: A door whose back face, lining and leaf each have another one.
+    var parts = new TestCatalogs.Valid();
+    foreach (var key in new[] { "door.back", "door.lining", "door.leaf" }) parts.Assets[key + ".other"] = parts.Assets[key];
+    parts.Asset("door.secret", asset => asset with
+    {
+      Components = [.. asset.Components.Select(part => part with { Alternatives = [new ThmAlternative { Asset = part.Asset + ".other", Weight = 0.5f }] })],
+    });
+
+    // Act/Assert: Nothing to report, although two back faces are named.
+    IssueAssert.Clean(parts.Validate());
+  }
 }

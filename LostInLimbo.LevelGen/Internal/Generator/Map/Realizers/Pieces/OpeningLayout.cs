@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -57,6 +59,11 @@ internal sealed class OpeningLayout
 
   /// <summary>Its description; null for a plain hole and a missing asset.</summary>
   public ThmAsset? Model { get; private init; }
+
+  /// <summary>
+  /// What each component of <see cref="Model"/> is, in their order: its own asset or the alternative drawn. Not checked to be a part.
+  /// </summary>
+  public IReadOnlyList<PieceAsset> Parts { get; private init; } = [];
 
   /// <summary>Look drawn for the opening's asset, which all its pieces share.</summary>
   public int Look { get; private init; }
@@ -126,6 +133,8 @@ internal sealed class OpeningLayout
       Asset = drawn, Model = model, Clear = modelClear, Outline = outline,
       IsFrameless = frame.MinV <= 0, Threshold = frame.MinV <= 0 ? ThresholdOf(map, opening, outline) : null,
       Look = PieceVariants.Shared(model, context.LookOf(chosen!, area?.Leaf, PieceContext.SourceOf(opening.Id, 0))),
+      Parts = model.Components.Select((component, index) => context.Assets.Of(area is null ? component.Asset
+        : context.Alternatives.KeyOf(component, index, opening.Id, area.Leaf, area.Unit))).ToArray(),
     };
   }
 

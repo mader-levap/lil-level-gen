@@ -7,6 +7,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -796,7 +797,17 @@ public sealed class MapRealizerTests
         .AddLooks(EnVariantScope.Area, TestCatalogs.Realizer.Wall, TestCatalogs.Realizer.Half, DebugKeys.Window, DebugKeys.WindowLeft)
         .AddLooks(EnVariantScope.Piece, TestCatalogs.Realizer.Fill, TestCatalogs.Realizer.Mass, TestCatalogs.Realizer.WideDoor, TestCatalogs.Realizer.WideLeaf);
       catalog.Degeneration = catalog.Degeneration with { ComponentMismatch = 0.5f };
-      catalog.Change(TestCatalogs.Realizer.WideDoor, door => door with { Threshold = TestCatalogs.Realizer.FloorThreshold });
+      catalog.Assets["tests.lining.other"] = catalog.Assets[TestCatalogs.Realizer.WideLining];
+      catalog.Assets["tests.leaf.other"] = catalog.Assets[TestCatalogs.Realizer.WideLeaf];
+      catalog.Change(TestCatalogs.Realizer.WideDoor, door => door with
+      {
+        Threshold = TestCatalogs.Realizer.FloorThreshold,
+        Components =
+        [
+          door.Components[0] with { Alternatives = [new ThmAlternative { Asset = "tests.lining.other" }], AlternativeScope = EnAlternativeScope.Unit },
+          door.Components[1] with { Alternatives = [new ThmAlternative { Asset = "tests.leaf.other" }] },
+        ],
+      });
       var plan = new ThemePlan(catalog.Create(), seed);
       var random = new Random(seed);
       var areas = new List<int> { 0 };

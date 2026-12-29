@@ -108,6 +108,25 @@ public sealed class OpeningFitTests
     Assert.Equal(fits, OpeningFit.Fits(Parts, door, Slot()));
   }
 
+  [Theory]
+  [InlineData(EnOpeningPlace.Back, null, "p4", true)]
+  [InlineData(EnOpeningPlace.Back, null, "p10", false)] // reaches into the opening's own model
+  [InlineData(EnOpeningPlace.Back, null, "gone", false)]
+  [InlineData(EnOpeningPlace.Front, 0f, "p19", true)] // a leaf stands inside the clear area
+  [InlineData(EnOpeningPlace.Front, 0f, "p20", false)]
+  [InlineData(EnOpeningPlace.Through, null, "gone", true)] // scaled to the wall
+  public void FitsDepth_CountsEveryAlternative(EnOpeningPlace place, float? anchor, string alternative, bool fits)
+  {
+    // Arrange: A door that fits with the component's own asset.
+    var component = new ThmOpeningComponent { Asset = "p2", Place = place, Anchor = anchor is { } at ? new Vector2(at, at) : null };
+    var door = Door with { Place = EnOpeningPlace.Middle, Depth = 0.11f, Components = [component] };
+    Assert.True(OpeningFit.FitsDepth(Parts, door, 0.15f), "The own asset should fit.");
+
+    // Act/Assert: Any of them may be drawn, so all must fit.
+    door = door with { Components = [component with { Alternatives = [new ThmAlternative { Asset = alternative }] }] };
+    Assert.Equal(fits, OpeningFit.FitsDepth(Parts, door, 0.15f));
+  }
+
   [Fact]
   public void FitsDepth_WithUnknownDepth_IsFalse()
   {

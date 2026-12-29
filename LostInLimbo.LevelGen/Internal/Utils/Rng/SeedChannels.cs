@@ -29,4 +29,7 @@ internal static class SeedChannels
 
   /// <summary>Salt for whether a component of an opening has a look of its own (derived from an area's seed).</summary>
   public const long Mismatch = 0x6D69736D61746368L; // "mismatch"
+
+  /// <summary>Salt for which of its alternatives a component of an opening is (derived from the seed of an area or its unit).</summary>
+  public const long Alternative = 0x616C7465726EL; // "altern"
 }

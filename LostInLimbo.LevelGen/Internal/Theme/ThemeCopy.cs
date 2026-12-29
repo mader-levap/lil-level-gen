@@ -205,8 +205,12 @@ internal sealed class ThemeCopy
   };
 
   /// <summary>Copy a component of an opening.</summary>
-  private ThmOpeningComponent Component(ThmOpeningComponent source, string path) =>
-    source with { Asset = KeyIn(_assets)(source.Asset, path + ".Asset") };
+  private ThmOpeningComponent Component(ThmOpeningComponent source, string path) => source with
+  {
+    Asset = KeyIn(_assets)(source.Asset, path + ".Asset"),
+    Alternatives = List(source.Alternatives, path + ".Alternatives",
+      (alternative, itemPath) => alternative with { Asset = KeyIn(_assets)(alternative.Asset, itemPath + ".Asset") }),
+  };
 
   /// <summary>Copy the parts of a joined opening.</summary>
   private ThmOpeningParts Parts(ThmOpeningParts source, string path)

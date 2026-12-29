@@ -37,7 +37,7 @@ internal static class VariantLooks
   /// The look a number stands for, by cumulative weight in order. The same number with other weights moves between looks as
   /// little as possible: as the later looks gain weight, it only moves to later ones.
   /// </summary>
-  /// <param name="weights">Weights of the looks, each at least 1; not empty.</param>
+  /// <param name="weights">Weights of the looks, the first at least 1, others 0 for one that must not come; not empty.</param>
   /// <param name="value">Number in [0, 1).</param>
   /// <returns>Index of the look.</returns>
   /// <exception cref="ArgumentException"><paramref name="weights"/> is empty.</exception>

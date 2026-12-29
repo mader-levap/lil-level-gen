@@ -178,6 +178,8 @@ internal static partial class TestCatalogs
       Anchor = new Vector2(0.25f, 0.5f),
       Moves = true,
       Hinge = new ThmHinge { Offset = new Vector3(0.01f, -0.02f, 0.03f), Axis = EnDimension.X, OpenAngle = -45f },
+      Alternatives = List(new ThmAlternative { Asset = "part.other", Weight = 0.5f }),
+      AlternativeScope = EnAlternativeScope.Unit,
     }),
     Parts = new ThmOpeningParts { Left = "part.left", Middle = "part.middle", Right = "part.right" },
     Mirror = "test.mirror",

@@ -16,7 +16,11 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// Decides those of its outside: the nearest area up the tree, itself included, that sets the subtheme, or the theme when the
 /// path has no subtheme. So a facade looks the same behind every room of a building.
 /// </param>
-internal sealed record AreaLook(ResolvedPath Path, PathLook Look, LookScope Leaf, LookScope Exterior);
+/// <param name="Unit">
+/// Decides what a unit shares, such as the handles of a flat: the area right above, or the area itself when it is a root or the one
+/// above has no theme the catalog knows.
+/// </param>
+internal sealed record AreaLook(ResolvedPath Path, PathLook Look, LookScope Leaf, LookScope Exterior, LookScope Unit);
 
 /// <summary>
 /// Finds how areas look, with their themes and degeneration resolved, and remembers it per area. For one realization: areas
@@ -56,7 +60,7 @@ internal sealed class AreaLooks
     if (ResolvePath(areaId) is { } path)
     {
       if (!_paths.TryGetValue(path, out var defaults)) _paths.Add(path, defaults = new PathLook(_map, _assets, path.Defaults));
-      look = new AreaLook(path, defaults, ScopeOf(areaId, path), ExteriorOf(areaId, path));
+      look = new AreaLook(path, defaults, ScopeOf(areaId, path), ExteriorOf(areaId, path), UnitOf(areaId, path));
     }
     _areas.Add(areaId, look);
     return look;
@@ -68,6 +72,10 @@ internal sealed class AreaLooks
   /// <summary>The scope of an area.</summary>
   private LookScope ScopeOf(int areaId, ResolvedPath path) =>
     new(areaId, _map.Areas[areaId - 1].Seed, LevelMapQueries.ResolveDegeneration(_map, areaId), path);
+
+  /// <summary>The scope of an area's unit.</summary>
+  private LookScope UnitOf(int areaId, ResolvedPath path) =>
+    _map.Areas[areaId - 1].ParentId is > 0 and var parent && ResolvePath(parent) is { } above ? ScopeOf(parent, above) : ScopeOf(areaId, path);
 
   /// <summary>The scope of an area's outside.</summary>
   /// <remarks>Resolving the path has checked that the parents end at a root.</remarks>

@@ -49,6 +49,7 @@ internal sealed class PieceContext
     Assets = new PieceAssets(editor, themes.Catalog);
     Areas = new AreaLooks(editor.Map, themes, Assets);
     Variants = new PieceVariants(themes.Catalog.Degeneration);
+    Alternatives = new PartAlternatives(themes.Catalog.Assets.Assets, Variants, themes.Catalog.Degeneration);
   }
 
   /// <summary>Editor of the map.</summary>
@@ -68,6 +69,9 @@ internal sealed class PieceContext
 
   /// <summary>Draws the looks of assets.</summary>
   public PieceVariants Variants { get; }
+
+  /// <summary>Draws which of its alternatives a component of an opening is.</summary>
+  public PartAlternatives Alternatives { get; }
 
   /// <summary>Looks of the faces of a space.</summary>
   /// <param name="spaceId">Id of a live space.</param>

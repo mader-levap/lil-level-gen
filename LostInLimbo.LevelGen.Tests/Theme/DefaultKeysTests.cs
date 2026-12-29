@@ -70,22 +70,22 @@ public sealed class DefaultKeysTests
   [Fact]
   public void WithRealized_FollowsEveryReferenceOnce()
   {
-    // Arrange: A joined window with a twin, whose parts have a component, a threshold and a reference back; and an unrelated asset.
+    // Arrange: A joined window with a twin, whose parts have components, one with an alternative, a threshold and a reference back; and an unrelated asset.
     var assets = new Dictionary<string, ThmAsset>
     {
       ["window"] = new() { Parts = new ThmOpeningParts { Left = "left", Middle = "middle", Right = "right" }, Mirror = "twin" },
       ["left"] = new() { Components = [new ThmOpeningComponent { Asset = "pane" }, new ThmOpeningComponent { Asset = "sill" }] },
-      ["middle"] = new() { Components = [new ThmOpeningComponent { Asset = "pane" }] },
+      ["middle"] = new() { Components = [new ThmOpeningComponent { Asset = "pane", Alternatives = [new ThmAlternative { Asset = "blind" }] }] },
       ["right"] = new() { Threshold = "strip" },
       ["twin"] = new() { Mirror = "window" },
-      ["pane"] = new(), ["sill"] = new(), ["strip"] = new(), ["sofa"] = new(),
+      ["pane"] = new(), ["blind"] = new(), ["sill"] = new(), ["strip"] = new(), ["sofa"] = new(),
     };
 
     // Act: Start with the window, twice, and a key the table lacks.
     var keys = DefaultKeys.WithRealized(assets, ["window", "gone", "window"]);
 
     // Assert: Everything it leads to, in the order found and without repeats.
-    Assert.Equal(["window", "gone", "left", "middle", "right", "twin", "pane", "sill", "strip"], keys);
+    Assert.Equal(["window", "gone", "left", "middle", "right", "twin", "pane", "sill", "blind", "strip"], keys);
   }
 
   /// <summary>One opening for exterior walls.</summary>

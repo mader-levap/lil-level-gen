@@ -96,7 +96,7 @@ internal static class OpeningFit
     foreach (var component in asset.Components)
     {
       if (component.Place == EnOpeningPlace.Through) continue;
-      if (!assets.TryGetValue(component.Asset, out var part) || part.Depth is not { } depth) return false;
+      if (DeepestOf(assets, component) is not { } depth) return false;
       if (depth > room + MapTolerances.PositionEpsilon) return false;
       if (component.Anchor != null) continue;
 
@@ -106,6 +106,18 @@ internal static class OpeningFit
       onOutline.Add(range);
     }
     return true;
+  }
+
+  /// <summary>Depth of the deepest asset a component may be, so that whichever is drawn fits; null when one is unknown.</summary>
+  private static float? DeepestOf(IReadOnlyDictionary<string, ThmAsset> assets, ThmOpeningComponent component)
+  {
+    var deepest = 0f;
+    foreach (var key in component.GetAssets())
+    {
+      if (!assets.TryGetValue(key, out var part) || part.Depth is not { } depth) return null;
+      deepest = MathF.Max(deepest, depth);
+    }
+    return deepest;
   }
 
   /// <summary>What a piece takes of the depth it may use, measured from the front.</summary>

@@ -39,11 +39,14 @@ public sealed class PieceHiddenSidesTests
 
     /// <summary>Create without faces.</summary>
     /// <param name="catalog">The catalog; null for the test catalog.</param>
-    public Plan(ThmCatalog? catalog = null)
+    /// <param name="theme">Key of the area's theme; null for none.</param>
+    /// <param name="seed">Seed of the map, from which that of the area follows.</param>
+    public Plan(ThmCatalog? catalog = null, string? theme = null, long seed = 1)
     {
+      Editor = new LevelMapEditor(new LilMap(), seed);
       Catalog = catalog ?? TestCatalogs.Realizer.Shared;
       Editor.AddSpace();
-      var area = Editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"] });
+      var area = Editor.AddArea(new LilAreaSpec { SpaceId = 1, Tags = ["s.room"], Theme = theme });
       Editor.FillOwners(1, new LilBox(new LilPoint(-20, -20, -8), new LilPoint(80, 40, 28)), area);
       const EnBoundaryFlags opaque = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable;
       ushort Type(string key, EnBoundaryKind kind, float thickness, EnBoundaryFlags flags) =>
@@ -56,7 +59,7 @@ public sealed class PieceHiddenSidesTests
     }
 
     /// <summary>Editor of the map.</summary>
-    public LevelMapEditor Editor { get; } = new(new LilMap(), 1);
+    public LevelMapEditor Editor { get; }
 
     /// <summary>The map.</summary>
     public LilMap Map => Editor.Map;
@@ -391,6 +394,37 @@ public sealed class PieceHiddenSidesTests
       plan.Fill(EnDimension.Y, 0, 0, 0, 3, 3, plan.Wall);
       plan.Cut(new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 2), default, EnOpeningKind.Doorway, TestCatalogs.Realizer.WideDoor);
       AssertHidden(plan, EnPieceSides.MinX | EnPieceSides.MaxX, plan.Realize().Panel(EnDimension.Y, 0, 1, 2), "Above the leaf");
+    }
+
+    [Fact]
+    public void AlternativeOfAFace_CoversAsDeepAsTheOneDrawn()
+    {
+      // Arrange: A door whose back face is deep enough to cover the wall beside it, or hardly there. One of them is drawn by seed.
+      const string thin = "tests.face.thin", deep = "tests.face.deep";
+      var catalog = new TestCatalogs.Realizer();
+      catalog.Assets[thin] = catalog.Assets[TestCatalogs.Realizer.WideLeaf] with { Depth = 0.01f };
+      catalog.Assets[deep] = catalog.Assets[TestCatalogs.Realizer.WideLeaf] with { Depth = ThemePlan.WallThickness };
+      catalog.Change(TestCatalogs.Realizer.WideDoor, door => door with
+      {
+        Place = EnOpeningPlace.Front, Depth = 0.01f,
+        Components = [new ThmOpeningComponent { Asset = thin, Place = EnOpeningPlace.Back, Alternatives = [new ThmAlternative { Asset = deep }] }],
+      });
+      var drawn = new HashSet<bool>();
+      for (var seed = 1; seed <= 20; seed++)
+      {
+        var plan = new Plan(catalog.Create(), TestCatalogs.Realizer.Main, seed);
+        plan.Fill(EnDimension.Y, 0, 0, 0, 3, 3, plan.Wall);
+        var id = plan.Cut(new LilFaceRect(EnDimension.Y, 0, 1, 0, 1, 2), new LilInset(0.1f, 0.2f, 0.1f, 0.1f), EnOpeningKind.Doorway, TestCatalogs.Realizer.WideDoor);
+
+        // Act: Realize.
+        plan.Realize();
+
+        // Assert: The rim beside it is hidden just when the deep one stands there.
+        var isDeep = plan.Map.Pieces.Any(piece => piece.Source.Id == id && plan.Map.Strings[piece.AssetKey] == deep);
+        Assert.Equal(isDeep, (plan.HiddenOf(plan.Panel(EnDimension.Y, 0, 0, 1)) & EnPieceSides.MaxX) != 0);
+        drawn.Add(isDeep);
+      }
+      Assert.Equal(2, drawn.Count);
     }
 
     [Fact]

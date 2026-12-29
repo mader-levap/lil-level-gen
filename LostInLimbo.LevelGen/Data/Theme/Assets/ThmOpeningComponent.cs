@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Theme.En;
 
@@ -39,4 +41,17 @@ public sealed record ThmOpeningComponent
   /// doesn't turn or nothing is known. Parts that move together, such as a leaf and its handle, need the same one.
   /// </summary>
   public ThmHinge? Hinge { get; init; }
+
+  /// <summary>
+  /// Other assets that may be drawn instead of <see cref="Asset"/>; empty for none. Everything else about the component stays the
+  /// same. Which one it is follows from seeds and the order of this list, so a mirrored twin needs the same list of its own parts.
+  /// </summary>
+  public IReadOnlyList<ThmAlternative> Alternatives { get; init; } = [];
+
+  /// <summary>Which openings share the asset drawn among the <see cref="Alternatives"/>.</summary>
+  public EnAlternativeScope AlternativeScope { get; init; }
+
+  /// <summary>Lists every asset the component may be drawn with.</summary>
+  /// <returns>Keys: <see cref="Asset"/>, then those of the <see cref="Alternatives"/>.</returns>
+  public IEnumerable<string> GetAssets() => Alternatives.Select(alternative => alternative.Asset).Prepend(Asset);
 }

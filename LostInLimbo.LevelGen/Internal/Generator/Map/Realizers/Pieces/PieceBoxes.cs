@@ -164,11 +164,12 @@ internal sealed class PieceBoxes
   {
     if (layout.Model is not { } model) return;
     AddRing(boxes, layout, model.Place, model.Depth);
-    foreach (var component in model.Components)
+    for (var index = 0; index < model.Components.Count; index++)
     {
+      var component = model.Components[index];
       if (component.Moves) continue;
       if (component.Place == EnOpeningPlace.Through) AddClosed(boxes, layout, component.Closes);
-      else if (component.Anchor is null) AddRing(boxes, layout, component.Place, _context.Assets.Of(component.Asset).Asset?.Depth);
+      else if (component.Anchor is null) AddRing(boxes, layout, component.Place, layout.Parts[index].Asset?.Depth);
     }
   }
 

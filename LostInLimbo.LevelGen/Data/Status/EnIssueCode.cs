@@ -558,10 +558,10 @@ public enum EnIssueCode : ushort
   CatalogAnchorInvalid,
   /// <summary>
   /// An opening's own model stands through the wall, a component through the wall doesn't stretch in depth, another component
-  /// closes edges, or the threshold doesn't stretch along all axes.
+  /// closes edges, an alternative is named twice, or the threshold doesn't stretch along all axes.
   /// </summary>
   CatalogComponentInvalid,
-  /// <summary>A mirrored twin differs from its asset in size, place or fit.</summary>
+  /// <summary>A mirrored twin differs from its asset in size, place, fit or the alternatives of its components.</summary>
   CatalogMirrorDiffers,
   /// <summary>A part of a joined opening or dressing doesn't fit the same opening kinds as its asset.</summary>
   CatalogPartKindsDiffer,

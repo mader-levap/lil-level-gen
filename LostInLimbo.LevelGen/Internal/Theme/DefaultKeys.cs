@@ -60,6 +60,7 @@ internal static class DefaultKeys
     }
     if (asset.Mirror is { } mirror) yield return mirror;
     if (asset.Threshold is { } threshold) yield return threshold;
-    foreach (var component in asset.Components) yield return component.Asset;
+    foreach (var component in asset.Components)
+      foreach (var part in component.GetAssets()) yield return part;
   }
 }

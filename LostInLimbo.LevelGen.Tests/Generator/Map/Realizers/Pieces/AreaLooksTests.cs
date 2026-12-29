@@ -127,6 +127,37 @@ public sealed class AreaLooksTests
     Assert.Contains(decayed, door => door.Leaf != door.Door && door.Leaf != door.Lining);
   }
 
+  [Theory]
+  [InlineData(EnAlternativeScope.Opening, 0f)]
+  [InlineData(EnAlternativeScope.Unit, 0f)]
+  [InlineData(EnAlternativeScope.Unit, Full)]
+  public void AlternativesOfALeaf_DifferByDoor_OrAreSharedByAFlat(EnAlternativeScope scope, float degeneration)
+  {
+    // Arrange: Doors in all rooms of a flat, whose leaf has an alternative.
+    const string other = "tests.wide.leaf.other";
+    var catalog = Looks(EnVariantScope.Area);
+    catalog.Assets[other] = catalog.Assets[Catalog.WideLeaf];
+    catalog.Change(Catalog.WideDoor, door => door with
+    {
+      Components = [.. door.Components.Select(part => part.Moves ? part with { Alternatives = [new ThmAlternative { Asset = other }], AlternativeScope = scope } : part)],
+    });
+    catalog.Degeneration = catalog.Degeneration with { FullDegeneration = Full, ComponentMismatch = 1f };
+    var plan = Building(catalog, Catalog.Flat, degeneration);
+    var ids = Enumerable.Range(0, Rooms).SelectMany(room => new[] { 0, 2 }.Select(at => plan.Open(
+      new LilFaceRect(EnDimension.Y, 0, room * RoomLength + at, 0, 1, 2),
+      change: spec => spec with { Asset = Catalog.WideDoor, Inset = new LilInset(0.1f, 0.1f, 0.1f, 0.2f) }))).ToArray();
+
+    // Act: Realize.
+    plan.RealizeAndCompare();
+
+    // Assert: Every door has one leaf, at the same place whichever it is.
+    var leaves = ids.Select(id => Assert.Single(PiecesOfOpening(plan.Map, id), piece => plan.KeyOf(piece) is other or Catalog.WideLeaf)).ToArray();
+    Assert.Single(leaves.Select(leaf => (leaf.Position.Y, leaf.Position.Z, leaf.Rotation, leaf.Scale)).Distinct());
+
+    // Assert: One for the whole flat only when it shares them and nothing has decayed.
+    Assert.Equal(scope == EnAlternativeScope.Unit && degeneration == 0 ? 1 : 2, leaves.Select(plan.KeyOf).Distinct().Count());
+  }
+
   [Fact]
   public void PartsOfARow_HaveTheLookOfTheRowsAsset_OrTheBaseLookWithoutIt()
   {

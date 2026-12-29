@@ -87,7 +87,7 @@ internal sealed class OpeningPieces
   {
     var isTurned = layout.IsTurnedAt(component.Place);
     var isThrough = component.Place == EnOpeningPlace.Through;
-    var part = _context.Assets.Of(component.Asset);
+    var part = layout.Parts[index];
     if (part.Asset is not { Kind: EnThmAssetKind.OpeningPart } asset)
       return Missing(layout, layout.DepthAt(component.Place), isTurned, isThrough ? 2 * layout.Half : PieceContext.MinDepth);
     var look = layout.Area is { } area ? _context.Variants.OfComponent(asset, layout.Look, area.Leaf, layout.Opening.Id, index) : 0;

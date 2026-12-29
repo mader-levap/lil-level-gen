@@ -273,6 +273,31 @@ internal static class CatalogCases
       parts => Component(parts, 2, component => component with { Hinge = Hinge() with { Axis = (EnDimension)3 } })),
     new("hinge away from the anchor of a part without a box", CatalogComponentInvalid, "assets/door.secret",
       parts => Component(parts, 2, component => component with { Hinge = Hinge() with { Offset = Vector3.UnitY } })),
+    new("alternative of weight 0", CatalogWeightInvalid, "assets/door.secret", parts => Alternative(parts, 0, "door.glass", weight: 0f)),
+    new("alternatives shared by nobody", CatalogEnumUndefined, "assets/door.secret",
+      parts => Alternative(parts, 2, "door.glass", component => component with { AlternativeScope = (EnAlternativeScope)9 })),
+    new("own asset as an alternative", CatalogComponentInvalid, "assets/door.secret", parts => Alternative(parts, 2, "door.leaf")),
+    new("same alternative twice", CatalogComponentInvalid, "assets/door.secret", parts => Alternative(parts, 2, "door.glass",
+      component => component with { Alternatives = [.. component.Alternatives, .. component.Alternatives] })),
+    new("unknown alternative", CatalogReferenceMissing, "assets/door.secret", parts => Alternative(parts, 2, "door.gone")),
+    new("door as an alternative", CatalogAssetKindWrong, "assets/door.secret", parts => Alternative(parts, 2, "door")),
+    new("alternative without a depth", CatalogAssetFieldMissing, "assets/door.glass", parts =>
+    {
+      Alternative(parts, 2, "door.glass");
+      parts.Asset("door.glass", asset => asset with { Depth = null });
+    }),
+    new("alternative lining of fixed depth", CatalogComponentInvalid, "assets/door.secret", parts => Alternative(parts, 1, "door.glass")),
+    new("alternative without a box, whose hinge is away from the anchor", CatalogComponentInvalid, "assets/door.secret", parts =>
+    {
+      parts.Asset("door.leaf", asset => asset with { Box = new(Vector3.Zero, Vector3.One) });
+      Alternative(parts, 2, "door.glass", component => component with { Hinge = Hinge() with { Offset = Vector3.UnitY } });
+      parts.Asset("door.glass", asset => asset with { Box = null });
+    }),
+    new("alternative with another number of looks", CatalogVariantCountDiffers, "assets/door.secret", parts =>
+    {
+      Alternative(parts, 2, "door.glass");
+      parts.Asset("door.glass", asset => asset with { Variants = [new ThmVariant(), new ThmVariant()] });
+    }, Warning),
     new("unknown component", CatalogReferenceMissing, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door.gone" })),
     new("door as a component", CatalogAssetKindWrong, "assets/door.secret", parts => Component(parts, 0, component => component with { Asset = "door" })),
     new("dressing as a part of a window", CatalogAssetKindWrong, "assets/window",
@@ -569,6 +594,17 @@ internal static class CatalogCases
     components[index] = change(components[index]);
     return asset with { Components = components };
   });
+
+  /// <summary>Give a component of the secret door an alternative; <c>door.glass</c> is a new asset like the leaf.</summary>
+  private static void Alternative(Valid parts, int index, string key, Func<ThmOpeningComponent, ThmOpeningComponent>? change = null, float weight = 1f)
+  {
+    parts.Assets["door.glass"] = parts.Assets["door.leaf"];
+    Component(parts, index, component =>
+    {
+      var changed = component with { Alternatives = [new ThmAlternative { Asset = key, Weight = weight }] };
+      return change is null ? changed : change(changed);
+    });
+  }
 
   /// <summary>A hinge at the anchor.</summary>
   private static ThmHinge Hinge() => new() { OpenAngle = 90f };

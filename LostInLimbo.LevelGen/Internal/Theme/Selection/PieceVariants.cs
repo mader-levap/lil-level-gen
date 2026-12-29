@@ -64,11 +64,23 @@ internal sealed class PieceVariants
   public int OfComponent(ThmAsset component, int openingLook, LookScope scope, int openingId, int index)
   {
     if (component.Variants.Count == 0) return 0;
-    var seed = SeedDerivation.Derive(SeedDerivation.Derive(scope.Seed, SeedChannels.Mismatch), openingId, index);
-    if (Number(seed) < _decay.ComponentMismatch * DegenerationCurve.Progress(_decay, scope.Degeneration))
-      return Draw(component, scope, SeedDerivation.Mix(seed));
-    return Shared(component, openingLook);
+    return IsMismatched(scope, openingId, index) ? Draw(component, scope, SeedDerivation.Mix(MismatchSeed(scope, openingId, index))) : Shared(component, openingLook);
   }
+
+  /// <summary>
+  /// Whether degeneration makes a component of an opening differ from the others: in its look, and in which of its alternatives it is
+  /// where a unit shares them. One that differs keeps differing at a higher degeneration.
+  /// </summary>
+  /// <param name="scope">The area that decides for the opening.</param>
+  /// <param name="openingId">Id of the opening.</param>
+  /// <param name="index">Index of the component in its opening asset.</param>
+  /// <returns>True when it does.</returns>
+  public bool IsMismatched(LookScope scope, int openingId, int index) =>
+    Number(MismatchSeed(scope, openingId, index)) < _decay.ComponentMismatch * DegenerationCurve.Progress(_decay, scope.Degeneration);
+
+  /// <summary>Seed of whether a component differs.</summary>
+  private static long MismatchSeed(LookScope scope, int openingId, int index) =>
+    SeedDerivation.Derive(SeedDerivation.Derive(scope.Seed, SeedChannels.Mismatch), openingId, index);
 
   /// <summary>The look an asset takes over from another by number.</summary>
   /// <param name="asset">The asset that takes it.</param>
@@ -84,5 +96,7 @@ internal sealed class PieceVariants
     VariantLooks.Choose(VariantLooks.Weights(asset, scope.Path, _decay, scope.Degeneration), Number(seed));
 
   /// <summary>A seed as a number in [0, 1), from its top 53 bits.</summary>
-  private static double Number(long seed) => (seed >>> DroppedBits) / Steps;
+  /// <param name="seed">The seed.</param>
+  /// <returns>The number.</returns>
+  public static double Number(long seed) => (seed >>> DroppedBits) / Steps;
 }

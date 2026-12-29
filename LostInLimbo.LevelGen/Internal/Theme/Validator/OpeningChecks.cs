@@ -28,7 +28,7 @@ internal static class OpeningChecks
     var parts = new HashSet<string>(checks.Assets.Assets.Values.Where(asset => asset.Parts != null)
       .SelectMany(asset => new[] { asset.Parts!.Left, asset.Parts.Middle, asset.Parts.Right }));
     var needDepth = new HashSet<string>(checks.Assets.Assets.Values.SelectMany(asset => asset.Components)
-      .Where(component => component.Place != EnOpeningPlace.Through).Select(component => component.Asset));
+      .Where(component => component.Place != EnOpeningPlace.Through).SelectMany(component => component.GetAssets()));
 
     foreach (var (key, asset) in checks.Assets.Assets)
     {
@@ -139,15 +139,36 @@ internal static class OpeningChecks
       if (component.Closes != EnOpeningEdges.None && component.Place != EnOpeningPlace.Through)
         checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} closes edges, which only one standing through the wall can.");
       if (component.Hinge is { } hinge) CheckHinge(checks, path, index, component, hinge);
-      if (checks.FindAsset(path, component.Asset, EnThmAssetKind.OpeningPart, name) is not { } part) continue;
-      if (component.Place == EnOpeningPlace.Through && (part.Stretch & EnThmAxes.Y) == 0)
-        checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} (\"{component.Asset}\") stands through the wall but doesn't stretch along Y.");
-      if (component.Hinge is { } moved && moved.Offset != default && part.Box is null)
-        checks.Error(EnIssueCode.CatalogComponentInvalid, path,
-          $"the hinge of {name} is away from its anchor, but \"{component.Asset}\" has no Box that says where the part is then.");
-      CheckVariantCount(checks, path, asset, component.Asset, part);
+      CheckPart(checks, path, asset, component, component.Asset, name);
+      CheckAlternatives(checks, path, asset, component, index);
     }
     CheckOutlinePlaces(checks, path, asset);
+  }
+
+  /// <summary>Check one of the assets a component may be.</summary>
+  private static void CheckPart(CatalogChecks checks, string path, ThmAsset asset, ThmOpeningComponent component, string key, string name)
+  {
+    if (checks.FindAsset(path, key, EnThmAssetKind.OpeningPart, name) is not { } part) return;
+    if (component.Place == EnOpeningPlace.Through && (part.Stretch & EnThmAxes.Y) == 0)
+      checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} (\"{key}\") stands through the wall but doesn't stretch along Y.");
+    if (component.Hinge is { } moved && moved.Offset != default && part.Box is null)
+      checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"the hinge of {name} is away from its anchor, but \"{key}\" has no Box that says where the part is then.");
+    CheckVariantCount(checks, path, asset, key, part);
+  }
+
+  /// <summary>Check what a component may be instead of its own asset.</summary>
+  private static void CheckAlternatives(CatalogChecks checks, string path, ThmAsset asset, ThmOpeningComponent component, int index)
+  {
+    checks.CheckDefined(path, Invariant($"Components[{index}].AlternativeScope"), component.AlternativeScope);
+    var seen = new HashSet<string> { component.Asset };
+    for (var number = 0; number < component.Alternatives.Count; number++)
+    {
+      var alternative = component.Alternatives[number];
+      var name = Invariant($"alternative {number} of component {index}");
+      checks.CheckWeight(path, $"the weight of {name}", alternative.Weight);
+      if (seen.Add(alternative.Asset)) CheckPart(checks, path, asset, component, alternative.Asset, name);
+      else checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"{name} is \"{alternative.Asset}\" once more; give one of them a higher weight instead.");
+    }
   }
 
   /// <summary>Check how a component turns, and that it is one that can.</summary>
@@ -227,6 +248,7 @@ internal static class OpeningChecks
       if (!IsSameDepth(asset.Depth, twin.Depth)) differences.Add("Depth");
       if (asset.Place != twin.Place) differences.Add("Place");
     }
+    if (!HaveSameAlternatives(checks, asset, twin)) differences.Add("Alternatives (their number, weights, tags or scope, component by component)");
     if (differences.Count > 0)
       checks.Error(EnIssueCode.CatalogMirrorDiffers, path, $"its mirrored twin \"{key}\" differs in {string.Join(", ", differences)}.");
   }
@@ -249,6 +271,29 @@ internal static class OpeningChecks
     if (!KindsOf(asset).SetEquals(KindsOf(other))) return false;
     if (asset.Kind != EnThmAssetKind.Opening || asset.Fits is not { } fits || other.Fits is not { } otherFits) return true;
     return fits.Openings.All(entry => new HashSet<EnBoundaryKind>(entry.Value).SetEquals(otherFits.Openings[entry.Key]));
+  }
+
+  /// <summary>
+  /// Whether two openings draw the same alternatives, by their place in the list. Tags count where there is something to draw, because
+  /// preferences for them change the weights.
+  /// </summary>
+  private static bool HaveSameAlternatives(CatalogChecks checks, ThmAsset asset, ThmAsset twin)
+  {
+    for (var index = 0; index < Math.Max(asset.Components.Count, twin.Components.Count); index++)
+    {
+      var own = index < asset.Components.Count ? asset.Components[index] : new ThmOpeningComponent();
+      var other = index < twin.Components.Count ? twin.Components[index] : new ThmOpeningComponent();
+      if (own.Alternatives.Count == 0 && other.Alternatives.Count == 0) continue;
+      if (own.AlternativeScope != other.AlternativeScope || !WeightsOf(own).SequenceEqual(WeightsOf(other))
+        || own.GetAssets().Zip(other.GetAssets(), HaveSameTags).Contains(false)) return false;
+    }
+    return true;
+
+    static IEnumerable<float> WeightsOf(ThmOpeningComponent component) => component.Alternatives.Select(alternative => alternative.Weight);
+
+    // An unknown asset is reported on its own.
+    bool HaveSameTags(string first, string second) => !checks.Assets.Assets.TryGetValue(first, out var a) || !checks.Assets.Assets.TryGetValue(second, out var b)
+      || new HashSet<string>(a.Tags).SetEquals(b.Tags);
   }
 
   /// <summary>Whether two frames are the same with left and right swapped.</summary>
