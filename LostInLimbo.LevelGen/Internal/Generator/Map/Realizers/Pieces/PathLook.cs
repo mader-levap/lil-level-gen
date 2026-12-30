@@ -74,6 +74,9 @@ internal sealed class PathLook
   public PieceAsset? SeamOf(EnDimension normal, EnFaceSide side) => _assets.OfOptional(
     normal != EnDimension.Z ? _defaults.Seams?.Wall : side == EnFaceSide.B ? _defaults.Seams?.Floor : _defaults.Seams?.Ceiling);
 
+  /// <summary>Tags of materials that meet without a seam when both have the same one; empty for none.</summary>
+  public IReadOnlyList<string> Seamless => _defaults.Seams?.Seamless ?? [];
+
   /// <summary>The default material of a surface.</summary>
   /// <param name="role">Its role.</param>
   /// <returns>Index in the map's finishes; 0 when the path names none.</returns>

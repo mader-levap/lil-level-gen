@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
@@ -24,6 +25,10 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// <para>
 /// A face with an opening counts where wall fill reaches the edge. The asset is the one the dominant of the two dressing paths
 /// names for that kind of surface; when it names none, there is no seam.
+/// </para>
+/// <para>
+/// Within one zone, materials of a kind that its look lists (<see cref="Data.Theme.Themes.ThmSeamDefaults.Seamless"/>), such as two
+/// kinds of tiles, meet without a seam when their panels are the same. Where two zones meet there is one, whatever the materials.
 /// </para>
 /// <para>
 /// A threshold that continues the floors on both sides of a door (<see cref="AssetRules.ContinuesFloors"/>) has the floors' seam
@@ -166,7 +171,7 @@ internal sealed class SeamPieces
     var (a, b) = (FloorLook.Of(_context, opening, EnFaceSide.A), FloorLook.Of(_context, opening, EnFaceSide.B));
     if (a.Area is null || b.Area is null || a.Material == 0 || b.Material == 0 || a.Material == b.Material) return;
     var area = ThemeBorders.DominantSide(a.Area.Path, b.Area.Path) == EnFaceSide.B ? b.Area : a.Area;
-    if (area.Look.SeamOf(EnDimension.Z, EnFaceSide.B) is not { } asset) return;
+    if (area.Look.SeamOf(EnDimension.Z, EnFaceSide.B) is not { } asset || IsSeamless(a.Area, a.Material, b.Area, b.Material)) return;
 
     var rect = opening.Rect;
     for (var column = rect.MinU; column < rect.MaxU; column++)
@@ -208,9 +213,19 @@ internal sealed class SeamPieces
       var (a, b) = (looks.Side(aroundFirst, first, side), looks.Side(aroundSecond, second, side));
       if (a.Material == b.Material && a.Panels.IsSameAs(b.Panels)) continue;
       var area = ThemeBorders.DominantSide(a.Area?.Path, b.Area?.Path) == EnFaceSide.B ? b.Area : a.Area;
-      if (area?.Look.SeamOf(edge.Normal, side) is not { } asset) continue;
+      if (area?.Look.SeamOf(edge.Normal, side) is not { } asset || a.Panels.IsSameAs(b.Panels) && IsSeamless(a.Area, a.Material, b.Area, b.Material)) continue;
       AddSeam(spaceId, edge, side, type.Thickness / 2, asset, area, a.Material, b.Material, cells);
     }
+  }
+
+  /// <summary>Whether two different materials meet without a seam: in one zone, and of a kind that its look lists.</summary>
+  private bool IsSeamless(AreaLook? first, ushort firstMaterial, AreaLook? second, ushort secondMaterial)
+  {
+    if (first is null || second is null || first.Path.Path != second.Path.Path || first.Look.Seamless.Count == 0) return false;
+    var (tags, others) = (_context.Assets.TagsOf(firstMaterial), _context.Assets.TagsOf(secondMaterial));
+    foreach (var tag in first.Look.Seamless)
+      if (tags.Contains(tag) && others.Contains(tag)) return true;
+    return false;
   }
 
   /// <summary>Add one seam.</summary>

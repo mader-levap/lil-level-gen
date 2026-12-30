@@ -38,7 +38,13 @@
     "mass": "home.geo.mass",
     "openings": { "Doorway": { "InteriorWall": "home.door.interior" }, "Window": { "ExteriorWall": "home.window.1x2" } },
     "filler": "home.geo.filler",
-    "seams": { "floor": "home.geo.seam.floor", "wall": "home.geo.seam.wall", "ceiling": "home.geo.seam.ceiling", "threshold": "home.geo.seam.threshold" }
+    "seams": {
+      "floor": "home.geo.seam.floor",
+      "wall": "home.geo.seam.wall",
+      "ceiling": "home.geo.seam.ceiling",
+      "threshold": "home.geo.seam.threshold",
+      "seamless": ["t.tile", "t.lino", "t.paint"]
+    }
   },
   "assets": [
     { "tags": ["o.home"], "exclude": ["t.sanitary", "t.washingmachine", "t.lamp.hanging"] },

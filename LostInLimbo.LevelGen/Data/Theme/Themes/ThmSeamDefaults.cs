@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace LostInLimbo.LevelGen.Data.Theme.Themes;
 
 /// <summary>Default seams, by asset key.</summary>
@@ -30,4 +32,11 @@ public sealed record ThmSeamDefaults
   /// theme then shows a stand-in there.
   /// </summary>
   public string? Threshold { get; init; }
+
+  /// <summary>
+  /// Tags of materials that need no seam among themselves, e.g. <c>t.tile</c>: two surfaces whose materials both have one of them
+  /// meet without one, on floors, walls and ceilings. Only within one zone, and when their panels are the same; where two zones meet,
+  /// there always is a seam. Null takes the earlier level's list; a list replaces it as a whole, so an empty one allows none.
+  /// </summary>
+  public IReadOnlyList<string>? Seamless { get; init; }
 }

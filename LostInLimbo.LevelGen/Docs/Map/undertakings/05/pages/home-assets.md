@@ -61,11 +61,13 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 | `home.geo.fill` | HalfPanel | X, Z | `Fill` of every panel set | the wall around openings, and visible edges |
 | `home.geo.mass` | HalfPanel | none | `Mass` | bare solid cells |
 | `home.geo.filler` | Filler | X, Y, Z | `Filler` | notches where walls and slabs meet |
-| `home.geo.seam.floor` | Seam | none | `Seams.Floor` | a metal or wooden strip where two floors meet |
+| `home.geo.seam.floor` | Seam | none | `Seams.Floor` | a flat strip of brushed metal (`home.mat.seam.metal`), 4 cm wide and 4 mm high, where two floors meet |
 | `home.geo.seam.wall` | Seam | none | `Seams.Wall` | |
 | `home.geo.seam.ceiling` | Seam | none | `Seams.Ceiling` | |
 | `home.geo.seam.threshold` | Seam | X, Y, Z | `Seams.Threshold` | wood, under inner doors; model `doors/home/threshold` |
 | `home.geo.seam.threshold.stone` | Seam | X, Y, Z | – | named by entrance, front and balcony doors as their `Threshold` |
+
+Tiles, lino and paint need no strip among themselves within one zone (`Seams.Seamless` in the theme's defaults: `t.tile`, `t.lino`, `t.paint`). Where two zones meet without a door, there always is one.
 
 Walls with relief (panelling, stucco) are half panels of their own and come later.
 
@@ -73,7 +75,7 @@ Walls with relief (panelling, stucco) are half panels of their own and come late
 
 *(P1.2)* Surface finishes are named `home.fin.<surface>.<thing>`, e.g. `home.fin.wall.paint.white`, and materials of models `home.mat.<thing>`. Which rooms may have a finish is said by the theme's includes: tiles only in wet rooms and kitchens, wallpaper, wood and carpet in the rooms of a flat, dado and terrazzo in public rooms, concrete and brick in cellars, boiler rooms and attics. Not in the catalog yet, because a block can't use them: silk, marble, stucco, stone cladding, wrought iron, wooden railings and wooden beams.
 
-`pattern` can only be what the editor app knows. It has nothing for tiles, brick, lino, carpet and terrazzo, so they are drawn plain in their colour for now.
+`pattern` can only be what the editor app knows. It has nothing for brick, carpet and terrazzo, so they are drawn plain in their colour for now. *(2026-12-30)* Tiles, lino, textured plaster and paint have patterns made for them; the sizes in their descriptions are those of the images. The blue mosaic, the soviet and the checkered tiles and the patterned lino have colours of their own there, and `color` is only their average.
 
 Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic`, `metal` or `glass`; left out where none fits), and `shape` = `sphere` for the graph markers.
 

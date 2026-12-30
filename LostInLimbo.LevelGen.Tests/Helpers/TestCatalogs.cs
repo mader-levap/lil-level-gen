@@ -231,7 +231,7 @@ internal static partial class TestCatalogs
     Openings = Openings(reversed, "open"),
     SecretOpenings = Openings(reversed, "secret"),
     Filler = "filler",
-    Seams = new ThmSeamDefaults { Floor = "seam.floor", Wall = "seam.wall", Ceiling = "seam.ceiling", Threshold = "seam.threshold" },
+    Seams = new ThmSeamDefaults { Floor = "seam.floor", Wall = "seam.wall", Ceiling = "seam.ceiling", Threshold = "seam.threshold", Seamless = List("t.tile", "t.lino") },
     Features = new ThmFeatureDefaults
     {
       ByShape = Map(reversed, (EnFeatureShape.Spiral, "stairs.spiral"), (EnFeatureShape.Straight, "stairs.straight")),

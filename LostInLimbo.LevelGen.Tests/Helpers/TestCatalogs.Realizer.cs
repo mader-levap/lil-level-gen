@@ -97,6 +97,9 @@ internal static partial class TestCatalogs
     /// <summary>Further zones of <see cref="Main"/>.</summary>
     public Dictionary<string, ThmZone> MoreZones { get; } = new();
 
+    /// <summary>Further materials with their tags.</summary>
+    public Dictionary<string, string[]> MoreMaterials { get; } = new();
+
     /// <summary>Knobs of <see cref="Main"/>.</summary>
     public Dictionary<string, ThmKnob> Knobs { get; } = new();
 
@@ -137,7 +140,8 @@ internal static partial class TestCatalogs
       BoundaryTypes = DebugThemeCatalog.Shared.Assets.BoundaryTypes,
       Materials = new Dictionary<string, ThmMaterial>(DebugThemeCatalog.Shared.Assets.Materials.Concat(
         new[] { OtherWallpaper, OtherFacade, OtherFloor, OtherCeiling, OtherUnderside, OtherRoof, OtherMass, Tiles }
-          .Select(key => new KeyValuePair<string, ThmMaterial>(key, new ThmMaterial { Tags = [Tag] })))),
+          .Select(key => new KeyValuePair<string, ThmMaterial>(key, new ThmMaterial { Tags = [Tag] })))
+        .Concat(MoreMaterials.Select(pair => new KeyValuePair<string, ThmMaterial>(pair.Key, new ThmMaterial { Tags = pair.Value })))),
       Assets = Assets,
     };
 

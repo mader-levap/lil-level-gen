@@ -329,6 +329,7 @@ internal sealed class ThemeCopy
       Wall = Spelled(_assets, seams.Wall),
       Ceiling = Spelled(_assets, seams.Ceiling),
       Threshold = Spelled(_assets, seams.Threshold),
+      Seamless = seams.Seamless is null ? null : Texts(seams.Seamless, path + ".Seams.Seamless"),
     },
     Features = source.Features is null ? null : source.Features with
     {

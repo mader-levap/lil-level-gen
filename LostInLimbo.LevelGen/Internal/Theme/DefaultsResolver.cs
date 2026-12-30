@@ -113,6 +113,7 @@ internal static class DefaultsResolver
           Wall = seams.Wall ?? _seams.Wall,
           Ceiling = seams.Ceiling ?? _seams.Ceiling,
           Threshold = seams.Threshold ?? _seams.Threshold,
+          Seamless = seams.Seamless ?? _seams.Seamless,
         };
       }
       _mass = level.Mass ?? _mass;

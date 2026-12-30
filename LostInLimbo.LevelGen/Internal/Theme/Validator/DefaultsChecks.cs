@@ -72,6 +72,7 @@ internal static class DefaultsChecks
       foreach (var (key, name) in new[] { (seams.Floor, "floor"), (seams.Wall, "wall"), (seams.Ceiling, "ceiling"), (seams.Threshold, "threshold") })
         if (key != null && checks.FindAsset(path, key, EnThmAssetKind.Seam, $"{name} seam") is { } seam && name == "threshold" && !AssetRules.FillsGap(seam))
           Misfit(checks, path, $"the threshold seam \"{key}\" must stretch along X, Y and Z");
+      if (seams.Seamless is { } seamless) checks.CheckTags(path, seamless, "tag of a seamless kind");
     }
     if (defaults.Features is not { } features) return;
     foreach (var (shape, key) in features.ByShape)

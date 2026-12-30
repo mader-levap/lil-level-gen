@@ -24,22 +24,22 @@
     "home.fin.wall.paint.white": {
       "description": "Interior wall painted warm white: matte emulsion with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#EDEBE4", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#EDEBE4", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.cream": {
       "description": "Interior wall painted cream, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#EADFC0", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#EADFC0", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.green": {
       "description": "Interior wall painted pale green, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#BFD0B4", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#BFD0B4", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.blue": {
       "description": "Interior wall painted pale blue, matte, with a very faint roller grain.",
       "tags": ["o.home", "t.wall", "t.paint"],
-      "params": { "color": "#BCCBD9", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#BCCBD9", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.wallpaper.floral": {
       "description": "Wallpaper with small, pale flowers on a cream ground, in regular rows. Matte paper.",
@@ -74,22 +74,22 @@
     "home.fin.wall.tile.white.small": {
       "description": "Small square wall tiles, 10 cm, glossy white, with thin light grey joints.",
       "tags": ["o.home", "t.wall", "t.tile"],
-      "params": { "color": "#E8ECEC", "wear": "ceramic" }
+      "params": { "color": "#E8ECEC", "pattern": "tile.small", "wear": "ceramic" }
     },
     "home.fin.wall.tile.white.large": {
       "description": "Large rectangular wall tiles, 30 x 60 cm, satin white, with hardly visible joints.",
       "tags": ["o.home", "t.wall", "t.tile", "c.modern"],
-      "params": { "color": "#EEF1F1", "wear": "ceramic" }
+      "params": { "color": "#EEF1F1", "pattern": "tile.large", "wear": "ceramic" }
     },
     "home.fin.wall.tile.mosaic.blue": {
       "description": "Glass mosaic of 2.5 cm squares in several close shades of blue, glossy, with light joints.",
       "tags": ["o.home", "t.wall", "t.tile"],
-      "params": { "color": "#5E8FB0", "wear": "ceramic" }
+      "params": { "color": "#5E8FB0", "pattern": "tile.mosaic", "wear": "ceramic" }
     },
     "home.fin.wall.tile.soviet": {
       "description": "Square ceramic wall tiles, 15 cm, glossy beige and slightly uneven in colour, with grey cement joints.",
       "tags": ["o.home", "t.wall", "t.tile", "c.soviet"],
-      "params": { "color": "#CDBB93", "wear": "ceramic" }
+      "params": { "color": "#CDBB93", "pattern": "tile.soviet", "wear": "ceramic" }
     },
     "home.fin.wall.dado.green": {
       "description": "Wall of a public stairwell: glossy green oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
@@ -134,17 +134,17 @@
     "home.fin.floor.lino.brown": {
       "description": "Linoleum in marbled brown, slightly glossy, without joints.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
-      "params": { "color": "#8A5F3C", "wear": "lino" }
+      "params": { "color": "#8A5F3C", "pattern": "lino.marbled", "wear": "lino" }
     },
     "home.fin.floor.lino.grey": {
       "description": "Linoleum in plain grey with fine speckles, satin.",
       "tags": ["o.home", "t.floor", "t.lino", "c.cheap"],
-      "params": { "color": "#9B9D99", "wear": "lino" }
+      "params": { "color": "#9B9D99", "pattern": "lino.speckled", "wear": "lino" }
     },
     "home.fin.floor.lino.patterned": {
       "description": "Linoleum printed with a small pattern that imitates parquet squares, ochre and brown, slightly glossy.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
-      "params": { "color": "#B09A6B", "wear": "lino" }
+      "params": { "color": "#B09A6B", "pattern": "lino.parquet", "wear": "lino" }
     },
     "home.fin.floor.carpet.beige": {
       "description": "Fitted carpet, short beige pile, completely matte.",
@@ -159,12 +159,12 @@
     "home.fin.floor.tile.grey": {
       "description": "Floor tiles, 30 cm, matte mid grey, with darker joints.",
       "tags": ["o.home", "t.floor", "t.tile"],
-      "params": { "color": "#A3A6A6", "wear": "ceramic_flat" }
+      "params": { "color": "#A3A6A6", "pattern": "tile.floor", "wear": "ceramic_flat" }
     },
     "home.fin.floor.tile.checker": {
       "description": "Black and white floor tiles, 20 cm, laid like a chessboard, slightly glossy.",
       "tags": ["o.home", "t.floor", "t.tile", "c.old"],
-      "params": { "color": "#8E8E8E", "wear": "ceramic_flat" }
+      "params": { "color": "#8E8E8E", "pattern": "tile.checker", "wear": "ceramic_flat" }
     },
     "home.fin.floor.terrazzo": {
       "description": "Terrazzo: small chips of grey, white and brown stone in light cement, ground smooth and slightly satin.",
@@ -189,12 +189,12 @@
     "home.fin.ceiling.paint.white": {
       "description": "Ceiling painted plain white, matte, with a very faint plaster grain.",
       "tags": ["o.home", "t.ceiling", "t.paint"],
-      "params": { "color": "#F1F0EB", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#F1F0EB", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.ceiling.plaster.textured": {
       "description": "Ceiling of textured plaster: small, regular bumps under white paint. Matte.",
       "tags": ["o.home", "t.ceiling", "t.plaster"],
-      "params": { "color": "#E9E5D9", "pattern": "ceiling", "wear": "plaster" }
+      "params": { "color": "#E9E5D9", "pattern": "plaster.textured", "wear": "plaster" }
     },
     "home.fin.ceiling.concrete": {
       "description": "Bare underside of a concrete slab seen from a cellar: grey, matte, with seams of the formwork.",
@@ -305,6 +305,11 @@
       "description": "Hardwood threshold under a door: plain, varnished, with a fine straight grain.",
       "tags": ["o.home"],
       "params": { "color": "#7D5A3A", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.seam.metal": {
+      "description": "Flat metal strip over the joint between two floors: brushed, light grey, slightly shiny.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "wear": "metal" }
     },
     "home.mat.window.white": {
       "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
@@ -567,10 +572,10 @@
     },
     "home.geo.seam.floor": {
       "kind": "Seam",
-      "description": "Flat, narrow strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
+      "description": "Flat, narrow metal strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
       "tags": ["o.home"],
-      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
-      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+      "box": { "min": [0, 0, -0.02], "max": [1, 0.004, 0.02] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.seam.metal" }]
     },
     "home.geo.seam.wall": {
       "kind": "Seam",

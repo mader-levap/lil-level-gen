@@ -480,6 +480,10 @@ internal static class CatalogCases
       parts => parts.Old(value => value with { Defaults = new ThmDefaults { Filler = "gone" } })),
     new("panel as a filler", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Filler = "panel" }),
     new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Wall = "filler" } }),
+    new("seamless kind without a namespace", CatalogTagInvalid, "home/defaults",
+      parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Seamless = ["t.tile", "tile"] } }),
+    new("structural tag as a seamless kind of a zone", CatalogTagInvalid, "home/zones/bath/defaults",
+      parts => parts.Bath(zone => zone with { Defaults = new ThmDefaults { Seams = new ThmSeamDefaults { Seamless = ["s.room"] } } })),
     new("slab as a wall", CatalogDefaultMisfit, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with
     {
       BoundaryTypes = Valid.With(parts.HomeDefaults.BoundaryTypes, EnBoundaryRole.InteriorWall, "slab.floor"),

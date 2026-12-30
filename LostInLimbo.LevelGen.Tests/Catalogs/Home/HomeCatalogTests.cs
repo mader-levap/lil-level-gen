@@ -49,6 +49,18 @@ public sealed class HomeCatalogTests
     Assert.Equal(HomeLooks.Zones, zones.Order(StringComparer.Ordinal));
   }
 
+  [Fact]
+  public void SeamlessKinds_AreTilesLinoAndPaint_InEveryZone()
+  {
+    // Arrange: How many materials of each kind there are.
+    var materials = HomeCatalog.Shared.Assets.Materials.Values;
+
+    // Act/Assert: The same kinds everywhere; of each there are at least two that could meet, so none is misspelled.
+    foreach (var zone in HomeLooks.Zones)
+      Assert.Equal(["t.tile", "t.lino", "t.paint"], DefaultsResolver.Resolve(HomeLooks.Theme, HomeCatalog.Block, zone, new Dictionary<string, string>()).Seams!.Seamless);
+    Assert.All(HomeLooks.Theme.Defaults!.Seams!.Seamless!, tag => Assert.True(materials.Count(material => material.Tags.Contains(tag)) >= 2, tag));
+  }
+
   #region Looks
 
   [Fact]

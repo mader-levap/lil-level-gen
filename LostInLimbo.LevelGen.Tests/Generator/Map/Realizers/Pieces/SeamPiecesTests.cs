@@ -1,4 +1,5 @@
 using System.Numerics;
+using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -237,6 +238,171 @@ public sealed class SeamPiecesTests
       // Assert: A stand-in along the edge.
       var piece = Assert.Single(plan.Map.Pieces, piece => plan.KeyOf(piece) == DebugKeys.Missing);
       Assert.Equal((EnPieceSource.Cells, new Vector3(1, PieceContext.MinDepth, PieceContext.MinDepth)), (piece.Source.Kind, piece.Scale));
+    }
+  }
+
+  #endregion
+
+  #region Surfaces of the same kind
+
+  /// <summary>Materials of the same kind that meet without a seam (<see cref="ThmSeamDefaults.Seamless"/>).</summary>
+  public sealed class SeamlessTests
+  {
+    /// <summary>Materials: two kinds of tiles, wood, and one that the catalog lacks.</summary>
+    private const string Stone = "test.fin.stone", Marble = "test.fin.marble", Oak = "test.fin.oak", Unknown = "test.fin.unknown";
+
+    /// <summary>Tag of tiles, and of wood.</summary>
+    private const string Tile = "t.tile", Wood = "t.wood";
+
+    /// <summary>Another subtheme and zone than those of the catalog.</summary>
+    private const string House = "house", Kitchen = "kitchen";
+
+    /// <summary>A catalog whose stronger theme lets surfaces with some tags meet without a seam; null for no list.</summary>
+    private static Catalog With(params string[]? seamless)
+    {
+      var catalog = new Catalog { MoreMaterials = { [Stone] = ["o.test", Tile], [Marble] = [Tile, "c.old"], [Oak] = [Wood] } };
+      catalog.MoreSubthemes[House] = new ThmSubtheme { Name = "House" };
+      catalog.MoreZones[Kitchen] = new ThmZone { Name = "Kitchen" };
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Seamless = seamless } };
+      return catalog;
+    }
+
+    /// <summary>
+    /// Two areas that meet at plane 0 of an axis, each with a face in line on plane 0 of another axis, painted on both sides. The edge
+    /// between the faces is at the origin.
+    /// </summary>
+    private static ThemePlan Painted(Catalog catalog, string first, string second, EnDimension normal = EnDimension.Z, EnDimension across = EnDimension.X,
+      string? theme = Catalog.Main, string? subtheme = Catalog.Flat, string? zone = Catalog.Bath)
+    {
+      var plan = new ThemePlan(catalog.Create());
+      var size = new LilPoint(across == EnDimension.X ? 8 : 16, across == EnDimension.Y ? 8 : 16, across == EnDimension.Z ? 8 : 16);
+      var low = new LilPoint(-8, -8, -8);
+      plan.Area(new LilBox(low, size), Catalog.Main, Catalog.Flat, Catalog.Bath);
+      plan.Area(new LilBox(low.Move(across, 8), size), theme, subtheme, zone);
+      var isAlongU = across == normal.GetU();
+      var type = normal == EnDimension.Z ? plan.Slab : plan.Wall;
+      var (a, b) = (plan.Editor.AddFinish(first), plan.Editor.AddFinish(second));
+      return plan.Fill(normal, 0, isAlongU ? -1 : 0, isAlongU ? 0 : -1, 1, 1, type, a, a).Fill(normal, 0, 0, 0, 1, 1, type, b, b);
+    }
+
+    [Theory]
+    [MemberData(nameof(Surfaces), MemberType = typeof(SeamPiecesTests))]
+    public void SameKindInOneZone_HasNone(EnDimension normal, EnDimension across, EnFaceSide side)
+    {
+      // Arrange: Two kinds of tiles in line, in two rooms of one zone.
+      ThemePlan plan = Painted(With(Tile), Stone, Marble, normal, across), without = Painted(With(null), Stone, Marble, normal, across);
+
+      // Act/Assert: None on floors, ceilings and walls, where there is one without the list.
+      Assert.Contains((normal, side), SeamsOf(without.Realize().Map).Select(SurfaceOf));
+      Assert.Empty(SeamsOf(plan.Realize().Map));
+    }
+
+    [Theory]
+    [InlineData(Stone, Oak, new[] { Tile })]
+    [InlineData(Stone, Oak, new[] { Tile, Wood })]
+    [InlineData(Stone, Marble, new[] { Wood })]
+    [InlineData(Stone, Marble, new string[0])]
+    [InlineData(Stone, Unknown, new[] { Tile })]
+    public void OtherKinds_OrKindsNotListed_HaveOne(string first, string second, string[] seamless)
+    {
+      // Act/Assert: On both sides, as without the list.
+      AssertSides(Painted(With(seamless), first, second).Realize(), EnDimension.Z, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Theory]
+    [InlineData(Catalog.Main, Catalog.Flat, Kitchen)]
+    [InlineData(Catalog.Main, Catalog.Flat, null)]
+    [InlineData(Catalog.Main, House, Catalog.Bath)]
+    [InlineData(Catalog.Other, null, null)]
+    public void SameKindInDifferentZones_HasOne(string theme, string? subtheme, string? zone)
+    {
+      // Arrange: Tiles that go on in another zone, subtheme or theme, whose panels are the same.
+      var catalog = With(Tile);
+      catalog.OtherDefaults = catalog.Defaults;
+
+      // Act/Assert: On both sides.
+      AssertSides(Painted(catalog, Stone, Marble, theme: theme, subtheme: subtheme, zone: zone).Realize(), EnDimension.Z, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Fact]
+    public void OtherPanelOfTheSameKind_HasOne()
+    {
+      // Arrange: Two walls in line whose types have different panels.
+      var catalog = With(Tile);
+      var panels = catalog.Defaults.Panels!;
+      catalog.Defaults = catalog.Defaults with
+      {
+        Panels = panels with
+        {
+          ByType = new Dictionary<string, ThmPanelSet> { ["wall.other"] = new() { TwoSided = Catalog.OtherWall, Half = Catalog.OtherHalf, Fill = Catalog.OtherFill } },
+        },
+      };
+      var plan = Painted(catalog, Stone, Marble, EnDimension.Y);
+      var type = plan.Editor.AddBoundaryType(new LilBoundaryTypeSpec
+      {
+        Key = "wall.other", Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight, Thickness = ThemePlan.WallThickness,
+      });
+      var marble = plan.Editor.AddFinish(Marble);
+      plan.Fill(EnDimension.Y, 0, 0, 0, 1, 1, type, marble, marble);
+
+      // Act/Assert: It covers the step between them.
+      AssertSides(plan.Realize(), EnDimension.Y, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Fact]
+    public void ZoneWithItsOwnList_ReplacesTheThemes()
+    {
+      // Arrange: A zone that wants a seam between all looks.
+      var catalog = With(Tile);
+      catalog.MoreZones[Kitchen] = new ThmZone { Name = "Kitchen", Defaults = new ThmDefaults { Seams = new ThmSeamDefaults { Seamless = [] } } };
+      var plan = new ThemePlan(catalog.Create());
+      plan.Area(new LilBox(new LilPoint(-8, -8, -8), new LilPoint(16, 16, 16)), Catalog.Main, Catalog.Flat, Kitchen);
+      ushort stone = plan.Editor.AddFinish(Stone), marble = plan.Editor.AddFinish(Marble);
+      plan.Fill(EnDimension.Z, 0, -1, 0, 1, 1, plan.Slab, stone, stone).Fill(EnDimension.Z, 0, 0, 0, 1, 1, plan.Slab, marble, marble);
+
+      // Act/Assert: It has them, though the theme's list names tiles.
+      AssertSides(plan.Realize(), EnDimension.Z, EnFaceSide.A, EnFaceSide.B);
+    }
+
+    [Fact]
+    public void Repainted_AddsAndTakesAway()
+    {
+      // Arrange: Two kinds of tiles.
+      var plan = Painted(With(Tile), Stone, Marble);
+      plan.RealizeAndCompare();
+      Assert.Empty(SeamsOf(plan.Map));
+
+      // Act/Assert: Wood instead of one of them: a seam on that side. Tiles again: none.
+      ushort marble = plan.Editor.AddFinish(Marble), oak = plan.Editor.AddFinish(Oak);
+      plan.Fill(EnDimension.Z, 0, 0, 0, 1, 1, plan.Slab, marble, oak);
+      plan.RealizeAndCompare();
+      AssertSides(plan, EnDimension.Z, EnFaceSide.B);
+      plan.Fill(EnDimension.Z, 0, 0, 0, 1, 1, plan.Slab, marble, marble);
+      plan.RealizeAndCompare();
+      Assert.Empty(SeamsOf(plan.Map));
+    }
+
+    [Theory]
+    [InlineData(Catalog.Bath, Marble, false)]
+    [InlineData(Catalog.Bath, Oak, true)]
+    [InlineData(Kitchen, Marble, true)]
+    public void ThresholdThatContinuesTheFloors_FollowsTheSameRule(string zone, string second, bool hasSeam)
+    {
+      // Arrange: Two rooms with painted floors, a wall between them, and a door whose threshold continues the floors.
+      var catalog = With(Tile).Change(Catalog.WideDoor, door => door with { Threshold = Catalog.FloorThreshold });
+      var plan = new ThemePlan(catalog.Create());
+      plan.Area(new LilBox(new LilPoint(-8, -8, -8), new LilPoint(16, 8, 16)), Catalog.Main, Catalog.Flat, Catalog.Bath);
+      plan.Area(new LilBox(new LilPoint(-8, 0, -8), new LilPoint(16, 8, 16)), Catalog.Main, Catalog.Flat, zone);
+      plan.Fill(EnDimension.Z, 0, 0, -2, 2, 2, plan.Slab, finishB: plan.Editor.AddFinish(Stone)).Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab, finishB: plan.Editor.AddFinish(second));
+      plan.Fill(EnDimension.Y, 0, 0, 0, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2), change: spec => spec with { Asset = Catalog.WideDoor, Front = EnFaceSide.B, Inset = new LilInset(0.6f, 0.25f, 0.6f, 0.05f) });
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: Two columns with a seam on the threshold, or none.
+      Assert.Contains(plan.Map.Pieces, piece => IsThreshold(plan.Map, piece));
+      Assert.Equal(hasSeam ? 2 : 0, SeamsOf(plan.Map).Count(seam => SurfaceOf(seam) == (EnDimension.Z, EnFaceSide.B)));
     }
   }
 

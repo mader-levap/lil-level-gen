@@ -150,6 +150,26 @@ public sealed class DefaultsResolverTests
   }
 
   [Fact]
+  public void Resolve_ReplacesTheListOfSeamlessKindsAsAWhole()
+  {
+    // Arrange: A theme with a list, and zones with no list, one of their own and an empty one.
+    static ThmZone Zone(IReadOnlyList<string>? seamless) => new() { Defaults = new ThmDefaults { Seams = new ThmSeamDefaults { Seamless = seamless } } };
+    var theme = new ThmTheme
+    {
+      Defaults = new ThmDefaults { Seams = new ThmSeamDefaults { Floor = "strip", Seamless = ["t.tile", "t.lino"] } },
+      Zones = new Dictionary<string, ThmZone> { ["none"] = Zone(null), ["own"] = Zone(["t.wood"]), ["empty"] = Zone([]) },
+    };
+
+    // Act/Assert: Only the zone without one takes the theme's; the strip stays in all of them.
+    foreach (var (zone, expected) in new (string, string[])[] { ("none", ["t.tile", "t.lino"]), ("own", ["t.wood"]), ("empty", []) })
+    {
+      var seams = DefaultsResolver.Resolve(theme, null, zone, NoKnobs).Seams!;
+      Assert.Equal(expected, seams.Seamless);
+      Assert.Equal("strip", seams.Floor);
+    }
+  }
+
+  [Fact]
   public void Resolve_TakesTheMassPanelOfTheLatestLevel()
   {
     // Arrange: A theme and a subtheme with different panels for solid cells.

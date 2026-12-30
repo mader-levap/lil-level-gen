@@ -73,4 +73,10 @@ internal sealed class PieceAssets
   /// <param name="key">Key of the material.</param>
   /// <returns>The index.</returns>
   public ushort FinishOf(string key) => _editor.AddFinish(key);
+
+  /// <summary>Tags of a material.</summary>
+  /// <param name="finish">Its index in the map's finishes; 0 for none.</param>
+  /// <returns>The tags; empty for none and for a material the catalog lacks.</returns>
+  public IReadOnlyList<string> TagsOf(ushort finish) =>
+    finish != 0 && _catalog.Assets.Materials.TryGetValue(_editor.Map.Strings[_editor.Map.Finishes[finish].Key], out var material) ? material.Tags : [];
 }
