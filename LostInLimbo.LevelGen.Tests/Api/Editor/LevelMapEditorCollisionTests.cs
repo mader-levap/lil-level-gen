@@ -233,6 +233,19 @@ public sealed class LevelMapEditorCollisionTests
     }
 
     [Fact]
+    public void AddEntity_CoveringTooManyCells_IsRejected()
+    {
+      // Arrange: A beam 4 km long, turned by 45°, so that the box around it holds millions of cells.
+      var editor = NewRoom();
+      AddType(editor, "beam", new Vector3(-2000, -0.2f, 0), new Vector3(2000, 0.2f, 0.5f), EnOccupancy.Body);
+      var spec = Prop(7, new Vector3(1.5f, 1.5f, 0), new LilPoint(1, 1, 0)) with { Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4) };
+
+      // Act/Assert: Only that; its cells aren't checked one by one.
+      AssertSingle(editor.FindEntityConflicts(spec), EnIssueCode.MapEntityFootprintInvalid);
+      EditorAssert.Rejected<InvalidOperationException>(editor, () => editor.AddEntity(spec));
+    }
+
+    [Fact]
     public void AddEntity_WronglyRotatedWallItem_MissesAnchorAndIsRejected()
     {
       // Arrange: The wardrobe on the south wall, turned to grow through the wall.

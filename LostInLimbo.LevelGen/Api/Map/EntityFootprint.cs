@@ -40,6 +40,10 @@ namespace LostInLimbo.LevelGen.Api.Map;
 /// the shelf holds; the entities on the same root are tested against each other exactly instead.
 /// </para>
 /// <para>
+/// <b>Size.</b> An entity covers at most 262,144 cells (<c>MapRules.MaxFootprintCells</c>); a larger one is refused, so that a broken
+/// map can't use up the memory.
+/// </para>
+/// <para>
 /// Slots decide conflicts only between a reservation (<see cref="EnEntityKind.Reserve"/>) and anything else. Other
 /// entities share slots freely: the slots only find which entities to test against each other by their drawn boxes.
 /// </para>
@@ -57,7 +61,9 @@ public static class EntityFootprint
   /// <param name="type">Its entity type.</param>
   /// <returns>Minimum and maximum corner, meters.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
-  /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
+  /// <exception cref="ArgumentException">
+  /// The position is not finite, the rotation is not a unit quaternion, the type's box or occupancy is invalid, or it covers too many cells.
+  /// </exception>
   public static (Vector3 Min, Vector3 Max) WorldBox(LilEntity entity, LilEntityType type)
   {
     CheckInput(entity, type);
@@ -72,7 +78,9 @@ public static class EntityFootprint
   /// <param name="type">Its entity type.</param>
   /// <returns>The footprint; may lie partly outside the coordinate limits for an entity near them.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
-  /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
+  /// <exception cref="ArgumentException">
+  /// The position is not finite, the rotation is not a unit quaternion, the type's box or occupancy is invalid, or it covers too many cells.
+  /// </exception>
   public static LilBox Cells(LilEntity entity, LilEntityType type)
   {
     CheckInput(entity, type);
@@ -91,7 +99,7 @@ public static class EntityFootprint
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
   /// <exception cref="ArgumentException">
   /// The entity is carried (its slots depend on its root: use <see cref="Slots(LilEntity, LilEntityType, LilEntity, LilEntityType)"/>);
-  /// the position or rotation is not finite, or the type's box or occupancy is invalid.
+  /// the position is not finite, the rotation is not a unit quaternion, the type's box or occupancy is invalid, or it covers too many cells.
   /// </exception>
   public static IReadOnlyList<LilSlotRef> Slots(LilEntity entity, LilEntityType type)
   {
@@ -168,7 +176,7 @@ public static class EntityFootprint
   private const EnMount FirstFace = EnMount.Floor, LastFace = EnMount.YPlus;
 
   /// <summary>
-  /// Whether the footprint methods accept an entity and type: finite position and rotation, valid type
+  /// Whether the footprint methods accept an entity and type: finite position, unit rotation, not too many cells, valid type
   /// box and occupancy. Lets callers over a possibly broken map skip an entity instead of catching.
   /// </summary>
   /// <param name="entity">The entity.</param>
@@ -184,7 +192,9 @@ public static class EntityFootprint
   /// <param name="type">Its entity type.</param>
   /// <returns>The world box and the footprint.</returns>
   /// <exception cref="ArgumentNullException"><paramref name="entity"/> or <paramref name="type"/> is null.</exception>
-  /// <exception cref="ArgumentException">The position or rotation is not finite, or the type's box or occupancy is invalid.</exception>
+  /// <exception cref="ArgumentException">
+  /// The position is not finite, the rotation is not a unit quaternion, the type's box or occupancy is invalid, or it covers too many cells.
+  /// </exception>
   internal static ((Vector3 Min, Vector3 Max) World, LilBox Cells) WorldBoxAndCells(LilEntity entity, LilEntityType type)
   {
     CheckInput(entity, type);
@@ -203,18 +213,46 @@ public static class EntityFootprint
   /// <summary>First problem of a non-null entity and type, with the parameter it belongs to; null when none.</summary>
   private static (string Message, string ParamName)? FindInputProblem(LilEntity entity, LilEntityType type)
   {
+    if (FindShapeProblem(entity, type) is { } problem) return problem;
+    return CoversTooMuch(entity, type) ? (Invariant($"Entity {entity.Id} covers more than {MapRules.MaxFootprintCells} cells."), nameof(entity)) : null;
+  }
+
+  /// <summary>As <see cref="FindInputProblem"/>, but without the number of cells it covers.</summary>
+  private static (string Message, string ParamName)? FindShapeProblem(LilEntity entity, LilEntityType type)
+  {
     var position = entity.Position;
     if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
       return (Invariant($"Entity {entity.Id} has a non-finite position {position}."), nameof(entity));
     var rotation = entity.Rotation;
     if (!float.IsFinite(rotation.X) || !float.IsFinite(rotation.Y) || !float.IsFinite(rotation.Z) || !float.IsFinite(rotation.W))
       return (Invariant($"Entity {entity.Id} has a non-finite rotation {MapText.Format(rotation)}."), nameof(entity));
+    // Any other rotation scales the box as well, in a broken map up to any size.
+    if (!MapRules.IsUnitRotation(rotation))
+      return (Invariant($"Entity {entity.Id} has rotation {MapText.Format(rotation)}, which is not a unit quaternion."), nameof(entity));
     if (!MapRules.IsValidOccupancy(type.Occupancy, isEntryZero: false))
       return ($"Entity type {type.Id} has invalid occupancy {type.Occupancy}.", nameof(type));
     if (!MapRules.IsValidEntityTypeBox(type.Box.Min, type.Box.Max, type.Occupancy, isEntryZero: false))
       return (Invariant($"Entity type {type.Id} has an invalid box {type.Box}."), nameof(type));
     return null;
   }
+
+  /// <summary>
+  /// Whether an entity whose input is valid otherwise covers more than <see cref="MapRules.MaxFootprintCells"/> cells, as it is turned.
+  /// </summary>
+  private static bool CoversTooMuch(LilEntity entity, LilEntityType type)
+  {
+    // However it is turned, it spans no more than its diagonal along any axis, and at most two cells more: 64 with this one.
+    const float smallDiagonal = 62f;
+    if (Vector3.Distance(type.Box.Min, type.Box.Max) <= smallDiagonal) return false;
+    var size = ComputeCells(entity, ComputeWorldBox(entity, type)).Size;
+    return (long)size.X * size.Y * size.Z > MapRules.MaxFootprintCells;
+  }
+
+  /// <summary>Whether an entity covers too many cells (see the remarks of <see cref="EntityFootprint"/>), with its other input valid.</summary>
+  /// <param name="entity">The entity.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <returns><see langword="true"/> when that is why <see cref="CanCompute"/> doesn't hold; false when something else is wrong.</returns>
+  internal static bool IsTooLarge(LilEntity entity, LilEntityType type) => FindShapeProblem(entity, type) is null && CoversTooMuch(entity, type);
 
   /// <summary>Rotate the 8 corners of the local box, move them and take their bounds.</summary>
   private static (Vector3 Min, Vector3 Max) ComputeWorldBox(LilEntity entity, LilEntityType type)

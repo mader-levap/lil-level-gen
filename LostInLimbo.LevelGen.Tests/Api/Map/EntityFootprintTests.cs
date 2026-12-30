@@ -466,12 +466,21 @@ public sealed class EntityFootprintTests
       Assert.Throws<ArgumentNullException>(() => EntityFootprint.Slots(entity!, type!));
     }
 
-    /// <summary>A non-finite position, a non-finite rotation, an inverted box and an undefined occupancy.</summary>
+    /// <summary>Half a quarter turn about Z.</summary>
+    private static readonly Quaternion Eighth = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4);
+
+    /// <summary>
+    /// A non-finite position, a non-finite rotation, one that would make the box 200 times as large, an inverted box, one that is too large,
+    /// one that is only when turned like that, and an undefined occupancy.
+    /// </summary>
     public static TheoryData<LilEntity, LilEntityType> InvalidInputs => new()
     {
       { Entity(new Vector3(float.NaN, 0, 0), default), Lamp },
       { Entity(Vector3.Zero, default, rotation: new Quaternion(float.NaN, 0, 0, 1)), Lamp },
+      { Entity(Vector3.Zero, default, rotation: new Quaternion(0, 0, 10, 10)), Lamp },
       { Entity(Vector3.Zero, default), Type(Vector3.One, Vector3.Zero, EnOccupancy.Body) },
+      { Entity(Vector3.Zero, default), Type(Vector3.Zero, new Vector3(100), EnOccupancy.Body) },
+      { Entity(Vector3.Zero, default, rotation: Eighth), Type(Vector3.Zero, new Vector3(4000, 1, 1), EnOccupancy.Body) },
       { Entity(Vector3.Zero, default), Type(Vector3.Zero, Vector3.One, (EnOccupancy)0x80) },
     };
 
@@ -483,6 +492,17 @@ public sealed class EntityFootprintTests
       Assert.Throws<ArgumentException>(() => EntityFootprint.WorldBox(entity, type));
       Assert.Throws<ArgumentException>(() => EntityFootprint.Cells(entity, type));
       Assert.Throws<ArgumentException>(() => EntityFootprint.Slots(entity, type));
+    }
+
+    [Fact]
+    public void Cells_OfALongBoxAlongAnAxis_AreAllThere()
+    {
+      // Act: The box that covers too much when it is turned, unturned.
+      var type = Type(Vector3.Zero, new Vector3(4000, 1, 1), EnOccupancy.Body);
+      var cells = EntityFootprint.Cells(Entity(Vector3.Zero, default), type);
+
+      // Assert: A row of cells.
+      Assert.Equal(new LilBox(default, new LilPoint(4000, 1, 1)), cells);
     }
   }
 }

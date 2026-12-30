@@ -210,6 +210,7 @@ For every meaningful generator feature, add tests that verify:
 - Spawn points and important objects are placed within valid cells.
 - Boundary areas and edge cases do not throw or produce invalid data.
 - Cancellation is respected for expensive operations.
+- Tests should not rely on any particular seed. Exception: deliberate value pinning.
 
 ### Map rules
 

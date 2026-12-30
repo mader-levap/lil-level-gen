@@ -210,6 +210,10 @@ public sealed class BathroomBuilderTests
     Assert.True(larger.Any is > rooms / 2 and < rooms * 97 / 100 && larger.Both > 0, $"Larger: {larger}.");
   }
 
+  /// <summary>The box something is drawn in. What stands on something else, such as a curtain on a shower tray, is drawn with its shift.</summary>
+  private static (Vector3 Min, Vector3 Max) DrawnBoxOf(RoomRun run, LilEntity entity) =>
+    DrawnFit.DrawnBox(run.Map, entity, run.Map.EntityTypes[entity.Type], StackingRules.SoundRootOf(run.Map, entity)!); // sound: the map is valid
+
   [Fact]
   public void NothingHangsRightOverABasketOrABath_OrBeforeAMirror()
   {
@@ -221,7 +225,7 @@ public sealed class BathroomBuilderTests
         var run = RoomRun.Of(new BathroomBuilder(RoomTuning.Default), size, seed).AssertSound($"{size}, seed {seed}");
         baskets += run.With("t.laundrybasket").Count;
         mirrors += run.With("t.mirror").Count;
-        (Vector3 Min, Vector3 Max) BoxOf(LilEntity entity) => DrawnFit.DrawnBox(run.Map, entity, run.Map.EntityTypes[entity.Type], entity);
+        (Vector3 Min, Vector3 Max) BoxOf(LilEntity entity) => DrawnBoxOf(run, entity);
 
         foreach (var other in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && entity.Mount.IsWall()))
         {
@@ -273,12 +277,12 @@ public sealed class BathroomBuilderTests
           var back = isToilet ? box.Min.Y + 0.2f : box.Max.Y;
           var (a, b) = (new Vector3(-0.17f, back, 1f), new Vector3(0.17f, isToilet ? box.Max.Y : back + 0.35f, 1.75f));
           (a, b) = (Vector3.Transform(a, fixture.Rotation), Vector3.Transform(b, fixture.Rotation));
-          var drawn = DrawnFit.DrawnBox(run.Map, fixture, run.Map.EntityTypes[fixture.Type], fixture).Min
+          var drawn = DrawnBoxOf(run, fixture).Min
             - EntityFootprint.WorldBox(fixture, run.Map.EntityTypes[fixture.Type]).Min + fixture.Position;
           people++;
           foreach (var other in props.Where(other => other.Id != fixture.Id))
           {
-            var (min, max) = DrawnFit.DrawnBox(run.Map, other, run.Map.EntityTypes[other.Type], other);
+            var (min, max) = DrawnBoxOf(run, other);
             Assert.False(Overlaps(min, max, Vector3.Min(a, b) + drawn, Vector3.Max(a, b) + drawn), $"{what}: {run.KeyOf(other)} before {run.KeyOf(fixture)}.");
           }
         }
@@ -330,12 +334,12 @@ public sealed class BathroomBuilderTests
         Assert.True(builder is ToiletBuilder || radiators.Count == 1 || run.With(Radiators.TowelRail).Count == 1, $"{era}, seed {seed}: not heated.");
         foreach (var radiator in radiators)
         {
-          var (min, max) = DrawnFit.DrawnBox(run.Map, radiator, run.Map.EntityTypes[radiator.Type], radiator);
+          var (min, max) = DrawnBoxOf(run, radiator);
           var front = Vector3.Transform(new Vector3(0, 0.21f, 0), radiator.Rotation);
           (min, max) = (Vector3.Min(min, min + front), Vector3.Max(max, max + front));
           foreach (var other in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && entity.Id != radiator.Id))
           {
-            var (otherMin, otherMax) = DrawnFit.DrawnBox(run.Map, other, run.Map.EntityTypes[other.Type], other);
+            var (otherMin, otherMax) = DrawnBoxOf(run, other);
             Assert.False(Overlaps(min, max, otherMin, otherMax), $"{era}, seed {seed}: {run.KeyOf(other)} before the radiator.");
           }
         }

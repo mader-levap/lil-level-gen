@@ -79,6 +79,7 @@ internal static class BathroomFixtures
     var mirrors = planner.Candidates([Mirror]);
     fixtures[1] = fixtures[1].Select(item => item with { Rank = place => planner.HasWallAbove(place, mirrors, EyeHeight) ? 0 : 1 }).ToList();
     if (kind is { } only) fixtures = [fixtures[only]];
+    fixtures = fixtures.Select(choice => (IReadOnlyList<LayoutItem>)choice.Select(showers.WithEnclosure).ToList()).ToList();
     var places = planner.Lay(fixtures, showers.Accepts);
     return places.Select(place => place is not null && showers.Add(place) is not null).ToArray();
   }
@@ -94,12 +95,17 @@ internal static class BathroomFixtures
   {
     if (context is null) throw new ArgumentNullException(nameof(context));
     if (request is null) throw new ArgumentNullException(nameof(request));
-    return SmallestRoom.Of(Items(Candidates, candidates => candidates, hasBath), tuning);
+    var usual = new Vector3(float.MaxValue, float.MaxValue, UsualHeight);
+    var fixtures = Items(role => Candidates(role, usual), candidates => candidates, hasBath);
+    return SmallestRoom.Of(fixtures.Select(choice => (IReadOnlyList<LayoutItem>)choice.Select(WithAnyEnclosure).ToList()).ToList(), tuning);
 
-    IReadOnlyList<ThmCandidate<ThmAsset>> Candidates(string role) => context.Themes.Candidates(new ThmQuery
+    LayoutItem WithAnyEnclosure(LayoutItem item) =>
+      ShowerSet.WithAnyEnclosure(item, context.Catalog.Assets.Assets[item.Key], size => Candidates(ShowerSet.Enclosure, size));
+
+    IReadOnlyList<ThmCandidate<ThmAsset>> Candidates(string role, Vector3 maxBox) => context.Themes.Candidates(new ThmQuery
     {
       Kind = EnThmAssetKind.Entity, Path = request.Path, AreaTags = request.Tags, Degeneration = context.Map.Degeneration, Require = [role],
-      MaxBox = new Vector3(float.MaxValue, float.MaxValue, UsualHeight),
+      MaxBox = maxBox,
     });
   }
 

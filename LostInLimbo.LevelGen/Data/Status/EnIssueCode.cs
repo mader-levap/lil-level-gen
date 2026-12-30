@@ -154,8 +154,8 @@ public enum EnIssueCode : ushort
   MapBoundaryTypeThicknessInvalid,
   /// <summary>
   /// An entity type's box or inner box is invalid: not zero on entry 0; on another entry a corner not finite or outside
-  /// the coordinate limits, min above max on an axis, a <c>Body</c> box without a positive extent on every axis, or an
-  /// inner corner outside the box.
+  /// the coordinate limits, min above max on an axis, more than 262,144 m³ (a side below 1 m counts as 1 m), a <c>Body</c> box
+  /// without a positive extent on every axis, or an inner corner outside the box.
   /// </summary>
   MapEntityTypeBoxInvalid,
   /// <summary>
@@ -362,7 +362,8 @@ public enum EnIssueCode : ushort
   MapEntityMountUnsupported,
   /// <summary>
   /// An entity's footprint, or a cell its drawn box spills into outside the footprint, lies outside the coordinate
-  /// limits, is solid or unowned; or the footprint does not cover its anchor; or a <c>Surface</c> entity has no mount.
+  /// limits, is solid or unowned; or the footprint does not cover its anchor or has more than 262,144 cells; or a <c>Surface</c>
+  /// entity has no mount.
   /// </summary>
   MapEntityFootprintInvalid,
   /// <summary>A face whose boundary type blocks movement lies between two cells of an entity's footprint (openings do not help).</summary>

@@ -340,6 +340,23 @@ public sealed class MapRulesTests
       Assert.True(asBody == MapRules.IsValidEntityTypeBox(Vector3.Zero, max, EnOccupancy.Body, false), $"Body to {max} should be {asBody}.");
       Assert.True(asSurface == MapRules.IsValidEntityTypeBox(Vector3.Zero, max, EnOccupancy.Surface, false), $"Surface item to {max} should be {asSurface}.");
     }
+
+    [Theory]
+    [InlineData(64f, 64f, 64f, true)]
+    [InlineData(64f, 64f, 64.1f, false)]
+    [InlineData(64.1f, 64f, 64f, false)]
+    [InlineData(0.7f, 200f, 1.7f, true)] // a path along a very long room
+    [InlineData(5000f, 0.1f, 52f, true)] // thinner than a cell: counts as one
+    [InlineData(0.1f, 5000f, 53f, false)]
+    public void IsValidEntityTypeBox_FitsIntoTheMostCells(float x, float y, float z, bool isValid)
+    {
+      // Arrange: A box of that size around the pivot.
+      var max = new Vector3(x, y, z) / 2;
+
+      // Act/Assert: Whether it has a body or not.
+      foreach (var occupancy in new[] { EnOccupancy.Body, EnOccupancy.Surface, EnOccupancy.None })
+        Assert.True(isValid == MapRules.IsValidEntityTypeBox(-max, max, occupancy, false), $"{occupancy} of {x} × {y} × {z} m should be {isValid}.");
+    }
   }
 
   /// <summary>The turn that makes something face a direction.</summary>

@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Data.Result;
 using LostInLimbo.LevelGen.Data.Result.Graph;
 using LostInLimbo.LevelGen.Data.Result.Graph.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
+using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Utils.Rng;
 using LostInLimbo.LevelGen.Tests.Helpers;
@@ -686,6 +687,30 @@ public sealed class MapSerializationTests
         {
         }
       }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Read_HugeEntity_IsReported_AndClaimsNothingInAnEditor(bool byItsBox)
+    {
+      // Arrange: Every entity 100 m large, by the box of its type or by a rotation that isn't a unit one: a million cells each.
+      var map = TestMaps.FullyPopulated.Create();
+      if (byItsBox)
+        foreach (var type in map.EntityTypes.Skip(1)) type.Box = new(new Vector3(-50), new Vector3(50));
+      else
+        foreach (var entity in map.Entities) entity.Rotation = new Quaternion(0, 0, 10, 10);
+
+      // Act: Read it, open an editor on it and validate it.
+      var world = Load(Save(map));
+      var editor = new LevelMapEditor(world.Map, worldSeed: 0);
+      var issues = LevelMapValidation.Validate(world, CnfValidMapOpt.DefEnabled).Issues;
+
+      // Assert: The cause is reported; no entity holds its anchor cell.
+      var code = byItsBox ? EnIssueCode.MapEntityTypeBoxInvalid : EnIssueCode.MapRotationNotUnit;
+      Assert.True(issues.Any(issue => issue.Code == code), $"{code} is missing: {string.Join(" ", issues.Select(issue => issue.Code).Distinct())}.");
+      Assert.All(world.Map.Entities.Where(entity => !entity.Removed),
+        entity => Assert.False(editor.IsVolumeHeld(entity.SpaceId, entity.Anchor), $"Entity {entity.Id} holds {entity.Anchor}."));
     }
 
     [Fact]

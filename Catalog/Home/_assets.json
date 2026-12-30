@@ -329,7 +329,7 @@
     "home.mat.glass.frosted": {
       "description": "Frosted glass of bathroom windows and inner doors: whitish and matt, with a very fine, even grain of about 1 mm. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
       "tags": ["o.home"],
-      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.5", "roughness": "0.6", "frost": "0.25", "wear": "glass" }
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.5", "castsShadow": "true", "roughness": "0.6", "frost": "0.25", "wear": "glass" }
     },
     "home.mat.glass.rippled": {
       "description": "Patterned privacy glass: clear, slightly greenish, pressed with soft round dimples of about 1 cm that distort what is behind it. Its only image is the pattern (normal).",
@@ -407,9 +407,9 @@
       "params": { "color": "#7F97AD", "wear": "cloth" }
     },
     "home.mat.ceramic.white": {
-      "description": "Glazed white ceramic of sanitary ware, glossy and clean.",
+      "description": "Glazed white ceramic of sanitary ware, glossy and clean, with very slight, slow waves that only show in reflections. Its images are only normal, roughness and specular.",
       "tags": ["o.home"],
-      "params": { "color": "#EEEDE8", "wear": "ceramic" }
+      "params": { "color": "#EEEDE8", "material": "ceramic/glazed", "wear": "ceramic" }
     },
     "home.mat.enamel.white": {
       "description": "White enamel of a bathtub, smooth and glossy.",
@@ -442,14 +442,14 @@
       "params": { "color": "#6E4A2E", "wear": "wood_paint" }
     },
     "home.mat.glass.shower": {
-      "description": "Lightly frosted shower glass, mostly transparent.",
+      "description": "Lightly frosted shower glass, slightly bluish and mostly transparent: it only softens what is behind it. Its only image is a very faint grain (normal).",
       "tags": ["o.home"],
-      "params": { "color": "#C7DDE0", "wear": "glass" }
+      "params": { "color": "#C7DDE0", "material": "glass/shower", "opacity": "0.25", "castsShadow": "true", "roughness": "0.2", "frost": "0.03", "wear": "glass" }
     },
     "home.mat.curtain.shower": {
-      "description": "White shower curtain with thin pale blue stripes, half transparent.",
+      "description": "Thin white plastic of a shower curtain, satin, with thin upright stripes of pale blue, a wide and a narrow one in turn, and soft creases. A little light shows through. Its images are only color and normal.",
       "tags": ["o.home"],
-      "params": { "color": "#D9E4E8", "wear": "plastic" }
+      "params": { "color": "#F2F4F3", "material": "plastic/curtain", "opacity": "0.85", "castsShadow": "true", "roughness": "0.55", "wear": "plastic" }
     },
     "home.mat.mirror": {
       "description": "Clean mirror; reflects, or a light grey-blue gradient where reflections are too costly.",
@@ -459,17 +459,32 @@
     "home.mat.glass.lamp": {
       "description": "Milk glass of lamps, evenly warm white, opaque and glossy; glows when the lamp is on. Perfectly even, so it has no images.",
       "tags": ["o.home"],
-      "params": { "color": "#FFF3DC", "material": "glass/milk", "roughness": "0.15", "glow": "1", "wear": "ceramic" }
+      "params": { "color": "#FFF3DC", "material": "glass/milk", "roughness": "0.15", "glow": "1", "lightThrough": "1", "wear": "ceramic" }
+    },
+    "home.mat.lamp.wire": {
+      "description": "White plastic of the thin parts of lamps, such as cables and the wires that carry a shade; looks like home.mat.plastic.white. Unlike other parts of lamps, they cast shadows, also in the light of their own lamp.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic", "castsShadow": "true" }
     },
     "home.mat.lampshade.beige": {
-      "description": "Plain beige linen of lampshades, matte, with a plain weave: threads about 3 mm apart, along and across, thicker and thinner ones, so that faint streaks run in both directions. The light of the lamp shines softly through it.",
+      "description": "Plain beige linen of lampshades, matte, with a plain weave: threads about 3 mm apart, along and across, thicker and thinner ones, so that faint streaks run in both directions. The light of the lamp shines softly through it, and the bulb and the far side show through faintly.",
       "tags": ["o.home"],
-      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "opacity": "0.95", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.25", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.lampshade.beige.hem": {
+      "description": "Upper and lower edge of the beige lampshade: the same linen with the same weave, which runs on from the rest of the shade, but opaque, because it lies double there. Its images are those of the linen.",
+      "tags": ["o.home"],
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade_hem", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.03", "lightBlur": "2", "wear": "cloth" }
     },
     "home.mat.lampshade.patterned": {
-      "description": "Lampshade cloth of the seventies, matte, on the same weave as the beige one, printed with large, simple flowers on a light orange ground. Each flower is about 13 cm wide and has three layers of 6 to 8 round petals, brown outside, orange on them and light orange inside, around a brown middle. They lie side by side without touching, in rows 12.5 cm apart, every other row moved by half a flower, each turned differently and of a slightly different size. All colours are shades of the one orange. The light of the lamp shines softly through it.",
+      "description": "Lampshade cloth of the seventies, matte, on the same weave as the beige one, printed with large, simple flowers on a light orange ground. Each flower is about 13 cm wide and has three layers of 6 to 8 round petals, brown outside, orange on them and light orange inside, around a brown middle. They lie side by side without touching, in rows 12.5 cm apart, every other row moved by half a flower, each turned differently and of a slightly different size. All colours are shades of the one orange. The light of the lamp shines softly through it, and the bulb and the far side show through faintly.",
       "tags": ["o.home"],
-      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "opacity": "0.95", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.25", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.lampshade.patterned.hem": {
+      "description": "Upper and lower edge of the flowered lampshade: the same cloth, whose weave and flowers run on from the rest of the shade, but opaque, because it lies double there. Its images are those of the cloth.",
+      "tags": ["o.home"],
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers_hem", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.03", "lightBlur": "2", "wear": "cloth" }
     },
     "home.mat.radiator.paint": {
       "description": "Off-white radiator paint, half glossy.",
@@ -1363,8 +1378,8 @@
     },
     "home.bath.shower.screen": {
       "kind": "Entity",
-      "description": "Glass around a shower tray on two sides, with a sliding door in front, and the shower head with its tap on the wall behind. Open at the top; at its back and one side there is only a thin metal profile.",
-      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "description": "Glass around a shower tray on all four sides, for a place without walls: a sliding door in front, fixed panes at the other sides, and thin square metal profiles around them. Open at the top. The shower head with its rail, hose and tap hangs on a slender metal ladder in front of the pane at the back. The same with walls at some sides are assets of their own, one for each combination.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.sanitary", "c.modern"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen",
@@ -1372,10 +1387,87 @@
       "restFaces": "Bottom",
       "mount": "Floor"
     },
+    "home.bath.shower.screen.back": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with a wall behind it: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.back", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.left": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with a wall at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.left", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.right": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with a wall at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.right", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.left": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with walls behind it and at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.back", "t.shower.wall.left", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.right": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with walls behind it and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.back", "t.shower.wall.right", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.left.right": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with walls at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.left", "t.shower.wall.right", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.left.right": {
+      "kind": "Entity",
+      "description": "The glass shower screen for a tray with walls behind it, at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.shower.wall.back", "t.shower.wall.left", "t.shower.wall.right", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
     "home.bath.shower.curtain": {
       "kind": "Entity",
-      "description": "Shower curtain half closed on a bent rail around a shower tray, and the shower head with its tap on the wall behind.",
-      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "description": "Shower curtain that hangs in folds from a bent chrome rail around a shower tray, half open in front. It fits anywhere: the rail goes all around and stands on slim posts. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.sanitary"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain",
@@ -1383,9 +1475,86 @@
       "restFaces": "Bottom",
       "mount": "Floor"
     },
+    "home.bath.shower.curtain.back": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with a wall behind it: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.back", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.left": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with a wall at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.left", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.right": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with a wall at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.right", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.left": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with walls behind it and at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.back", "t.shower.wall.left", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.right": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with walls behind it and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.back", "t.shower.wall.right", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.left.right": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with walls at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.left", "t.shower.wall.right", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.left.right": {
+      "kind": "Entity",
+      "description": "The shower curtain for a tray with walls behind it, at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.curtain", "t.shower.wall.back", "t.shower.wall.left", "t.shower.wall.right", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
     "home.bath.shower.cabin": {
       "kind": "Entity",
-      "description": "Shower cabin in one piece: tray, glass walls, sliding door and roof, with the shower head inside.",
+      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray, glass on all sides in chromed profiles, a sliding door in front and a white roof. Inside, a white column at the back carries the tap and a hand shower, and a flat round shower head hangs from the roof.",
       "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
@@ -1626,16 +1795,18 @@
     },
     "home.lamp.ceiling.pendant": {
       "kind": "Entity",
-      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom and at the top, with the bulb in it. The cone is 40 cm across at the bottom, 22 cm at the top and 25 cm high, with straight sides, 3 mm thick and of the same cloth inside. At the ceiling is a round, flat cap, 10 cm across and 3 cm high, narrower toward the bottom; from it a straight cable, 6 mm thick, goes to a slim holder, 4 cm across and 10 cm high, whose upper end is tapered. Three thin, straight wires go from the holder to the upper edge of the shade. Cap, cable, holder and wires are of white plastic (slot cable). The bulb is pear-shaped, 6 cm across, hangs with its round end down and ends 7 cm above the lower edge of the shade, so it is seen mostly from below. The cloth glows most at the height of the bulb, weaker toward both edges and least at the hems, which are 1.5 cm wide and not modelled.",
+      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom and at the top, with the bulb in it. The cone is 40 cm across at the bottom, 22 cm at the top and 25 cm high, with straight sides, 3 mm thick and of the same cloth inside. At the ceiling is a round, flat cap, 10 cm across and 3 cm high, narrower toward the bottom; from it a straight cable, 6 mm thick, goes to a slim holder, 4 cm across and 10 cm high, whose upper end is tapered. Three thin, straight wires go from the holder to the upper edge of the shade. Cap and holder (slot holder), and cable and wires (slot cable) are of the same white plastic, but only cable and wires cast shadows: in the light of the bulb, three thin lines on the ceiling. The bulb is pear-shaped, 6 cm across, hangs with its round end down and ends 7 cm above the lower edge of the shade, so it is seen mostly from below. The cloth lets the bulb and the far side of the shade show through faintly. It glows most at the height of the bulb, weaker toward both edges and least at its lower and upper edge. There, 1.5 cm wide, outside and inside, the cloth is opaque (slot hem); its pattern runs on without a break, so nothing but that sets the edges apart.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
       "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
       "materialSlots": [
         { "slot": "shade", "from": "Fixed", "material": "home.mat.lampshade.beige" },
-        { "slot": "cable", "from": "Fixed", "material": "home.mat.plastic.white" },
-        { "slot": "bulb", "from": "Fixed", "material": "home.mat.glass.lamp" }
+        { "slot": "cable", "from": "Fixed", "material": "home.mat.lamp.wire" },
+        { "slot": "bulb", "from": "Fixed", "material": "home.mat.glass.lamp" },
+        { "slot": "hem", "from": "Fixed", "material": "home.mat.lampshade.beige.hem" },
+        { "slot": "holder", "from": "Fixed", "material": "home.mat.plastic.white" }
       ],
       "variants": [
-        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.lampshade.patterned" } }
+        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.lampshade.patterned", "hem": "home.mat.lampshade.patterned.hem" } }
       ],
       "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5], "direction": [0, 0, -1],
         "profile": [1, 1, 1, 1, 1, 1, 0.75, 0.35, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.4, 0.8, 0.9, 0.9, 0.9] },

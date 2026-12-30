@@ -2336,6 +2336,24 @@ public sealed class MapObjectChecksTests
     }
 
     [Fact]
+    public void EntityThatCoversTooManyCells_IsReported_AndNotCheckedForCollision()
+    {
+      // Arrange: The chest copy 4 km long and turned by 45°, so that the box around it holds millions of cells.
+      var map = StoreyWithChestCopy(copy => copy with { Type = 0, Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 4) });
+      map.Strings.Add("beam");
+      map.EntityTypes.Add(ChestType(map) with
+      {
+        Id = (ushort)map.EntityTypes.Count, Key = map.Strings.Count - 1,
+        Box = new(new Vector3(-2000, -0.25f, 0), new Vector3(2000, 0.25f, 0.5f)), MapCollisions = [], Surfaces = [],
+      });
+      map.EntityTypes[^1].InnerBox = map.EntityTypes[^1].Box;
+      map.Entities[^1].Type = (ushort)(map.EntityTypes.Count - 1);
+
+      // Act/Assert: Only that, no overlap.
+      IssueAssert.SingleIssue(Validate(map), EnIssueCode.MapEntityFootprintInvalid, LilIssueSubject.Entity(3));
+    }
+
+    [Fact]
     public void EntityWithABadRotation_IsNotCheckedForCollision()
     {
       // Arrange: The chest copy with a doubled rotation.

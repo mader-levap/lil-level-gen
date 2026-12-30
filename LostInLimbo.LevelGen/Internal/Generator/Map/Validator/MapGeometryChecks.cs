@@ -143,7 +143,7 @@ internal static class MapGeometryChecks
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone
           ? Invariant($"Entity type 0 has box {entry.Box}; entry 0 has a zero box.")
           : Invariant($"Entity type {index} has box {entry.Box}; corners must be finite and within the coordinate limits, min at most max ") +
-            "on every axis, and a Body box needs volume.",
+            Invariant($"on every axis, no more than {MapRules.MaxFootprintCells} m³, and a Body box needs volume."),
           subject);
       else if (!MapRules.IsValidInnerBox(entry.Box.Min, entry.Box.Max, entry.InnerBox.Min, entry.InnerBox.Max, isNone))
         issues.Error(EnIssueCode.MapEntityTypeBoxInvalid, isNone

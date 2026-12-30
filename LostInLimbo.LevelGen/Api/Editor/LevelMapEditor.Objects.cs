@@ -162,6 +162,8 @@ public sealed partial class LevelMapEditor
   /// Errors come in this order, at most one per code except the per-entity and per-feature ones (overlaps, feature hits,
   /// stack overlaps):
   /// <list type="number">
+  /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/>, without a subject: it covers too many cells
+  /// (<see cref="EntityFootprint"/>). Nothing later is checked then;</item>
   /// <item><see cref="EnIssueCode.MapEntityAnchorInvalid"/>: the anchor cell is solid or not owned (subject: the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
@@ -309,6 +311,11 @@ public sealed partial class LevelMapEditor
     var space = Map.Spaces[entity.SpaceId - 1];
     var type = Map.EntityTypes[entity.Type];
     var issues = new IssueCollector();
+    if (EntityFootprint.IsTooLarge(entity, type))
+    {
+      issues.Error(EnIssueCode.MapEntityFootprintInvalid, $"The entity covers more than {MapRules.MaxFootprintCells} cells.");
+      return issues.ToResult().Issues;
+    }
     var anchor = LilIssueSubject.Cell(entity.SpaceId, entity.Anchor);
     if (space.GetCell(entity.Anchor).Fill == EnCellFill.Solid)
       issues.Error(EnIssueCode.MapEntityAnchorInvalid,

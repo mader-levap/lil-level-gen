@@ -242,8 +242,8 @@ public sealed partial class LevelMapEditor
   /// <exception cref="ArgumentException">
   /// The key is empty or has broken Unicode (an unpaired surrogate or U+FFFE), an occupancy bit is undefined, or the
   /// box is null or invalid: a corner not finite or outside the coordinate limits, min above max on an
-  /// axis, or a <see cref="EnOccupancy.Body"/> box without a positive extent on every axis; the inner box (when given)
-  /// has a corner not finite, min above max on an axis, or a corner outside the box; the map collision boxes are null,
+  /// axis, more than 262,144 m³ (a side below 1 m counts as 1 m), or a <see cref="EnOccupancy.Body"/> box without a
+  /// positive extent on every axis; the inner box (when given) has a corner not finite, min above max on an axis, or a corner outside the box; the map collision boxes are null,
   /// more than one, or one is null, has a corner not finite, doesn't hold the box, or reaches more than 1 m past it; the surfaces are null or invalid
   /// (a corner not finite or outside the coordinate limits, min above max on an axis, an empty standing area, outside
   /// the box, or on a type without <see cref="EnOccupancy.Body"/>); a rest-face bit is undefined.
@@ -263,7 +263,7 @@ public sealed partial class LevelMapEditor
     if (!MapRules.IsValidEntityTypeBox(spec.Box.Min, spec.Box.Max, spec.Occupancy, isEntryZero: false))
       throw new ArgumentException(
         Invariant($"Entity type box {spec.Box} is invalid: corners must be finite and within the coordinate limits, min at most max ") +
-          "on every axis, and a Body box needs volume.",
+          Invariant($"on every axis, no more than {MapRules.MaxFootprintCells} m³, and a Body box needs volume."),
         nameof(spec));
     var inner = spec.InnerBox ?? spec.Box;
     if (!MapRules.IsValidInnerBox(spec.Box.Min, spec.Box.Max, inner.Min, inner.Max, isEntryZero: false))

@@ -363,6 +363,31 @@ internal sealed class PlacementPlanner
     return false;
   }
 
+  /// <summary>Whether a wall stands right at one side of a box, touching it, all along and all the way up, and without an opening there.</summary>
+  /// <param name="wall">The side of the box.</param>
+  /// <param name="min">Lowest corner of the box as it is drawn (<see cref="DrawnFit"/>), meters.</param>
+  /// <param name="max">Its highest corner.</param>
+  /// <returns>True when it does.</returns>
+  public bool IsWallAt(EnMount wall, Vector3 min, Vector3 max)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    var (axis, along) = (DrawnFit.MountAxis(wall), WallFrame.Along(wall));
+    // The plane of the wall lies as far beyond the box as half the wall is thick, so the box ends in the cell before it.
+    var edge = DrawnFit.Get(DrawnFit.IsPositive(wall) ? max : min, axis);
+    var layer = DrawnFit.IsPositive(wall) ? (int)MathF.Ceiling(edge - epsilon) - 1 : (int)MathF.Floor(edge + epsilon);
+    var corner = axis == EnDimension.X ? new LilPoint(layer, 0, 0) : new LilPoint(0, layer, 0);
+    var gap = MathF.Abs(WallFrame.Plane(corner, wall) - edge);
+    for (var z = (int)MathF.Floor(min.Z + epsilon); z < max.Z - epsilon; z++)
+      for (var u = (int)MathF.Floor(DrawnFit.Get(min, along) + epsilon); u < DrawnFit.Get(max, along) - epsilon; u++)
+      {
+        var cell = corner.Move(along, u).Move(EnDimension.Z, z);
+        if (!IsWallBehind(cell, wall, min, max)) return false;
+        var thickness = _context.Map.BoundaryTypes[Space.GetFace(FaceAddressing.FaceOf(cell, wall).Face).BoundaryType].Thickness;
+        if (MathF.Abs(thickness / 2 - gap) > epsilon) return false;
+      }
+    return true;
+  }
+
   /// <summary>Whether something hung on a wall has wall behind all of it, outside every opening.</summary>
   /// <param name="floorCell">A floor cell at the wall.</param>
   /// <param name="wall">Side of the room the wall is on.</param>
@@ -378,15 +403,22 @@ internal sealed class PlacementPlanner
       for (var u = (int)MathF.Floor(DrawnFit.Get(min, along) + epsilon); u < DrawnFit.Get(max, along) - epsilon; u++)
       {
         var cell = new LilPoint(floorCell.X, floorCell.Y, z).Move(along, u - DrawnFit.Get(floorCell, along));
-        if (!Brief.Cells.Contains(cell) || !MapRules.HasSupport(_context.Map, Space, cell, wall)) return false;
-        var (face, side) = FaceAddressing.FaceOf(cell, wall);
-        var opening = Space.GetFace(face).Opening;
-        if (opening == 0 || OpeningOutline.InFace(_context.Map, face, opening, side) is not { } taken) continue;
-        var isBeside = DrawnFit.Get(max, along) <= taken.MinU + epsilon || DrawnFit.Get(min, along) >= taken.MaxU - epsilon
-          || max.Z <= taken.MinV + epsilon || min.Z >= taken.MaxV - epsilon;
-        if (!isBeside) return false;
+        if (!IsWallBehind(cell, wall, min, max)) return false;
       }
     return true;
+  }
+
+  /// <summary>Whether a cell of the area has a wall at a side, and a box in front of it is beside the wall's opening if there is one.</summary>
+  private bool IsWallBehind(LilPoint cell, EnMount wall, Vector3 min, Vector3 max)
+  {
+    const float epsilon = MapTolerances.PositionEpsilon;
+    if (!Brief.Cells.Contains(cell) || !MapRules.HasSupport(_context.Map, Space, cell, wall)) return false;
+    var (face, side) = FaceAddressing.FaceOf(cell, wall);
+    var opening = Space.GetFace(face).Opening;
+    if (opening == 0 || OpeningOutline.InFace(_context.Map, face, opening, side) is not { } taken) return true;
+    var along = WallFrame.Along(wall);
+    return DrawnFit.Get(max, along) <= taken.MinU + epsilon || DrawnFit.Get(min, along) >= taken.MaxU - epsilon
+      || max.Z <= taken.MinV + epsilon || min.Z >= taken.MaxV - epsilon;
   }
 
   /// <summary>The entity spec of an item at a place; its type is added to the map.</summary>

@@ -20,7 +20,8 @@ public sealed record LilEntityTypeSpec
 
   /// <summary>
   /// The local box, meters, relative to the pivot; not null. Its corners are finite and within the coordinate limits, and its max is
-  /// at least its min on every axis (greater on every axis for <see cref="EnOccupancy.Body"/>).
+  /// at least its min on every axis (greater on every axis for <see cref="EnOccupancy.Body"/>). It is no larger than 262,144 m³, where a
+  /// side below 1 m counts as 1 m.
   /// </summary>
   public LilLocalBox Box { get; init; } = LilLocalBox.Zero;
 

@@ -354,6 +354,9 @@ internal static partial class MapObjectChecks
           poiOwners.Add(poiId, entity.Id);
       }
 
+      if (entity.Type != 0 && entity.Type < map.EntityTypes.Count && EntityFootprint.IsTooLarge(entity, map.EntityTypes[entity.Type]))
+        issues.Error(EnIssueCode.MapEntityFootprintInvalid, Invariant($"Entity {entity.Id} covers more than {MapRules.MaxFootprintCells} cells."), subject);
+
       // An anchor outside the limits, or a position that is non-finite or outside them, is reported by the
       // geometry checks; the position rules here would only repeat it.
       if (!CoordinateLimits.IsCellInLimits(entity.Anchor)) continue;

@@ -187,6 +187,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { Box = Lamp.Box with { Min = new Vector3(float.NaN, -0.2f, 0f) } },
       Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, float.PositiveInfinity, 1.7f) } },
       Lamp with { Box = Lamp.Box with { Max = new Vector3(Beyond, 0.2f, 1.7f) } },
+      Lamp with { Box = Lamp.Box with { Max = new Vector3(100f, 100f, 100f) } },                 // too large
       Lamp with { Box = Lamp.Box with { Min = new Vector3(-0.2f, -0.2f, 1.7f) } },               // body with no height
       Lamp with { Occupancy = EnOccupancy.Surface | EnOccupancy.Body, Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 0f) } },
       Lamp with { Box = null! },                                             // no box (deliberately invalid input)

@@ -457,8 +457,15 @@ internal static class MapRules
   public static bool IsOccupancyFor(EnEntityKind kind, EnOccupancy occupancy) => kind == EnEntityKind.Reserve || (occupancy & EnOccupancy.Exact) == 0;
 
   /// <summary>
+  /// Most cells an entity may cover: as many as a cube of 64 m. Far more than furniture and the space kept clear in a long room need; it
+  /// keeps the collision slots of an entity in a broken map from growing until the memory runs out.
+  /// </summary>
+  public const int MaxFootprintCells = 64 * 64 * 64;
+
+  /// <summary>
   /// Whether an entity type's local box is valid. Entry 0 has a zero box. Other entries have finite corners
-  /// within the coordinate limits and <paramref name="min"/> ≤ <paramref name="max"/> on every axis; with
+  /// within the coordinate limits, <paramref name="min"/> ≤ <paramref name="max"/> on every axis and at least room for the
+  /// box in <see cref="MaxFootprintCells"/> cells (turned, an entity may still cover more, see <c>EntityFootprint</c>); with
   /// <see cref="EnOccupancy.Body"/> the box has a positive extent on every axis (a body has volume), while a
   /// <see cref="EnOccupancy.Surface"/> item may be flat (a decal) and a marker may be a point.
   /// </summary>
@@ -471,6 +478,8 @@ internal static class MapRules
   {
     if (isEntryZero) return min == Vector3.Zero && max == Vector3.Zero;
     if (!CoordinateLimits.IsPositionInLimits(min) || !CoordinateLimits.IsPositionInLimits(max)) return false;
+    var size = max - min;
+    if ((double)MathF.Max(size.X, 1) * MathF.Max(size.Y, 1) * MathF.Max(size.Z, 1) > MaxFootprintCells) return false;
     if ((occupancy & EnOccupancy.Body) != 0) return min.X < max.X && min.Y < max.Y && min.Z < max.Z;
     return min.X <= max.X && min.Y <= max.Y && min.Z <= max.Z;
   }

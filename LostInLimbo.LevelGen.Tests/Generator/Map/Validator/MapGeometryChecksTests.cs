@@ -184,6 +184,7 @@ public sealed class MapGeometryChecksTests
       { 1, new Vector3(float.NaN, 0f, 0f), new Vector3(0.25f, 0.25f, 0.5f), EnOccupancy.Body },      // min not finite
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(float.PositiveInfinity, 0.25f, 0.5f), EnOccupancy.Body }, // max not finite
       { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(CoordinateLimits.MaxCoordinate + 1f, 0.25f, 0.5f), EnOccupancy.Body }, // beyond the coordinate limit
+      { 1, new Vector3(-0.25f, -0.25f, 0f), new Vector3(100f, 100f, 100f), EnOccupancy.Body },      // too large
       { 0, Vector3.Zero, new Vector3(0f, 0f, 0.1f), EnOccupancy.None },                               // entry 0 not zero
     };
 

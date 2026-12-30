@@ -214,7 +214,8 @@ internal static class AssetChecks
     if (!MapRules.IsValidEntityTypeBox(min, max, occupancy, isEntryZero: false))
     {
       checks.Error(EnIssueCode.CatalogAssetBoxInvalid, path,
-        Text($"the box {min}..{max} needs finite corners within the coordinate limits, in ascending order, and volume when it is a body."));
+        Text($"the box {min}..{max} needs finite corners within the coordinate limits, in ascending order, at most ") +
+          Text($"{MapRules.MaxFootprintCells} m³, and volume when it is a body."));
       return;
     }
     if (asset.Kind != EnThmAssetKind.Entity) return;

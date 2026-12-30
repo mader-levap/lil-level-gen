@@ -343,8 +343,9 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
 | `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | 0.35 m above kept clear; needs 2 cells of length; its rim is too narrow for a surface |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | `old`, `t.tub.freestanding`; cast iron on four feet, without an apron; space above as for the other tub; for homes *(2026-12-30, user)* and later the mansion (P10.1) |
-| `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
-| `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
+| `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet`; `.screen` has glass on all sides and the rail of `.curtain` goes all around, so both fit anywhere *(2026-12-30, user)* |
+| `home.bath.shower.screen.back`, `.left`, `.right` and their combinations, the same of `.curtain` | 0.8 × 0.8 | C | the versions for a tray with walls there (left is -X), open at those sides; `ShowerSet` draws a screen or a curtain and then takes the version for the walls that the tray really touches *(2026-12-30, user)*. Tags: `t.shower.enclosure.screen` or `.curtain` for the kind, also on the version without walls, and `t.shower.wall.back` and so on |
+| `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern; closed all around, so it fits anywhere |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |
 | `home.bath.radiator` | 0.45 × 0.08 × 1.5 | M: Wall, Surface | `t.radiator.bath`, modern; sometimes, mostly instead of the towel rail; 0.3 m from the wall kept clear, so nothing stands right before it *(2026-12-27)* |
@@ -405,9 +406,9 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 **Models** *(2026-12-29)*: `.flush`, `.halogen`, `.pendant` and `.wall` have one each.
 
-- The pendant is a cone of cloth with a visible bulb, which is a slot of its own (`bulb`). Its shade has cloth of its own, `home.mat.lampshade.beige`, and `.patterned` with flowers for `c.soviet`, because the cloth of curtains doesn't glow.
+- The pendant is a cone of cloth with a visible bulb, which is a slot of its own (`bulb`). Its shade has cloth of its own, `home.mat.lampshade.beige`, and `.patterned` with flowers for `c.soviet`, because the cloth of curtains doesn't glow. *(2026-12-30)* The cloth is slightly transparent (`opacity` 0.95), so the bulb shows through. The upper and lower 1.5 cm are the same cloth, but opaque: a slot of its own (`hem`) with `home.mat.lampshade.beige.hem` and `.patterned.hem`. Cable and wires (`cable`) have `home.mat.lamp.wire`, whose `castsShadow` lets them cast shadows; cap and holder (`holder`) cast none. `lightThrough` and `lightBlur` of the cloth, its edges and the bulb say how the light gets out: from them the editor makes a picture through which the lamp shines, with the flowers of the cloth and a soft dark spot from the holder. It takes the place of the lamp's light profile.
 - **Light profiles** *(2026-12-29)*: the pendant and the halogen have a `profile` in their light, how bright it is at each angle from `direction`. The pendant shines fully through its open bottom (up to 63°, where the shade ends) and nearly so through its top (from 145°), with a quarter through the cloth in between. The halogen is brightest in the middle and fades to nothing at the edge of its cone. When a model changes, so must these numbers. The wall lamp is a spot light that shines up with a cone of 290°, so it is dark below, where its holder is in the way. That is darker than the real shadow of a glass ball, which is so soft that it can't be seen (60 % of the light is left straight down). The flush ceiling lamp shines evenly.
-- What glows says so in the `params` of its material: `glow`, 0 to 1. Chrome has `metal` there. The library only carries both, the editor uses them.
+- What glows says so in the `params` of its material: `glow`, 0 to 1. Chrome has `metal` there. The library only carries them, the editor and its asset tool use them.
 
 ## POI assets and lock families
 

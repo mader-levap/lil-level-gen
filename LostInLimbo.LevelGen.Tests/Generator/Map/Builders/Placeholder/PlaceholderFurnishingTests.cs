@@ -1117,12 +1117,15 @@ public sealed class PlaceholderFurnishingTests
             var root = entity;
             while (root.Support != 0) root = map.Entities[root.Support - 1];
             var (min, max) = DrawnFit.DrawnBox(map, entity, type, root);
-            foreach (var rect in windows.Select(window => window.Rect))
+            foreach (var window in windows)
             {
-              // Act: Its drawn distance from the window's frame, when it is beside the window's face.
+              // Act: Its drawn distance from the window's frame, when it is beside the window: a narrow one leaves wall at its sides.
+              var rect = window.Rect;
+              if (OpeningOutline.Of(window) is not { } outline) throw new InvalidOperationException($"Window {window.Id} has no valid outline.");
               var isX = rect.Axis == EnDimension.X;
               var (low, high) = isX ? (min.Y, max.Y) : (min.X, max.X);
-              if (MathF.Min(high, rect.MaxU) - MathF.Max(low, rect.MinU) <= Tolerance || MathF.Min(max.Z, rect.MaxV) - MathF.Max(min.Z, rect.MinV) <= Tolerance) continue;
+              if (MathF.Min(high, outline.MaxU) - MathF.Max(low, outline.MinU) <= MapTolerances.PositionEpsilon
+                || MathF.Min(max.Z, outline.MaxV) - MathF.Max(min.Z, outline.MinV) <= MapTolerances.PositionEpsilon) continue;
               var half = DrawnFit.HalfDepth(map, map.Spaces[entity.SpaceId - 1].GetFace(rect.GetFace(rect.MinU, rect.MinV)));
               var gap = MathF.Max(rect.Plane - half - (isX ? max.X : max.Y), (isX ? min.X : min.Y) - rect.Plane - half);
 
