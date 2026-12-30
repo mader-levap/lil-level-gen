@@ -128,7 +128,12 @@ public sealed class HomeRoomsTests
     Assert.All(keys, key => Assert.True(HomeCatalog.Shared.Assets.Assets.ContainsKey(key), $"\"{key}\" isn't in the catalog."));
 
     // Assert: All kinds of structure are there.
-    Assert.All(new[] { "wall", "slab", "fill", "filler", "seam.threshold" }, key => Assert.Contains($"home.geo.{key}", keys));
+    Assert.All(new[] { "wall", "slab", "fill", "filler" }, key => Assert.Contains($"home.geo.{key}", keys));
+
+    // Assert: No thresholds. The bathroom's floor meets the hall's under its door, with a strip right on them.
+    Assert.DoesNotContain("home.geo.seam.threshold", keys);
+    var strip = Assert.Single(map.Pieces, piece => RealizerMaps.KeyOf(map, piece) == "home.geo.seam.floor" && piece.Position.X == BathX);
+    Assert.Equal(HomeCatalog.Shared.Assets.BoundaryTypes["slab.floor"].Thickness / 2, strip.Position.Z);
   }
 
   [Theory]

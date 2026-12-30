@@ -9,6 +9,7 @@ using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Realizers;
@@ -786,11 +787,13 @@ public sealed class MapRealizerTests
     private static readonly LilPoint Origin = new(13, 13, 1), Size = new(6, 6, 6);
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    public void PartialRealization_EqualsAFullOne_AfterEveryEdit(int seed)
+    [InlineData(1, true)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    [InlineData(6, false)]
+    public void PartialRealization_EqualsAFullOne_AfterEveryEdit(int seed, bool hasThreshold)
     {
       // Arrange: Rooms of three themes and free void in blocks around the chunk borders, with looks per area and per piece.
       var catalog = new TestCatalogs.Realizer()
@@ -801,7 +804,7 @@ public sealed class MapRealizerTests
       catalog.Assets["tests.leaf.other"] = catalog.Assets[TestCatalogs.Realizer.WideLeaf];
       catalog.Change(TestCatalogs.Realizer.WideDoor, door => door with
       {
-        Threshold = TestCatalogs.Realizer.FloorThreshold,
+        Threshold = hasThreshold ? TestCatalogs.Realizer.FloorThreshold : ThmSeamDefaults.NoThreshold,
         Components =
         [
           door.Components[0] with { Alternatives = [new ThmAlternative { Asset = "tests.lining.other" }], AlternativeScope = EnAlternativeScope.Unit },
@@ -838,7 +841,7 @@ public sealed class MapRealizerTests
 
       // Assert: All kinds of pieces occurred.
       Assert.True(kinds.IsSupersetOf([EnPieceSource.Faces, EnPieceSource.Cells, EnPieceSource.Opening]), $"Only {string.Join(", ", kinds)}.");
-      Assert.True(seams > 0 && thresholds > 0 && across > 0, $"{seams} seams, {across} of them on {thresholds} thresholds.");
+      Assert.True(seams > 0 && thresholds > 0 && across > 0 == hasThreshold, $"{seams} seams, {across} of them on {thresholds} thresholds.");
 
       LilPoint Cell() => new(Origin.X + random.Next(Size.X), Origin.Y + random.Next(Size.Y), Origin.Z + random.Next(Size.Z));
 

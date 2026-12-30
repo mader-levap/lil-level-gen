@@ -55,7 +55,7 @@ internal sealed class PathLook
     _panels = new PanelLook?[map.BoundaryTypes.Count];
     Mass = assets.OfOptional(defaults.Mass);
     Filler = assets.OfOptional(defaults.Filler);
-    Threshold = assets.OfOptional(defaults.Seams?.Threshold);
+    Threshold = AssetRules.IsNoThreshold(defaults.Seams?.Threshold) ? null : assets.OfOptional(defaults.Seams?.Threshold);
   }
 
   /// <summary>Panel of a solid cell's bare surface; null when the path names none.</summary>
@@ -64,7 +64,7 @@ internal sealed class PathLook
   /// <summary>Notch filler; null when the path names none.</summary>
   public PieceAsset? Filler { get; }
 
-  /// <summary>Threshold under a doorway; null when the path names none.</summary>
+  /// <summary>Threshold under a doorway; null when the path names none or says there is none.</summary>
   public PieceAsset? Threshold { get; }
 
   /// <summary>The seam between two surfaces in one plane.</summary>

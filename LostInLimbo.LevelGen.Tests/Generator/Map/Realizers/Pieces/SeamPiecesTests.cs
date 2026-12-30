@@ -243,30 +243,34 @@ public sealed class SeamPiecesTests
 
   #endregion
 
+  #region Catalog with kinds of floors
+
+  /// <summary>Materials: two kinds of tiles, wood, and one that the catalog lacks.</summary>
+  private const string Stone = "test.fin.stone", Marble = "test.fin.marble", Oak = "test.fin.oak", Unknown = "test.fin.unknown";
+
+  /// <summary>Tag of tiles, and of wood.</summary>
+  private const string Tile = "t.tile", Wood = "t.wood";
+
+  /// <summary>Another subtheme and zone than those of the catalog.</summary>
+  private const string House = "house", Kitchen = "kitchen";
+
+  /// <summary>A catalog whose stronger theme lets surfaces with some tags meet without a seam; null for no list.</summary>
+  private static Catalog With(params string[]? seamless)
+  {
+    var catalog = new Catalog { MoreMaterials = { [Stone] = ["o.test", Tile], [Marble] = [Tile, "c.old"], [Oak] = [Wood] } };
+    catalog.MoreSubthemes[House] = new ThmSubtheme { Name = "House" };
+    catalog.MoreZones[Kitchen] = new ThmZone { Name = "Kitchen" };
+    catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Seamless = seamless } };
+    return catalog;
+  }
+
+  #endregion
+
   #region Surfaces of the same kind
 
   /// <summary>Materials of the same kind that meet without a seam (<see cref="ThmSeamDefaults.Seamless"/>).</summary>
   public sealed class SeamlessTests
   {
-    /// <summary>Materials: two kinds of tiles, wood, and one that the catalog lacks.</summary>
-    private const string Stone = "test.fin.stone", Marble = "test.fin.marble", Oak = "test.fin.oak", Unknown = "test.fin.unknown";
-
-    /// <summary>Tag of tiles, and of wood.</summary>
-    private const string Tile = "t.tile", Wood = "t.wood";
-
-    /// <summary>Another subtheme and zone than those of the catalog.</summary>
-    private const string House = "house", Kitchen = "kitchen";
-
-    /// <summary>A catalog whose stronger theme lets surfaces with some tags meet without a seam; null for no list.</summary>
-    private static Catalog With(params string[]? seamless)
-    {
-      var catalog = new Catalog { MoreMaterials = { [Stone] = ["o.test", Tile], [Marble] = [Tile, "c.old"], [Oak] = [Wood] } };
-      catalog.MoreSubthemes[House] = new ThmSubtheme { Name = "House" };
-      catalog.MoreZones[Kitchen] = new ThmZone { Name = "Kitchen" };
-      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Seamless = seamless } };
-      return catalog;
-    }
-
     /// <summary>
     /// Two areas that meet at plane 0 of an axis, each with a face in line on plane 0 of another axis, painted on both sides. The edge
     /// between the faces is at the origin.
@@ -699,6 +703,120 @@ public sealed class SeamPiecesTests
 
       // Act/Assert: Only the floors above have a seam.
       AssertSides(plan.Realize(), EnDimension.Z, EnFaceSide.B);
+    }
+  }
+
+  #endregion
+
+  #region Doors without a threshold
+
+  /// <summary>Seams under doors without a threshold, where the floors meet as if no door stood there.</summary>
+  public sealed class NoThresholdTests
+  {
+    /// <summary>Lower edge of the door's clear area: the height of a gap above the floors, meters.</summary>
+    private const float Bottom = ThemePlan.SlabThickness / 2 + 0.015f;
+
+    /// <summary>A catalog whose theme names a threshold, but whose wide door has none.</summary>
+    private static Catalog Without(Catalog? catalog = null) =>
+      (catalog ?? new Catalog()).Change(Catalog.WideDoor, door => door with { Threshold = ThmSeamDefaults.NoThreshold });
+
+    /// <summary>
+    /// Floors at both sides of plane 0 of Y, 2 m wide, with a wall between them and a door of two cells in it. Type 0 is no floor.
+    /// </summary>
+    private static void AddDoorway(ThemePlan plan, ushort before, ushort after, ushort finishBefore = 0, ushort finishAfter = 0)
+    {
+      plan.Fill(EnDimension.Z, 0, 0, -2, 2, 2, before, finishB: finishBefore).Fill(EnDimension.Z, 0, 0, 0, 2, 2, after, finishB: finishAfter);
+      plan.Fill(EnDimension.Y, 0, 0, 0, 2, 3, plan.Wall);
+      plan.Open(new LilFaceRect(EnDimension.Y, 0, 0, 0, 2, 2),
+        change: spec => spec with { Asset = Catalog.WideDoor, Front = EnFaceSide.B, Inset = new LilInset(0.6f, Bottom, 0.6f, 0.05f) });
+    }
+
+    /// <summary>Rooms of two themes, whose floors differ in material only, with a door between them.</summary>
+    private static ThemePlan BetweenThemes()
+    {
+      var catalog = Without();
+      catalog.OtherDefaults = catalog.OtherDefaults with { Panels = catalog.Defaults.Panels };
+      var plan = new ThemePlan(catalog.Create()).Split(EnDimension.Y, Catalog.Main, Catalog.Other);
+      AddDoorway(plan, plan.Slab, plan.Slab);
+      return plan;
+    }
+
+    /// <summary>The seams on top of floors.</summary>
+    private static LilPiece[] TopSeams(ThemePlan plan) => SeamsOf(plan.Map).Where(seam => SurfaceOf(seam) == (EnDimension.Z, EnFaceSide.B)).ToArray();
+
+    [Fact]
+    public void DifferentFloors_HaveTheirSeam_OnTheFloor_InTheMiddleOfTheWall()
+    {
+      // Act: A door above two floors.
+      var plan = BetweenThemes().Realize();
+
+      // Assert: One per column, at the floors' top and not at the door's height.
+      var seams = TopSeams(plan);
+      Assert.Equal(2, seams.Length);
+      Assert.All(seams, seam =>
+      {
+        Assert.Equal(DebugKeys.FloorSeam, plan.KeyOf(seam));
+        Assert.Equal((0f, ThemePlan.SlabThickness / 2), (seam.Position.Y, seam.Position.Z));
+      });
+
+      // Assert: No threshold, and nothing that stands in for one.
+      Assert.DoesNotContain(plan.Map.Pieces, piece => IsThreshold(plan.Map, piece) || plan.KeyOf(piece) == DebugKeys.Missing);
+    }
+
+    [Theory]
+    [InlineData(Catalog.Bath, Marble, false)]
+    [InlineData(Catalog.Bath, Stone, false)]
+    [InlineData(Catalog.Bath, Oak, true)]
+    [InlineData(Kitchen, Marble, true)]
+    [InlineData(Kitchen, Stone, false)]
+    public void PaintedFloors_FollowTheUsualRules(string zone, string second, bool hasSeam)
+    {
+      // Arrange: Tiles in a bathroom, and another floor behind the door.
+      var plan = new ThemePlan(Without(With(Tile)).Create());
+      plan.Area(new LilBox(new LilPoint(-8, -8, -8), new LilPoint(16, 8, 16)), Catalog.Main, Catalog.Flat, Catalog.Bath);
+      plan.Area(new LilBox(new LilPoint(-8, 0, -8), new LilPoint(16, 8, 16)), Catalog.Main, Catalog.Flat, zone);
+      AddDoorway(plan, plan.Slab, plan.Slab, plan.Editor.AddFinish(Stone), plan.Editor.AddFinish(second));
+
+      // Act/Assert: None for one floor or one kind of floor within a zone, as without a door.
+      Assert.Equal(hasSeam ? 2 : 0, TopSeams(plan.Realize()).Length);
+    }
+
+    [Fact]
+    public void UnevenFloors_OrAFloorOnOneSide_HaveNone()
+    {
+      // Arrange: Floors of different height, and a door to nowhere.
+      ThemePlan Between(Func<ThemePlan, ushort> after)
+      {
+        var plan = new ThemePlan(Without().Create()).Split(EnDimension.Y, Catalog.Main, Catalog.Other);
+        AddDoorway(plan, plan.Slab, after(plan));
+        return plan;
+      }
+
+      // Act/Assert: As without a door: a step divides them already.
+      Assert.Empty(TopSeams(Between(plan => plan.ThickSlab).Realize()));
+      Assert.Empty(TopSeams(Between(_ => 0).Realize()));
+    }
+
+    [Fact]
+    public void SeamsGo_WithTheDoor_AndFollowTheFloors()
+    {
+      // Arrange: A door between two floors, realized.
+      var plan = BetweenThemes();
+      plan.RealizeAndCompare();
+      Assert.Equal(2, TopSeams(plan).Length);
+
+      // Act/Assert: Paint one floor like the other: none. Take the paint off: back.
+      plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab, finishB: plan.Editor.AddFinish(DebugKeys.WoodFloor));
+      plan.RealizeAndCompare();
+      Assert.Empty(TopSeams(plan));
+      plan.Fill(EnDimension.Z, 0, 0, 0, 2, 2, plan.Slab);
+      plan.RealizeAndCompare();
+      Assert.Equal(2, TopSeams(plan).Length);
+
+      // Act/Assert: Wall the door up: none.
+      plan.Editor.RemoveOpening(1);
+      plan.RealizeAndCompare();
+      Assert.Empty(TopSeams(plan));
     }
   }
 

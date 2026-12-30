@@ -4,7 +4,7 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
-/// <summary>How the floor on one side of a door looks, as its threshold continues it.</summary>
+/// <summary>How the floor on one side of a door looks, as a threshold continues it.</summary>
 /// <param name="Material">Its material: index in the map's finishes, 0 for none.</param>
 /// <param name="Area">The look of the area that dresses it; null without a slab that seams may join.</param>
 internal readonly record struct FloorLook(ushort Material, AreaLook? Area)

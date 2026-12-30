@@ -4,6 +4,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -78,6 +79,21 @@ public sealed class CatalogEntriesTests
     // Assert: The asset, its parts, its twin (a part already), its threshold and its components, each once.
     Assert.Equal("door", editor.Map.Strings[id]);
     Assert.Equal(["door", "door.secret", "door.mirrored", "threshold", "door.back", "door.lining", "door.leaf"], StringsAfter(editor.Map, count));
+  }
+
+  [Fact]
+  public void AddAsset_OfADoorWithoutAThreshold_AddsNoStringForIt()
+  {
+    // Arrange: A door that says it has none.
+    var parts = new TestCatalogs.Valid();
+    parts.Asset("door", asset => asset with { Threshold = ThmSeamDefaults.NoThreshold });
+    var editor = CreateEditor();
+
+    // Act: Add it.
+    CatalogEntries.AddAsset(editor, parts.Create(), "door");
+
+    // Assert: The word names no asset.
+    Assert.DoesNotContain(ThmSeamDefaults.NoThreshold, editor.Map.Strings);
   }
 
   [Fact]

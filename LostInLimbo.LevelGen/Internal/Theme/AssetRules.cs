@@ -2,6 +2,7 @@ using System.Linq;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 
 namespace LostInLimbo.LevelGen.Internal.Theme;
 
@@ -41,6 +42,11 @@ internal static class AssetRules
   /// <param name="type">The boundary type.</param>
   /// <returns>True without <see cref="EnBoundaryFlags.BlocksSight"/>.</returns>
   public static bool IsSeeThrough(ThmBoundaryType type) => (type.Flags & EnBoundaryFlags.BlocksSight) == 0;
+
+  /// <summary>Whether a key given for a threshold says that there is none (<see cref="ThmSeamDefaults.NoThreshold"/>).</summary>
+  /// <param name="key">The key; null for none given.</param>
+  /// <returns>True for that word only, in any case; false for null.</returns>
+  public static bool IsNoThreshold(string? key) => CatalogKeys.AreEqual(key, ThmSeamDefaults.NoThreshold);
 
   /// <summary>Whether a threshold stretches along all axes, so that it fills any gap under a door through the whole wall.</summary>
   /// <param name="threshold">The threshold.</param>

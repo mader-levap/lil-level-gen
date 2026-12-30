@@ -41,6 +41,8 @@ internal static class CatalogCases
     new("boundary type key with a space", CatalogKeyInvalid, "boundaryTypes/my wall", parts => parts.BoundaryTypes["my wall"] = parts.BoundaryTypes["wall.inner"]),
     new("material key with a space", CatalogKeyInvalid, "materials/a b", parts => parts.Materials["a b"] = new ThmMaterial()),
     new("empty asset key", CatalogKeyInvalid, "assets/", parts => parts.Assets[""] = parts.Assets["vase"]),
+    new("asset key that means no threshold", CatalogKeyInvalid, "assets/none", parts => parts.Assets["none"] = parts.Assets["vase"]),
+    new("that key in capitals", CatalogKeyInvalid, "assets/NONE", parts => parts.Assets["NONE"] = parts.Assets["vase"]),
     new("asset key with an empty segment", CatalogKeyInvalid, "assets/a..b", parts => parts.Assets["a..b"] = parts.Assets["vase"]),
     new("asset tag without a namespace", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["vase"] })),
     new("structural asset tag", CatalogTagInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Tags = ["s.unit"] })),
@@ -546,10 +548,6 @@ internal static class CatalogCases
     }, Warning),
 
     // Merged looks.
-    new("door without a threshold", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
-    {
-      Defaults = parts.Themes[1].Defaults! with { Seams = null, Openings = Valid.Openings((EnOpeningKind.Doorway, "door")) },
-    }, Warning),
     new("no roof finish outdoors", CatalogDefaultMissing, "yard", parts => parts.Themes[1] = parts.Themes[1] with
     {
       Defaults = parts.Themes[1].Defaults! with { Finishes = Valid.Without(parts.Themes[1].Defaults!.Finishes, EnSurfaceRole.Roof) },

@@ -593,7 +593,7 @@
     },
     "home.geo.seam.threshold": {
       "kind": "Seam",
-      "description": "Wooden threshold of an inner door: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
+      "description": "Wooden threshold of an inner door, for doors that name it: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
       "tags": ["o.home"],
       "meta": { "triangles": 50 },
       "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },

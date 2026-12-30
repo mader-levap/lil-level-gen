@@ -36,27 +36,27 @@ public sealed class DefaultsChecksTests
   }
 
   [Theory]
-  [InlineData(0f, null, true)]
-  [InlineData(0.05f, null, false)]
-  [InlineData(0f, "threshold", false)]
-  public void CheckMissing_ExpectsAThreshold_OnlyUnderADoorWithoutALowerFrameEdgeOrItsOwn(float bottom, string? threshold, bool isExpected)
+  [InlineData(null, null)]
+  [InlineData(null, ThmSeamDefaults.NoThreshold)]
+  [InlineData(ThmSeamDefaults.NoThreshold, null)]
+  [InlineData(ThmSeamDefaults.NoThreshold, "threshold")]
+  [InlineData("threshold", "NONE")]
+  public void DoorsWithoutAThreshold_AreFine(string? ofTheme, string? ofDoor)
   {
-    // Arrange: A theme without seams whose only door has a frame of that width below, and maybe a threshold of its own.
+    // Arrange: A theme whose only door has a frame without a lower edge.
     var parts = new TestCatalogs.Valid();
-    parts.Assets["door.sill"] = parts.Assets["door"] with { Frame = new LilInset(0.1f, bottom, 0.12f, 0.1f), Mirror = null, Threshold = threshold };
+    parts.Assets["door.sill"] = parts.Assets["door"] with { Frame = new LilInset(0.1f, 0f, 0.12f, 0.1f), Mirror = null, Threshold = ofDoor };
     parts.Themes[1] = parts.Themes[1] with
     {
       Defaults = parts.Themes[1].Defaults! with
       {
-        Seams = null, Openings = TestCatalogs.Valid.Openings((EnOpeningKind.Doorway, "door.sill")), SecretOpenings = new ThmDefaults().SecretOpenings,
+        Seams = new ThmSeamDefaults { Threshold = ofTheme }, Openings = TestCatalogs.Valid.Openings((EnOpeningKind.Doorway, "door.sill")),
+        SecretOpenings = new ThmDefaults().SecretOpenings,
       },
     };
 
-    // Act: Check it.
-    var issues = parts.Validate().Issues;
-
-    // Assert: Only a gap nothing fills yet needs the theme's.
-    Assert.Equal(isExpected ? [EnIssueCode.CatalogDefaultMissing] : [], issues.Select(issue => issue.Code));
+    // Act/Assert: Nothing to report: the floors meet under it.
+    IssueAssert.Clean(parts.Validate());
   }
 
   [Fact]

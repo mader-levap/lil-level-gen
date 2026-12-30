@@ -32,7 +32,7 @@ internal readonly record struct WallFill(EnFaceSide Side, PlaneSpan Span, int Lo
 /// </para>
 /// <para>
 /// Below a frame without a lower edge in a wall (a door's) lies the edge of the floor, not wall: a column with a floor on a side
-/// gets nothing there on that side. One without a floor is filled up to the lowest floor top of all, where the threshold
+/// gets nothing there on that side. One without a floor is filled up to the lowest floor top of all, where a threshold
 /// starts, so a facade goes on below a door to nowhere; and all the way when there is no floor on either side.
 /// </para>
 /// <para>

@@ -16,7 +16,8 @@ internal static class DefaultKeys
   public static IEnumerable<string> AssetsOf(ThmDefaults defaults)
   {
     var panels = defaults.Panels is { } sets ? sets.ByType.Values.Concat(sets.ByKind.Values) : [];
-    var single = new[] { defaults.Mass, defaults.Filler, defaults.Seams?.Floor, defaults.Seams?.Wall, defaults.Seams?.Ceiling, defaults.Seams?.Threshold };
+    var threshold = AssetRules.IsNoThreshold(defaults.Seams?.Threshold) ? null : defaults.Seams?.Threshold;
+    var single = new[] { defaults.Mass, defaults.Filler, defaults.Seams?.Floor, defaults.Seams?.Wall, defaults.Seams?.Ceiling, threshold };
     return panels.SelectMany(set => new[] { set.TwoSided, set.Half, set.Fill }).Concat(single).OfType<string>()
       .Concat(defaults.Openings.Values.Concat(defaults.SecretOpenings.Values).SelectMany(roles => roles.Values))
       .Concat(defaults.Features?.ByShape.Values ?? []).Concat(defaults.Features?.ByKind.Values ?? []);
@@ -59,7 +60,7 @@ internal static class DefaultKeys
       yield return parts.Right;
     }
     if (asset.Mirror is { } mirror) yield return mirror;
-    if (asset.Threshold is { } threshold) yield return threshold;
+    if (asset.Threshold is { } threshold && !AssetRules.IsNoThreshold(threshold)) yield return threshold;
     foreach (var component in asset.Components)
       foreach (var part in component.GetAssets()) yield return part;
   }

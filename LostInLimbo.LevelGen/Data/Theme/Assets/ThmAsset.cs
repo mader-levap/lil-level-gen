@@ -191,8 +191,9 @@ public sealed record ThmAsset
 
   /// <summary>
   /// Key of the threshold that fills the gap between the floors and a frame without a lower edge: a <see cref="EnThmAssetKind.Seam"/>
-  /// asset stretching along all axes. Null takes the theme's (<see cref="Themes.ThmSeamDefaults.Threshold"/>). A joined row or a
-  /// mirrored opening takes that of the asset it was given, not of its parts or twin. <see cref="EnThmAssetKind.Opening"/> only.
+  /// asset stretching along all axes. Null takes the theme's (<see cref="Themes.ThmSeamDefaults.Threshold"/>), if it has one;
+  /// <see cref="Themes.ThmSeamDefaults.NoThreshold"/> says there is none, whatever the theme has. A joined row or a mirrored opening
+  /// takes that of the asset it was given, not of its parts or twin. <see cref="EnThmAssetKind.Opening"/> only.
   /// </summary>
   public string? Threshold { get; init; }
 

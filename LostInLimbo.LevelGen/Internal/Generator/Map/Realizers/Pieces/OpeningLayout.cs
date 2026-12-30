@@ -6,6 +6,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
+using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
@@ -32,7 +33,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 internal sealed class OpeningLayout
 {
   /// <summary>Create for an opening.</summary>
-  private OpeningLayout(LilOpening opening, JoinedSides joined, PieceAsset threshold) =>
+  private OpeningLayout(LilOpening opening, JoinedSides joined, PieceAsset? threshold) =>
     (Opening, Joined, ThresholdAsset) = (opening, joined, threshold);
 
   /// <summary>Create from another layout, to change what the initializer names.</summary>
@@ -79,15 +80,17 @@ internal sealed class OpeningLayout
 
   /// <summary>
   /// What a threshold covers below a frame without a lower edge in a wall, through the whole wall: as wide as the outline, from
-  /// the lowest floor beside it up to the frame. Null when there is no gap or no floor on either side.
+  /// the lowest floor beside it up to the frame. Null when there is no gap, no floor on either side or no asset for it: then the floors meet below the frame as
+  /// if no door stood there.
   /// </summary>
   public PlaneSpan? Threshold { get; private init; }
 
   /// <summary>
   /// What fills <see cref="Threshold"/>: the seam the opening's asset names, otherwise the one of the area that decides; the
-  /// stand-in when there is none or it is no seam.
+  /// stand-in when what they name is unknown or no seam. Null when neither names one, or the asset says there is none
+  /// (<see cref="ThmSeamDefaults.NoThreshold"/>).
   /// </summary>
-  public PieceAsset ThresholdAsset { get; }
+  public PieceAsset? ThresholdAsset { get; }
 
   /// <summary>Whether models seen from its front are turned round.</summary>
   public bool IsTurned => PanelFrame.IsTurned(Normal, Opening.Front);
@@ -111,8 +114,8 @@ internal sealed class OpeningLayout
     var isPlainHole = OpeningTrims.IsHole(opening);
     var chosen = isPlainHole ? null : ChosenAsset(context, opening, type, around, area);
     var clear = ClearOf(opening);
-    var threshold = context.Assets.OfOptional(chosen?.Asset?.Threshold) ?? area?.Look.Threshold;
-    if (threshold is not { Asset.Kind: EnThmAssetKind.Seam }) threshold = context.Assets.Missing;
+    var threshold = AssetRules.IsNoThreshold(chosen?.Asset?.Threshold) ? null : context.Assets.OfOptional(chosen?.Asset?.Threshold) ?? area?.Look.Threshold;
+    if (threshold is not null and not { Asset.Kind: EnThmAssetKind.Seam }) threshold = context.Assets.Missing;
     var layout = new OpeningLayout(opening, joined, threshold) { Half = type.Thickness / 2, Area = area, Clear = clear, Outline = clear };
     if (isPlainHole) return layout;
 
@@ -121,7 +124,7 @@ internal sealed class OpeningLayout
     if (drawn is not { Asset: { Kind: EnThmAssetKind.Opening, Clear: { } size, Frame: { } ownFrame } model })
     {
       var isDoor = opening.Kind is EnOpeningKind.Doorway or EnOpeningKind.Arch;
-      return new OpeningLayout(layout) { Asset = context.Assets.Missing, IsFrameless = isDoor, Threshold = isDoor ? ThresholdOf(map, opening, clear) : null };
+      return new OpeningLayout(layout) { Asset = context.Assets.Missing, IsFrameless = isDoor, Threshold = isDoor ? layout.GapBelow(map, clear) : null };
     }
 
     var middle = (clear.MinU + clear.MaxU) / 2;
@@ -131,7 +134,7 @@ internal sealed class OpeningLayout
     return new OpeningLayout(layout)
     {
       Asset = drawn, Model = model, Clear = modelClear, Outline = outline,
-      IsFrameless = frame.MinV <= 0, Threshold = frame.MinV <= 0 ? ThresholdOf(map, opening, outline) : null,
+      IsFrameless = frame.MinV <= 0, Threshold = frame.MinV <= 0 ? layout.GapBelow(map, outline) : null,
       Look = PieceVariants.Shared(model, context.LookOf(chosen!, area?.Leaf, PieceContext.SourceOf(opening.Id, 0))),
       Parts = model.Components.Select((component, index) => context.Assets.Of(area is null ? component.Asset
         : context.Alternatives.KeyOf(component, index, opening.Id, area.Leaf, area.Unit))).ToArray(),
@@ -146,12 +149,12 @@ internal sealed class OpeningLayout
       : area?.Look.OpeningOf(opening.Kind, ThemeBorders.RoleOf(type.Kind, around.A?.Path, around.B?.Path), opening.Secret);
   }
 
-  /// <summary>The gap between the floors and a frame without a lower edge; see <see cref="Threshold"/>.</summary>
-  private static PlaneSpan? ThresholdOf(LilMap map, LilOpening opening, PlaneSpan outline)
+  /// <summary>What a threshold covers below a frame without a lower edge; see <see cref="Threshold"/>.</summary>
+  private PlaneSpan? GapBelow(LilMap map, PlaneSpan outline)
   {
-    var rect = opening.Rect;
-    if (rect.Axis == EnDimension.Z) return null;
-    var faces = map.Spaces[opening.SpaceId - 1].CreateAccessor();
+    var rect = Opening.Rect;
+    if (ThresholdAsset is null || rect.Axis == EnDimension.Z) return null;
+    var faces = map.Spaces[Opening.SpaceId - 1].CreateAccessor();
     if (DoorFloors.LowestTop(map, ref faces, rect) is not { } bottom) return null;
     var span = new PlaneSpan(MathF.Max(outline.MinU, rect.MinU), MathF.Min(outline.MaxU, rect.MaxU), bottom, outline.MinV);
     return span.SizeU >= MapTolerances.PositionEpsilon && span.SizeV >= MapTolerances.PositionEpsilon ? span : null;

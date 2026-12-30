@@ -13,7 +13,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 
 /// <summary>
 /// Pieces of openings (<see cref="OpeningLayout"/>): the asset's own model, its components in order, its dressing on the front
-/// and back, the threshold below a frame without a lower edge, then the wall fill around the frame (<see cref="OpeningFillers"/>)
+/// and back, the threshold below a frame without a lower edge, if it has one, then the wall fill around the frame (<see cref="OpeningFillers"/>)
 /// as fill panels on the wall's surfaces. A plain hole has only its dressing. Deterministic.
 /// </summary>
 internal sealed class OpeningPieces
@@ -64,7 +64,7 @@ internal sealed class OpeningPieces
     }
     if (opening.DressingFront != 0) _context.Add(Dressing(layout, opening.DressingFront, isBack: false), opening.SpaceId, source);
     if (opening.DressingBack != 0) _context.Add(Dressing(layout, opening.DressingBack, isBack: true), opening.SpaceId, source);
-    if (layout.Threshold is { } gap) _context.Add(Threshold(layout, gap), opening.SpaceId, source);
+    if (layout is { Threshold: { } gap, ThresholdAsset: { } threshold }) _context.Add(Threshold(layout, gap, threshold), opening.SpaceId, source);
     if (layout.Asset is not null) AddFills(layout, source);
   }
 
@@ -136,9 +136,8 @@ internal sealed class OpeningPieces
   /// The threshold below a door: a seam scaled along all axes to fill the gap through the whole wall, turned like the door's
   /// model. Its materials are those of the floors on its two sides.
   /// </summary>
-  private PieceData Threshold(OpeningLayout layout, PlaneSpan gap)
+  private PieceData Threshold(OpeningLayout layout, PlaneSpan gap, PieceAsset threshold)
   {
-    var threshold = layout.ThresholdAsset;
     var front = PanelFrame.FrontOf(layout.Normal, layout.IsTurned);
     var (atBack, atFront) = (FloorLook.Of(_context, layout.Opening, front.Opposite()).Material, FloorLook.Of(_context, layout.Opening, front).Material);
     var materials = new LilPieceMaterials(atBack != 0 ? atBack : atFront, atFront != 0 ? atFront : atBack, 0);

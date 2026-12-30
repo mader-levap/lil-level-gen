@@ -503,7 +503,7 @@ public enum EnIssueCode : ushort
   CatalogVersionUnsupported = 500,
   /// <summary>
   /// A key in a theme catalog is empty, not made of ASCII letters, digits, underscores and # in dotted segments, or
-  /// (a theme's) reserved for the shared tables.
+  /// reserved: a theme's for the shared tables, an asset's for "no threshold".
   /// </summary>
   CatalogKeyInvalid,
   /// <summary>Two themes have the same key; upper and lower case make no difference.</summary>

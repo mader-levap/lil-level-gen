@@ -528,13 +528,37 @@ public sealed class OpeningPiecesTests
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData(DebugKeys.Lock)]
-    public void ThemeWithoutAThreshold_ShowsAStandInThatClosesTheGap(string? key)
+    [InlineData(null, null, false)]
+    [InlineData(null, ThmSeamDefaults.NoThreshold, false)]
+    [InlineData(DebugKeys.ThresholdSeam, ThmSeamDefaults.NoThreshold, false)]
+    [InlineData(DebugKeys.ThresholdSeam, "None", false)]
+    [InlineData(ThmSeamDefaults.NoThreshold, null, false)]
+    [InlineData(DebugKeys.ThresholdSeam, null, true)]
+    [InlineData(null, DebugKeys.ThresholdSeam, true)]
+    [InlineData(ThmSeamDefaults.NoThreshold, DebugKeys.ThresholdSeam, true)]
+    public void ThemeAndDoor_DecideWhetherThereIsOne(string? ofTheme, string? ofDoor, bool hasThreshold)
     {
-      // Arrange: No threshold, or something that is no seam.
+      // Arrange: What the theme names and what the door names.
+      var catalog = new Catalog().Change(Catalog.WideDoor, door => door with { Threshold = ofDoor });
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Threshold = ofTheme } };
+      var plan = WithFloors(Wall(catalog: catalog));
+      var door = Open(plan);
+
+      // Act: Realize.
+      plan.Realize();
+
+      // Assert: A threshold or nothing; neither a stand-in nor a string that names no asset.
+      Assert.Equal(hasThreshold, ThresholdOf(plan, door) is not null);
+      Assert.DoesNotContain(DebugKeys.Missing, PiecesOfOpening(plan.Map, door).Select(plan.KeyOf));
+      Assert.DoesNotContain(plan.Map.Strings, text => string.Equals(text, ThmSeamDefaults.NoThreshold, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ThemeWithSomethingElse_ShowsAStandInThatClosesTheGap()
+    {
+      // Arrange: Something that is no seam.
       var catalog = new Catalog();
-      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Threshold = key } };
+      catalog.Defaults = catalog.Defaults with { Seams = catalog.Defaults.Seams! with { Threshold = DebugKeys.Lock } };
       var plan = WithFloors(Wall(catalog: catalog));
       var door = Open(plan);
 

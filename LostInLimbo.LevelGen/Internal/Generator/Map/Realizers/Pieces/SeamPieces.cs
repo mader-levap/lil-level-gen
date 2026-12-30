@@ -20,7 +20,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// differ there; looks drawn for a panel don't count, as they may differ from piece to piece. The faces must be walls or slabs
 /// one can't see through, with surfaces at the same height (a step already divides them), and open cells before both.
 /// Nothing may stand on the edge on that side: a wall there covers it, and so does an opening's frame, but not a plain hole,
-/// nor a frame whose clear area starts on the floor.
+/// nor a door without a threshold: the floors meet below it, whether its clear area starts on them or a little above.
 /// </para>
 /// <para>
 /// A face with an opening counts where wall fill reaches the edge. The asset is the one the dominant of the two dressing paths
@@ -167,7 +167,7 @@ internal sealed class SeamPieces
   private void AddOnThreshold(LilOpening opening)
   {
     var layout = _context.LayoutOf(opening);
-    if (layout.Threshold is not { } gap || layout.ThresholdAsset.Asset is not { } threshold || !AssetRules.ContinuesFloors(threshold)) return;
+    if (layout.Threshold is not { } gap || layout.ThresholdAsset?.Asset is not { } threshold || !AssetRules.ContinuesFloors(threshold)) return;
     var (a, b) = (FloorLook.Of(_context, opening, EnFaceSide.A), FloorLook.Of(_context, opening, EnFaceSide.B));
     if (a.Area is null || b.Area is null || a.Material == 0 || b.Material == 0 || a.Material == b.Material) return;
     var area = ThemeBorders.DominantSide(a.Area.Path, b.Area.Path) == EnFaceSide.B ? b.Area : a.Area;
@@ -264,8 +264,8 @@ internal sealed class SeamPieces
   }
 
   /// <summary>
-  /// Whether something stands on an edge on a side: a boundary with a thickness, unless its opening is a plain hole or a door
-  /// whose clear area starts right on this floor.
+  /// Whether something stands on an edge on a side: a boundary with a thickness, unless its opening is a plain hole or a door on
+  /// this floor without a threshold.
   /// </summary>
   private bool IsCovered(ref SpaceAccessor faces, SeamEdge edge, EnFaceSide side)
   {

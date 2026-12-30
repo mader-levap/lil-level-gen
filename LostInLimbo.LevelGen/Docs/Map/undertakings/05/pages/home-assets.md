@@ -64,10 +64,12 @@ Every tag has its namespace, one letter and a dot (04, Glossary, Tags; feedback 
 | `home.geo.seam.floor` | Seam | none | `Seams.Floor` | a flat strip of brushed metal (`home.mat.seam.metal`), 4 cm wide and 4 mm high, where two floors meet |
 | `home.geo.seam.wall` | Seam | none | `Seams.Wall` | |
 | `home.geo.seam.ceiling` | Seam | none | `Seams.Ceiling` | |
-| `home.geo.seam.threshold` | Seam | X, Y, Z | `Seams.Threshold` | wood, under inner doors; model `doors/home/threshold` |
+| `home.geo.seam.threshold` | Seam | X, Y, Z | – | wood, for doors that name it as their `Threshold`; none does yet; model `doors/home/threshold` |
 | `home.geo.seam.threshold.stone` | Seam | X, Y, Z | – | named by entrance, front and balcony doors as their `Threshold` |
 
 Tiles, lino and paint need no strip among themselves within one zone (`Seams.Seamless` in the theme's defaults: `t.tile`, `t.lino`, `t.paint`). Where two zones meet without a door, there always is one.
+
+*(2026-12-30)* The theme names no threshold, so doors have none unless their asset names one: the floors meet under the door, with a strip where they differ.
 
 Walls with relief (panelling, stucco) are half panels of their own and come later.
 

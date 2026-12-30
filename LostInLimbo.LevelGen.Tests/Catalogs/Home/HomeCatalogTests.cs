@@ -98,7 +98,6 @@ public sealed class HomeCatalogTests
     if (look.Seams?.Floor is null) yield return "floor seam";
     if (look.Seams?.Wall is null) yield return "wall seam";
     if (look.Seams?.Ceiling is null) yield return "ceiling seam";
-    if (look.Seams?.Threshold is null) yield return "threshold";
     foreach (var (kind, role) in new[] { (EnOpeningKind.Doorway, EnBoundaryRole.InteriorWall), (EnOpeningKind.Window, EnBoundaryRole.ExteriorWall) })
       if (!look.Openings.TryGetValue(kind, out var roles) || !roles.ContainsKey(role)) yield return $"{kind} in {role}";
   }

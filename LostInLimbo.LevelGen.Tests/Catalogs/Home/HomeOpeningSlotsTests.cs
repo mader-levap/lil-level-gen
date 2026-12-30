@@ -136,6 +136,28 @@ public sealed class HomeOpeningSlotsTests
   }
 
   [Theory]
+  [InlineData("home.door.interior")]
+  [InlineData("home.door.interior.mirrored")]
+  [InlineData("home.door.bathroom")]
+  [InlineData("home.door.bathroom.mirrored")]
+  public void FloorSeam_FitsUnderTheClosedDoor(string key)
+  {
+    // Arrange: A door without a threshold, its leaf, and the strip between different floors, in the middle of the wall.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var door = assets[key];
+    var component = Assert.Single(door.Components, part => part.Asset.Contains(".leaf", StringComparison.Ordinal));
+    var leaf = assets[component.Asset].Box!;
+    Assert.All(HomeCatalog.Shared.Themes.Values, theme => Assert.Null(theme.Defaults?.Seams?.Threshold));
+    Assert.Null(door.Threshold);
+    var strip = assets[HomeCatalog.Shared.Themes["home"].Defaults!.Seams!.Floor!].Box!;
+
+    // Assert: Lower than the gap under the door, and behind its leaf even in the thinnest wall, so it shows as one strip.
+    Assert.InRange(strip.Max.Y, 0.001f, OpeningMargins.ThresholdLift / 2);
+    var hinge = HomeCatalog.Shared.Assets.BoundaryTypes[Partition].Thickness / 2 + component.Hinge!.Offset.Y;
+    Assert.True(MathF.Max(strip.Max.Z, -strip.Min.Z) < hinge + leaf.Min.Y, "The leaf stands on the strip.");
+  }
+
+  [Theory]
   [InlineData("home.window.1x2", 0f)]
   [InlineData("home.window.2x2", PostWidth)]
   [InlineData("home.window.small", 0f)]

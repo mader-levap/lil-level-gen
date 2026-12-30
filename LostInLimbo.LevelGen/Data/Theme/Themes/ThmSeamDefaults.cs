@@ -18,6 +18,12 @@ namespace LostInLimbo.LevelGen.Data.Theme.Themes;
 /// </remarks>
 public sealed record ThmSeamDefaults
 {
+  /// <summary>
+  /// Names no asset but says that there is no threshold, here and in <see cref="Assets.ThmAsset.Threshold"/>, where null would take one
+  /// from elsewhere. Case doesn't count. No asset may have this key.
+  /// </summary>
+  public const string NoThreshold = "none";
+
   /// <summary>Between two floors; null for none.</summary>
   public string? Floor { get; init; }
 
@@ -28,8 +34,9 @@ public sealed record ThmSeamDefaults
   public string? Ceiling { get; init; }
 
   /// <summary>
-  /// Under doors whose frame has no lower edge and whose asset names no threshold of its own; null for none: such a door of the
-  /// theme then shows a stand-in there.
+  /// Under doors whose frame has no lower edge and whose asset names no threshold of its own. Null takes the earlier level's;
+  /// <see cref="NoThreshold"/> says there is none, whatever an earlier level names. Without one the floors meet under the door as if
+  /// no door stood there: with the floor seam where they differ. A small gap between them and the door stays open.
   /// </summary>
   public string? Threshold { get; init; }
 

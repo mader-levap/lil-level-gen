@@ -66,6 +66,7 @@ internal static class AssetChecks
   private static void CheckAsset(CatalogChecks checks, string path, string key, ThmAsset asset)
   {
     checks.CheckKey(path, key);
+    if (AssetRules.IsNoThreshold(key)) checks.Error(EnIssueCode.CatalogKeyInvalid, path, $"the key \"{key}\" says that a door has no threshold, so no asset may have it.");
     checks.CheckTags(path, asset.Tags, "tag");
     checks.CheckDefined(path, "Kind", asset.Kind);
     checks.CheckFlags(path, "Stretch", asset.Stretch);

@@ -206,7 +206,7 @@ internal static class OpeningChecks
   /// <summary>Check the threshold an opening brings along.</summary>
   private static void CheckThreshold(CatalogChecks checks, string path, ThmAsset asset)
   {
-    if (asset.Threshold is not { } key || checks.FindAsset(path, key, EnThmAssetKind.Seam, "threshold") is not { } threshold) return;
+    if (asset.Threshold is not { } key || AssetRules.IsNoThreshold(key) || checks.FindAsset(path, key, EnThmAssetKind.Seam, "threshold") is not { } threshold) return;
     if (!AssetRules.FillsGap(threshold))
       checks.Error(EnIssueCode.CatalogComponentInvalid, path, $"the threshold \"{key}\" must stretch along X, Y and Z.");
     if (asset.Frame is { MinV: > 0f })
