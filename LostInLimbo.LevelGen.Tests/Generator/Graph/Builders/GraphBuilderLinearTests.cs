@@ -1065,20 +1065,30 @@ public sealed class GraphBuilderLinearTests
       };
       builderConfig.Validate();
 
-      // Act: Request ten extras and ten obstacles.
-      var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
+      const int seeds = 40;
+      var withAllObstacles = 0;
+      for (var seed = 0; seed < seeds; seed++)
       {
-        Size = CnfGraph.MaxSize,
-        Connectivity = 10,
-        Complexity = 10,
-        ProcOpts = GraphTestSupport.NoSecrets,
-      }, builderConfig: builderConfig);
+        // Act: Request ten extras and ten obstacles.
+        var (result, graph) = GraphTestSupport.Build(EnGraphBuilder.Linear, new CnfGraph
+        {
+          Size = CnfGraph.MaxSize,
+          Connectivity = 10,
+          Complexity = 10,
+          ProcOpts = GraphTestSupport.NoSecrets,
+        }, seed, builderConfig);
 
-      // Assert: All of them were placed.
-      IssueAssert.Success(result);
-      Assert.True(graph.Edges.Count == CnfGraph.MaxSize - 1 + 10, $"Chain plus ten extras expected, got {graph.Edges.Count} passages.");
-      var solutions = graph.Nodes.Sum(node => node.Pois.Count(poi => poi.Type == EnPoiType.Solution));
-      Assert.True(solutions == 10, $"Ten solutions expected, got {solutions}.");
+        // Assert: All extras were placed, and no more obstacles than requested.
+        IssueAssert.Success(result);
+        Assert.True(graph.Edges.Count == CnfGraph.MaxSize - 1 + 10,
+          $"Seed {seed}: chain plus ten extras expected, got {graph.Edges.Count} passages.");
+        var solutions = graph.Nodes.Sum(node => node.Pois.Count(poi => poi.Type == EnPoiType.Solution));
+        Assert.True(solutions <= 10, $"Seed {seed}: at most ten solutions expected, got {solutions}.");
+        if (solutions == 10) withAllObstacles++;
+      }
+
+      // Assert: Now and then an obstacle finds no place, but most graphs got all.
+      Assert.True(withAllObstacles > seeds / 2, $"{withAllObstacles} of {seeds} graphs have all ten obstacles.");
     }
 
     [Theory]

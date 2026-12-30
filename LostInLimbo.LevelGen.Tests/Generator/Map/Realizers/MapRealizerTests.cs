@@ -148,7 +148,7 @@ public sealed class MapRealizerTests
     {
       var strips = 0;
       var holes = 0;
-      foreach (var seed in Enumerable.Range(0, 20))
+      foreach (var seed in SweepSeeds.Until(20, 500, () => strips > 0 && holes > 0))
       {
         // Arrange: A completed placeholder map; the boxes of its panels, frames, fillers and wall fill.
         var map = CompletedWorld(seed).Map;

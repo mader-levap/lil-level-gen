@@ -11,6 +11,9 @@ public sealed class EvalCurvesTests
   /// <summary>Tests of Gaussian curve.</summary>
   public sealed class GaussianTests
   {
+    /// <summary>Values drawn where a single pair could be equal by chance.</summary>
+    private const int Repeats = 50;
+
     [Fact]
     public void Gaussian_WithSameSeed_ReturnsSameValue()
     {
@@ -25,24 +28,22 @@ public sealed class EvalCurvesTests
     [Fact]
     public void Gaussian_WithDifferentSeeds_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range with differently seeded generators.
-      var first = EvalCurves.Gaussian(new SeededRandom(42), 0, 100);
-      var second = EvalCurves.Gaussian(new SeededRandom(43), 0, 100);
+      // Act: Evaluate the same range once with each of many differently seeded generators.
+      var values = Enumerable.Range(0, Repeats).Select(seed => EvalCurves.Gaussian(new SeededRandom(seed), 0, 100)).ToArray();
 
-      // Assert: Different seeds produce different results.
-      Assert.NotEqual(first, second);
+      // Assert: The seed matters; only values clamped to the same bound are equal.
+      Assert.True(values.Distinct().Count() > Repeats / 2, string.Join(", ", values));
     }
 
     [Fact]
     public void Gaussian_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Evaluate the same range twice with the same generator.
+      // Act: Evaluate the same range many times with the same generator.
       var random = new SeededRandom(42);
-      var first = EvalCurves.Gaussian(random, 0, 100);
-      var second = EvalCurves.Gaussian(random, 0, 100);
+      var values = Enumerable.Range(0, Repeats).Select(_ => EvalCurves.Gaussian(random, 0, 100)).ToArray();
 
-      // Assert: The second evaluation continues the stream, so the results differ.
-      Assert.NotEqual(first, second);
+      // Assert: Each evaluation continues the stream; only values clamped to the same bound are equal.
+      Assert.True(values.Distinct().Count() > Repeats / 2, string.Join(", ", values));
     }
 
     [Theory]
@@ -53,11 +54,12 @@ public sealed class EvalCurvesTests
     [InlineData(-100, -50)]
     public void Gaussian_WithValidRange_ReturnsValueInsideRange(float from, float to)
     {
-      // Act: Evaluate a gaussian curve over the range with a fixed seed.
-      var value = EvalCurves.Gaussian(new SeededRandom(7), from, to);
+      // Act: Evaluate a gaussian curve over the range many times, so the tails are drawn too.
+      var random = new SeededRandom(7);
+      var values = Enumerable.Range(0, 1000).Select(_ => EvalCurves.Gaussian(random, from, to)).ToArray();
 
       // Assert: The result is always clamped inside the inclusive bounds.
-      Assert.InRange(value, from, to);
+      Assert.All(values, value => Assert.InRange(value, from, to));
     }
 
     [Fact]
@@ -75,7 +77,7 @@ public sealed class EvalCurvesTests
     {
       // Arrange: Fixed seed keeps the test deterministic; range 0..100 gives mean=50, sigma=25.
       var random = new SeededRandom(42);
-      const int SampleCount = 1000;
+      const int SampleCount = 10_000;
       var samples = new float[SampleCount];
       int edgeCount = 0;
       int withinOneSigma = 0;

@@ -494,16 +494,16 @@ public sealed class SeededRandomTests
     }
 
     [Fact]
-    public void NextBool_WithSeed_RoughlyHalfTrue()
+    public void NextBool_WithEvenChance_RoughlyHalfTrue()
     {
-      // Arrange: Generator with a seed that rolls exactly 5 true and 5 false at even odds.
+      // Arrange: Generator with a valid seed.
       var random = new SeededRandom(2);
 
-      // Act: Draw ten boolean values. True has a 50% chance.
-      var draws = Enumerable.Range(0, 10).Select(_ => random.NextBool(0.5f)).ToArray();
+      // Act: Draw ten thousand boolean values. True has a 50% chance.
+      var trueCount = Enumerable.Range(0, 10_000).Count(_ => random.NextBool(0.5f));
 
-      // Assert: Exactly half of the results are true for this seed.
-      CountBools(draws, 5);
+      // Assert: About half of the results are true; the band is ten standard deviations wide on each side.
+      Assert.InRange(trueCount, 4_500, 5_500);
     }
 
     [Fact]

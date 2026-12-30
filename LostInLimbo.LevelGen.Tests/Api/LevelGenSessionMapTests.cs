@@ -130,12 +130,12 @@ public sealed class LevelGenSessionMapTests
         Assert.True(areas.All(area => area.State is EnAreaState.Expanded or EnAreaState.Finalized),
           $"Seed {seed}: states {string.Join(", ", areas.Select(area => area.State))}.");
 
-        // Assert: Pieces for faces, a door, a window and every non-reserve entity; nothing stale.
+        // Assert: Pieces for faces, one door or two (in a large room), a window and every non-reserve entity; nothing stale.
         var entities = map.Entities.Count(entity => !entity.Removed && entity.Kind != EnEntityKind.Reserve);
         Assert.True(Count(map, EnPieceSource.Faces) > 0 && Count(map, EnPieceSource.Entity) == entities,
           $"Seed {seed}: {Count(map, EnPieceSource.Faces)} face pieces, {Count(map, EnPieceSource.Entity)} entity pieces for {entities} entities.");
         var openingKeys = map.Pieces.Where(piece => piece.Source.Kind == EnPieceSource.Opening).Select(piece => map.Strings[piece.AssetKey]).ToList();
-        Assert.True(openingKeys.Count(key => key == "debug.geo.door") == 1 && openingKeys.Any(key => key.StartsWith("debug.geo.window", StringComparison.Ordinal)),
+        Assert.True(openingKeys.Count(key => key == "debug.geo.door") is 1 or 2 && openingKeys.Any(key => key.StartsWith("debug.geo.window", StringComparison.Ordinal)),
           $"Seed {seed}: opening pieces {string.Join(", ", openingKeys)}.");
         Assert.True(MapCompare.StaleChunks(map).Count == 0 && map.RealizedRevision == map.Revision - 1,
           $"Seed {seed}: stale {string.Join(", ", MapCompare.StaleChunks(map))}, realized {map.RealizedRevision}, revision {map.Revision}.");

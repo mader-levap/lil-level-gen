@@ -219,8 +219,8 @@ public sealed class SolutionPickerTests
       bool[] reachable = [true, true, false, true];
       var counts = new int[4];
 
-      // Act: Many picks.
-      for (var pick = 0; pick < Picks; pick++) counts[picker.Pick(reachable, [1], null)]++;
+      // Act: So many picks that the order of the counts is no chance.
+      for (var pick = 0; pick < 20 * Picks; pick++) counts[picker.Pick(reachable, [1], null)]++;
 
       // Assert: Leaf beats the through node, which beats the start; all three do occur.
       Assert.True(counts[3] > counts[1], $"leaf {counts[3]}, through {counts[1]}");

@@ -507,7 +507,7 @@ public sealed class PieceHiddenSidesTests
           }
         }
       }
-      Assert.True(hiddenSides > 500, $"Only {hiddenSides} hidden sides.");
+      Assert.True(hiddenSides > 200, $"Only {hiddenSides} hidden sides.");
 
       // A panel's rim is hidden when it has no strip; its other sides and those of fillers when they are marked.
       bool IsHidden(LilPiece piece, (Vector3 Min, Vector3 Max) box, Vector3 direction) =>

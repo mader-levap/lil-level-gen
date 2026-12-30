@@ -152,8 +152,14 @@ public sealed class HomeRoomsTests
   {
     // Act: Realize the flat, whose doors and joined windows name no asset.
     var map = Realized("modern");
-    void AssertHas(int id, params string[] keys) =>
-      Assert.Superset(keys.ToHashSet(), RealizerMaps.PiecesOfOpening(map, id).Select(piece => RealizerMaps.KeyOf(map, piece)).ToHashSet());
+    void AssertHas(int id, params string[] keys)
+    {
+      // Which leaf a door has is drawn; one with glass counts as the plain one.
+      const string glass = ".leaf.glass", plain = ".leaf";
+      var found = RealizerMaps.PiecesOfOpening(map, id).Select(piece => RealizerMaps.KeyOf(map, piece))
+        .Select(key => key.EndsWith(glass, StringComparison.Ordinal) ? key[..^glass.Length] + plain : key).ToHashSet();
+      Assert.Superset(keys.ToHashSet(), found);
+    }
 
     // Assert: The door between rooms and that of the bathroom, each with all its parts.
     AssertHas(LivingDoor, "home.door.interior", "home.door.interior.back", "home.door.interior.lining", "home.door.interior.leaf", "home.door.interior.handle");

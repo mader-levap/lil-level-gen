@@ -331,7 +331,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 ### Bathroom, WC
 
-*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Toilets with a visible cistern have the tag `t.cistern`, which `era = modern` excludes: only old and soviet homes have them *(2026-12-27, user)*. Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
+*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Toilets with a visible cistern have the tag `t.cistern`, which `era = modern` excludes: only old and soviet homes have them *(2026-12-27, user)*. The same goes for the freestanding bathtub with its tag `t.tub.freestanding` *(2026-12-30, user)*. Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
@@ -342,7 +342,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
 | `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | 0.35 m above kept clear; needs 2 cells of length; its rim is too narrow for a surface |
-| `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | mansion (P10.1) |
+| `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | `old`, `t.tub.freestanding`; cast iron on four feet, without an apron; space above as for the other tub; for homes *(2026-12-30, user)* and later the mansion (P10.1) |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet` |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |

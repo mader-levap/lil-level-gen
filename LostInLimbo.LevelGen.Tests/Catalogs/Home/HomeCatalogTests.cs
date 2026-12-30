@@ -297,6 +297,30 @@ public sealed class HomeCatalogTests
   }
 
   [Theory]
+  [InlineData("modern", false, false)]
+  [InlineData("old", true, true)]
+  [InlineData("soviet", true, false)]
+  public void FreestandingTub_IsNotInModernHomes_AndPreferredOnlyInOldOnes(string era, bool isThere, bool isPreferred)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs.Where(knobs => knobs[HomeLooks.Era] == era))
+    {
+      // Act: What a builder may choose from.
+      var found = new ThemeSelector(HomeLooks.ResolverOf(knobs)).Candidates(new ThmQuery
+      {
+        Kind = EnThmAssetKind.Entity, Path = HomeLooks.InBlock("bathroom"), Require = ["t.tub"],
+      });
+
+      // Assert: The built-in tub always; the freestanding one beside it only in older homes, and more likely only in old ones.
+      string[] expected = isThere ? ["home.bath.tub", "home.bath.tub.freestanding"] : ["home.bath.tub"];
+      Assert.True(found.Select(candidate => candidate.Key).Order(StringComparer.Ordinal).SequenceEqual(expected),
+        $"{HomeLooks.Text(knobs)}: {string.Join(", ", found.Select(candidate => candidate.Key))}");
+      if (!isThere) continue;
+      var (builtIn, freestanding) = (found.Single(candidate => candidate.Key == expected[0]), found.Single(candidate => candidate.Key == expected[1]));
+      Assert.True(freestanding.Weight > builtIn.Weight == isPreferred, $"{HomeLooks.Text(knobs)}: {freestanding.Weight} and {builtIn.Weight}.");
+    }
+  }
+
+  [Theory]
   [InlineData("modern", false)]
   [InlineData("old", false)]
   [InlineData("soviet", true)]

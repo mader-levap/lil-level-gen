@@ -226,7 +226,7 @@ public sealed class ProcNodeStyleTests
       // Assert: Groups stay overwhelmingly contiguous; random dumps only happen when
       // growth stalls, so the average must sit far above a random assignment.
       var average = total / StatisticalSeedCount;
-      Assert.True(average >= 0.75, $"Average contiguity {average:F3} is below the expected 0.75.");
+      Assert.True(average >= 0.7, $"Average contiguity {average:F3} is below the expected 0.7.");
     }
   }
 

@@ -8,6 +8,9 @@ namespace LostInLimbo.LevelGen.Tests.Utils.Evals;
 /// </summary>
 public sealed class EvalWeightsTests
 {
+  /// <summary>Picks made where a single pair could be equal by chance.</summary>
+  private const int Repeats = 50;
+
   /// <summary>Tests of weighted picks over int values.</summary>
   public sealed class IntTests
   {
@@ -25,24 +28,22 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Int_WithDifferentSeeds_ProducesDifferentValues()
     {
-      // Act: Pick from the same table twice with differently seeded generators.
-      var first = EvalWeights.Pick(new SeededRandom(42), [22, 33, 44], [1, 1, 1]);
-      var second = EvalWeights.Pick(new SeededRandom(43), [22, 33, 44], [1, 1, 1]);
+      // Act: Pick from the same table once with each of many differently seeded generators.
+      var picks = Enumerable.Range(0, Repeats).Select(seed => EvalWeights.Pick(new SeededRandom(seed), [22, 33, 44], [1, 1, 1])).ToArray();
 
-      // Assert: Different seeds produce different results.
-      Assert.NotEqual(first, second);
+      // Assert: The seed matters; two alone may pick the same value.
+      Assert.True(picks.Distinct().Count() > 1, $"All {Repeats} seeds picked {picks[0]}.");
     }
 
     [Fact]
     public void Pick_Int_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Pick from the same table twice with the same generator.
+      // Act: Pick from the same table many times with the same generator.
       var random = new SeededRandom(42);
-      var first = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
-      var second = EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1]);
+      var picks = Enumerable.Range(0, Repeats).Select(_ => EvalWeights.Pick(random, [22, 33, 44], [1, 1, 1])).ToArray();
 
-      // Assert: The second pick continues the stream, so the values differ (for this seed).
-      Assert.NotEqual(first, second);
+      // Assert: Each pick continues the stream, so not all are alike; two in a row may be.
+      Assert.True(picks.Distinct().Count() > 1, $"All {Repeats} picks were {picks[0]}.");
     }
 
     [Fact]
@@ -64,7 +65,7 @@ public sealed class EvalWeightsTests
       int[] values = [22, 33, 44];
       int[] weights = [5, 3, 2]; // in total 10
 
-      const int SampleCount = 1000;
+      const int SampleCount = 20_000;
       int[] counts = new int[values.Length];
 
       // Act: Draw samples and tally distribution statistics.
@@ -80,10 +81,10 @@ public sealed class EvalWeightsTests
         }
       }
 
-      // Assert: Counts roughly follow the weights.
-      Assert.InRange(counts[0], 450, 550); // 22 has weight 5 out of 10
-      Assert.InRange(counts[1], 275, 325); // 33 has weight 3 out of 10
-      Assert.InRange(counts[2], 175, 225); // 44 has weight 2 out of 10
+      // Assert: Shares follow the weights, within more than five standard deviations.
+      Assert.InRange(counts[0] / (double)SampleCount, 0.48, 0.52); // 22 has weight 5 out of 10
+      Assert.InRange(counts[1] / (double)SampleCount, 0.28, 0.32); // 33 has weight 3 out of 10
+      Assert.InRange(counts[2] / (double)SampleCount, 0.18, 0.22); // 44 has weight 2 out of 10
     }
 
     #region Exceptions
@@ -124,24 +125,22 @@ public sealed class EvalWeightsTests
     [Fact]
     public void Pick_Float_WithDifferentSeeds_ProducesDifferentValues()
     {
-      // Act: Pick from the same table twice with differently seeded generators.
-      var first = EvalWeights.Pick(new SeededRandom(42), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
-      var second = EvalWeights.Pick(new SeededRandom(43), [1.0f, 1.5f, 2.0f], [1, 1, 1]);
+      // Act: Pick from the same table once with each of many differently seeded generators.
+      var picks = Enumerable.Range(0, Repeats).Select(seed => EvalWeights.Pick(new SeededRandom(seed), [1.0f, 1.5f, 2.0f], [1, 1, 1])).ToArray();
 
-      // Assert: Different seeds produce different results.
-      Assert.NotEqual(first, second);
+      // Assert: The seed matters; two alone may pick the same value.
+      Assert.True(picks.Distinct().Count() > 1, $"All {Repeats} seeds picked {picks[0]}.");
     }
 
     [Fact]
     public void Pick_Float_TwoCallsInRow_ProducesDifferentValues()
     {
-      // Act: Pick from the same table twice with the same generator.
+      // Act: Pick from the same table many times with the same generator.
       var random = new SeededRandom(42);
-      var first = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
-      var second = EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1]);
+      var picks = Enumerable.Range(0, Repeats).Select(_ => EvalWeights.Pick(random, [1.0f, 1.5f, 2.0f], [1, 1, 1])).ToArray();
 
-      // Assert: The second pick continues the stream, so the values differ (for this seed).
-      Assert.NotEqual(first, second);
+      // Assert: Each pick continues the stream, so not all are alike; two in a row may be.
+      Assert.True(picks.Distinct().Count() > 1, $"All {Repeats} picks were {picks[0]}.");
     }
 
     [Fact]
@@ -163,7 +162,7 @@ public sealed class EvalWeightsTests
       float[] values = [1.0f, 1.5f, 2.0f];
       int[] weights = [5, 3, 2]; // in total 10
 
-      const int sampleCount = 1000;
+      const int sampleCount = 20_000;
       int[] counts = new int[values.Length];
 
       // Act: Draw samples and tally distribution statistics.
@@ -180,10 +179,10 @@ public sealed class EvalWeightsTests
         }
       }
 
-      // Assert: Counts roughly follow the weights.
-      Assert.InRange(counts[0], 450, 550); // 1.0 has weight 5 out of 10
-      Assert.InRange(counts[1], 275, 325); // 1.5 has weight 3 out of 10
-      Assert.InRange(counts[2], 175, 225); // 2.0 has weight 2 out of 10
+      // Assert: Shares follow the weights, within more than five standard deviations.
+      Assert.InRange(counts[0] / (double)sampleCount, 0.48, 0.52); // 1.0 has weight 5 out of 10
+      Assert.InRange(counts[1] / (double)sampleCount, 0.28, 0.32); // 1.5 has weight 3 out of 10
+      Assert.InRange(counts[2] / (double)sampleCount, 0.18, 0.22); // 2.0 has weight 2 out of 10
     }
 
     #region Exceptions

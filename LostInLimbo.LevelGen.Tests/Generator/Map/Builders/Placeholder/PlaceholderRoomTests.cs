@@ -142,7 +142,8 @@ public sealed class PlaceholderRoomTests
     public void Shell_HasOneThickWall_EachWallSometimes()
     {
       // Arrange/Act: The thick wall of each seed.
-      var thick = Seeds.Select(seed => ThickWallIndex(CompletedMap(seed))).ToList();
+      var thick = new List<int>();
+      foreach (var seed in SweepSeeds.Until(Seeds.Length, 500, () => thick.Distinct().Count() == 4)) thick.Add(ThickWallIndex(CompletedMap(seed)));
 
       // Assert: Always one; over the seeds, every wall.
       Assert.True(thick.All(index => index >= 0), $"Thick walls by seed: {string.Join(", ", thick)}.");

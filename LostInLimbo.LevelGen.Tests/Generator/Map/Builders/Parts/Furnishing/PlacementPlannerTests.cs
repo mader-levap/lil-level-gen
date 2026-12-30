@@ -32,7 +32,7 @@ public sealed class PlacementPlannerTests
   public void Choose_PutsTheDrawnFirst_ThenTheLargest()
   {
     var firsts = new HashSet<string>();
-    for (var seed = 0; seed < Seeds; seed++)
+    foreach (var seed in SweepSeeds.Until(Seeds, 1000, () => firsts.Count == 3))
       Furnish(planner =>
       {
         // Act: Choose a sink.

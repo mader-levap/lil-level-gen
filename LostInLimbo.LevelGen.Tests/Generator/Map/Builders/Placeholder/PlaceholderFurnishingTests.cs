@@ -256,7 +256,7 @@ public sealed class PlaceholderFurnishingTests
     public void Spawn_IsOnTheFreeCellNearestTheCenter()
     {
       var offCenter = 0;
-      foreach (var seed in Seeds)
+      foreach (var seed in SweepSeeds.Until(Seeds.Length, 1000, () => offCenter > 0))
       {
         // Arrange: A completed map.
         var world = CompletedWorld(seed);
@@ -1077,12 +1077,15 @@ public sealed class PlaceholderFurnishingTests
     /// <summary>Seeds swept.</summary>
     private static readonly long[] ManySeeds = Enumerable.Range(0, 40).Select(seed => (long)seed).ToArray();
 
+    /// <summary>Most seeds of a sweep that has to meet something, see <see cref="SweepSeeds"/>.</summary>
+    private const int MostSeeds = 1000;
+
     [Fact]
     public void Pictures_SomeFaceHoldsSeveral_NoneMoreThanTheMax()
     {
       var most = 0;
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => most >= 2))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room; its pictures by wall face (anchor and mount).
           var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1101,8 +1104,8 @@ public sealed class PlaceholderFurnishingTests
     public void Bodies_KeepTheContactDistanceFromEveryWindowBesideThem()
     {
       var beside = 0;
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => beside > 0))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange: A furnished room, its windows and everything with a body.
           var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1139,8 +1142,8 @@ public sealed class PlaceholderFurnishingTests
     public void LampsPaintingsAndClocks_HangInTheMiddleOfTheirWallFace()
     {
       var seen = new HashSet<(string Item, EnMount Mount)>();
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => seen.Count == 3 * 4))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room.
           var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1166,8 +1169,8 @@ public sealed class PlaceholderFurnishingTests
       var half = (TypeOf(Picture).Box.Max.X - TypeOf(Picture).Box.Min.X) / 2;
       var kept = new HashSet<(EnMount Mount, int Step)>();
       var reaching = new HashSet<(EnMount Mount, int Step)>();
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in Enumerable.Range(0, 150)) // A picture reaches past one given edge in about 1 of 17 cases.
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => kept.Count == 4 * 2 && reaching.Count == 4 * 2))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room.
           var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1203,8 +1206,8 @@ public sealed class PlaceholderFurnishingTests
     public void FurnitureByTheThickWall_IsDrawnClearOfIt_AndSomeReachesIntoTheNextCell()
     {
       var reaching = 0;
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => reaching > 0))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room and its validation.
           var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1225,8 +1228,9 @@ public sealed class PlaceholderFurnishingTests
     public void SurfaceItems_AreDrawnClearOfEveryWallAndSlab()
     {
       var moved = new HashSet<string>();
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      bool MovedAll() => new[] { Picture, Painting, Carpet }.All(item => moved.Contains(item.Key));
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => MovedAll()))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room, and the surfaces of its walls, floor and ceiling.
           var (map, layout) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1250,15 +1254,15 @@ public sealed class PlaceholderFurnishingTests
         }
 
       // Assert: The sweep had pictures, paintings and carpets moved on more than one axis (off a wall beside them too).
-      Assert.True(new[] { Picture, Painting, Carpet }.All(item => moved.Contains(item.Key)), $"Moved: {string.Join(", ", moved)}.");
+      Assert.True(MovedAll(), $"Moved: {string.Join(", ", moved)}.");
     }
 
     [Fact]
     public void DrawnEntities_AreClearOfEveryFrame()
     {
       var touching = new HashSet<string>();
-      foreach (var (sizeX, sizeY) in Sizes)
-        foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => touching.Contains(Picture.Key)))
+        foreach (var (sizeX, sizeY) in Sizes)
         {
           // Arrange/Act: A furnished room and the boxes of its door and window frames.
           var (map, _) = FurnishedRoom(sizeX, sizeY, seed);
@@ -1459,6 +1463,9 @@ public sealed class PlaceholderFurnishingTests
     /// <summary>Seeds swept by the surface item tests (bookcases are rarer than tables).</summary>
     private static readonly long[] ManySeeds = Enumerable.Range(0, 100).Select(seed => (long)seed).ToArray();
 
+    /// <summary>Most seeds of a sweep that has to meet something, see <see cref="SweepSeeds"/>.</summary>
+    private const int MostSeeds = 1000;
+
     /// <summary>Where a carried entity stands: its support, the surface's index there, and its turned height.</summary>
     private sealed record Standing(LilEntity Support, int Surface, float Height);
 
@@ -1589,7 +1596,8 @@ public sealed class PlaceholderFurnishingTests
     {
       var (onTables, inCompartments, onBookcaseTops, onBooks, lying, standingBooks, vases, bareSurfaces, fullSurfaces, surfaces) =
         (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-      foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => onTables > 0 && inCompartments > 0 && onBookcaseTops > 0
+        && onBooks > 0 && lying > 0 && standingBooks > 0 && vases > 0))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
@@ -1635,7 +1643,8 @@ public sealed class PlaceholderFurnishingTests
     public void Piles_OnTablesAndInCompartments_NoDeeperThanMax_OnlyOnLyingBooks()
     {
       var (onTableFurniture, inCompartmentFurniture, deepest) = (0, 0, 0);
-      foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds,
+        () => onTableFurniture > 0 && inCompartmentFurniture > 0 && deepest >= MaxPileDepth))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
@@ -1674,7 +1683,7 @@ public sealed class PlaceholderFurnishingTests
     {
       const float twistTolerance = 1e-3f;
       var (twisted, overhanging) = (0, 0);
-      foreach (var seed in ManySeeds)
+      foreach (var seed in SweepSeeds.Until(ManySeeds.Length, MostSeeds, () => twisted > 0 && overhanging > 0))
       {
         // Arrange: A completed map.
         var map = CompletedWorld(seed).Map;
