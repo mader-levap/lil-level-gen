@@ -34,7 +34,7 @@ Selection rules, theme borders and defaults: `Docs/Map/undertakings/04/UNDERTAKI
 
 **Degeneration.** The config's `Degeneration` is copied into the map (`LilMap.Degeneration`) in the first map step and stays fixed for the whole run. An area may override it for itself and everything below it (`LilMapArea.Degeneration`), so a level can hold a ruined flat in a tidy block, or a pristine room in a ruined one. `LevelMapQueries.ResolveDegeneration` gives an area's value, for the generator and the game alike.
 
-**Wear.** How worn a level looks by natural ageing, 0 (new) to 1: `Wear`, next to `Degeneration` in the config, the map and the areas, with the same rules. Config generation draws it from the difficulty: 0.1–0.5 at the lowest, 0.5–1 at the highest. It influences nothing that is generated; consumers show it on the surfaces. `LevelMapQueries.ResolveWear` gives an area's value.
+**Wear.** How worn a level looks by natural ageing, 0 (new) to 1: `Wear`, next to `Degeneration` in the config, the map and the areas, with the same rules. Config generation draws it from the difficulty: 0–0.1 at the lowest, 0.13–0.63 in the middle, 0.5–1 at the highest. The minimum grows slowly at first; the maximum grows quickly until the two are 0.5 apart, at difficulty 10. It influences nothing that is generated; consumers show it on the surfaces. `LevelMapQueries.ResolveWear` gives an area's value.
 
 **Corruption.** What surfaces show that should not be there, such as meat under the paint. No number of its own: `SurfaceCorruption.At` makes it from the degeneration, 0 up to `StartCorruption` and 1 from `FullCorruption` on (`_degeneration.json`). The library itself doesn't use it.
 

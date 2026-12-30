@@ -12,7 +12,7 @@ Degeneration won't be implemented any time soon. But various effects of degenera
 
 A level has two numbers, both fixed when it is generated. An area may have its own.
 
-- **Wear** (0 to 1) is natural ageing: chips, cracks, rust, grime. Even the easiest levels show some, and it grows with difficulty.
+- **Wear** (0 to 1) is natural ageing: chips, cracks, rust, grime. The easiest levels show next to none, and it grows with difficulty.
 - **Degeneration** (0 to about 220) is everything else on this page. On surfaces it shows as **corruption**, such as meat under the paint: nothing up to 60, all of it from 200 on. A catalog can set other limits (`startCorruption`, `fullCorruption`).
 
 ## Degrees of degeneration

@@ -25,11 +25,14 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   /// <summary>Lowest allowed degeneration; the range is clamped to it.</summary>
   private const float MinDegeneration = 0.0f;
 
-  /// <summary>Range of wear at the lowest difficulty.</summary>
-  private const float EasiestWearFrom = 0.1f, EasiestWearTo = 0.5f;
+  /// <summary>Least wear at the highest difficulty. At the lowest one it is 0.</summary>
+  private const float HardestWearFrom = 0.5f;
 
-  /// <summary>Range of wear at the highest difficulty.</summary>
-  private const float HardestWearFrom = 0.5f, HardestWearTo = 1.0f;
+  /// <summary>Width of the range of wear at the lowest difficulty, and the full one.</summary>
+  private const float EasiestWearWidth = 0.1f, FullWearWidth = 0.5f;
+
+  /// <summary>Difficulty from which on the range of wear has its full width. Lower value = the most possible wear grows faster.</summary>
+  private const int FullWearWidthDifficulty = 10;
 
   /// <inheritdoc/>
   /// <remarks>
@@ -76,16 +79,21 @@ internal sealed class GeneralResolver(PropMain propMain, PropData propData)
   }
 
   /// <summary>
-  /// Resolve wear. Its range moves evenly with difficulty from the easiest to the hardest one, so even
-  /// the easiest level shows some age.
+  /// Resolve wear. Easy levels are nearly new; how worn a level can get grows quickly with difficulty,
+  /// how worn it has to be only slowly.
   /// </summary>
+  /// <remarks>
+  /// The lower bound grows with the square of the difficulty. The upper one lies above it by a width that grows evenly up to
+  /// <see cref="FullWearWidthDifficulty"/> and stays the same from there on.
+  /// </remarks>
   /// <returns>Wear, 0 to 1.</returns>
   private float ResolveWear()
   {
     float share = (float)PropMain.Difficulty / PropMain.MaxDifficulty;
-    float from = EasiestWearFrom + (HardestWearFrom - EasiestWearFrom) * share;
-    float to = EasiestWearTo + (HardestWearTo - EasiestWearTo) * share;
-    return Random.NextFloat(from, to);
+    float from = HardestWearFrom * share * share;
+    float widthShare = Math.Min(1.0f, (float)PropMain.Difficulty / FullWearWidthDifficulty);
+    float width = Math.Min(FullWearWidth, EasiestWearWidth + (FullWearWidth - EasiestWearWidth) * widthShare);
+    return Random.NextFloat(from, from + width);
   }
 
   #endregion

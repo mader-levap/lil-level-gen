@@ -88,12 +88,14 @@ public sealed class GeneralResolverTests
     public void Execute_WithFixedPropSeed_MatchesPinnedValue()
     {
       // Act/Assert: The value matches the pinned reference, so generated configs stay reproducible.
-      Assert.Equal(0.47216171f, Wear(42, 0));
+      Assert.Equal(0.0930404291f, Wear(42, 0));
     }
 
     [Theory]
-    [InlineData(0, 0.1f, 0.5f)]
-    [InlineData(10, 0.3f, 0.75f)]
+    [InlineData(0, 0f, 0.1f)]
+    [InlineData(5, 0.03125f, 0.33125f)]
+    [InlineData(10, 0.125f, 0.625f)]
+    [InlineData(15, 0.28125f, 0.78125f)]
     [InlineData(PropMain.MaxDifficulty, 0.5f, 1f)]
     public void Execute_WithDifficulty_FillsItsRange(int difficulty, float from, float to)
     {

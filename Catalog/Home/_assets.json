@@ -22,22 +22,22 @@
   },
   "materials": {
     "home.fin.wall.paint.white": {
-      "description": "Interior wall painted warm white: matte emulsion with a very faint roller grain.",
+      "description": "Interior wall painted warm white: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
       "tags": ["o.home", "t.wall", "t.paint"],
       "params": { "color": "#EDEBE4", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.cream": {
-      "description": "Interior wall painted cream, matte, with a very faint roller grain.",
+      "description": "Interior wall painted cream: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
       "tags": ["o.home", "t.wall", "t.paint"],
       "params": { "color": "#EADFC0", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.green": {
-      "description": "Interior wall painted pale green, matte, with a very faint roller grain.",
+      "description": "Interior wall painted pale green: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
       "tags": ["o.home", "t.wall", "t.paint"],
       "params": { "color": "#BFD0B4", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.wall.paint.blue": {
-      "description": "Interior wall painted pale blue, matte, with a very faint roller grain.",
+      "description": "Interior wall painted pale blue: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
       "tags": ["o.home", "t.wall", "t.paint"],
       "params": { "color": "#BCCBD9", "pattern": "paint", "wear": "plaster" }
     },
@@ -72,22 +72,22 @@
       "params": { "color": "#BFE0EC", "pattern": "wallpaper", "wear": "plaster" }
     },
     "home.fin.wall.tile.white.small": {
-      "description": "Small square wall tiles, 10 cm, glossy white, with thin light grey joints.",
+      "description": "Small square wall tiles, 10 cm, laid in straight rows. Glossy white glaze, a little wavy, with softly rounded edges. The tiles differ by a hardly visible shade and are not quite in one plane, so each reflects a little differently. Thin, matte, light grey joints, 2.4 mm wide.",
       "tags": ["o.home", "t.wall", "t.tile"],
       "params": { "color": "#E8ECEC", "pattern": "tile.small", "wear": "ceramic" }
     },
     "home.fin.wall.tile.white.large": {
-      "description": "Large rectangular wall tiles, 30 x 60 cm, satin white, with hardly visible joints.",
+      "description": "Large rectangular wall tiles, 60 cm wide and 30 cm high, laid lying in straight rows, without an offset from row to row. Satin white, nearly flat and all alike. Joints 1.8 mm wide in nearly the same white, hardly visible.",
       "tags": ["o.home", "t.wall", "t.tile", "c.modern"],
       "params": { "color": "#EEF1F1", "pattern": "tile.large", "wear": "ceramic" }
     },
     "home.fin.wall.tile.mosaic.blue": {
-      "description": "Glass mosaic of 2.5 cm squares in several close shades of blue, glossy, with light joints.",
+      "description": "Glass mosaic of 2.5 cm squares in straight rows, in seven close shades of blue from #346894 to #70A2C0, mixed at random without a picture. Glossy, with rounded edges; the squares are not quite level, so each shines a little differently. Matte, light grey joints (#CED3D2), 1.9 mm wide. The colours are in the image, which is not tinted.",
       "tags": ["o.home", "t.wall", "t.tile"],
       "params": { "color": "#5E8FB0", "pattern": "tile.mosaic", "wear": "ceramic" }
     },
     "home.fin.wall.tile.soviet": {
-      "description": "Square ceramic wall tiles, 15 cm, glossy beige and slightly uneven in colour, with grey cement joints.",
+      "description": "Square ceramic wall tiles, 15 cm, in straight rows, laid not very exactly. Glossy beige glaze (#D2C096), uneven in colour: cloudy, slightly lighter, darker or yellower from tile to tile, with a few tiny darker dots, and at the rounded edges, where it is thinner, the brownish clay shows a little (#BA9E74). Wide, sunken joints of grey cement (#928F88), 3.4 mm. The colours are in the image, which is not tinted.",
       "tags": ["o.home", "t.wall", "t.tile", "c.soviet"],
       "params": { "color": "#CDBB93", "pattern": "tile.soviet", "wear": "ceramic" }
     },
@@ -132,17 +132,17 @@
       "params": { "color": "#8F6135", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.floor.lino.brown": {
-      "description": "Linoleum in marbled brown, slightly glossy, without joints.",
+      "description": "Linoleum marbled in lighter and darker tones of one brown: long, wavy swirls close together that run roughly in one direction, as if drawn out by rollers. Soft contrast, and no place stands out. Flat, slightly glossy, without joints.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
       "params": { "color": "#8A5F3C", "pattern": "lino.marbled", "wear": "lino" }
     },
     "home.fin.floor.lino.grey": {
-      "description": "Linoleum in plain grey with fine speckles, satin.",
+      "description": "Linoleum in plain grey with many fine speckles of 1 to 2 mm, some darker and some lighter than the ground, evenly scattered. Flat, satin, without joints.",
       "tags": ["o.home", "t.floor", "t.lino", "c.cheap"],
       "params": { "color": "#9B9D99", "pattern": "lino.speckled", "wear": "lino" }
     },
     "home.fin.floor.lino.patterned": {
-      "description": "Linoleum printed with a small pattern that imitates parquet squares, ochre and brown, slightly glossy.",
+      "description": "Linoleum printed with a small pattern that imitates parquet: squares of 12.5 cm with five staves each, lying and upright by turns. The staves have a fine wood grain and tones of their own, from ochre (#A08452) to light brown (#CCB684), with thin dark brown lines (#684C2E) between them, stronger ones between the squares. Only printed, so flat; slightly glossy, without joints. The colours are in the image, which is not tinted.",
       "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
       "params": { "color": "#B09A6B", "pattern": "lino.parquet", "wear": "lino" }
     },
@@ -157,12 +157,12 @@
       "params": { "color": "#8E2F2F", "wear": "cloth" }
     },
     "home.fin.floor.tile.grey": {
-      "description": "Floor tiles, 30 cm, matte mid grey, with darker joints.",
+      "description": "Floor tiles of unglazed stoneware, 30 cm, laid in straight rows. Matte mid grey with a fine grain and very faint clouds, nearly the same shade on all tiles. Sunken joints of a clearly darker grey, 4 mm wide.",
       "tags": ["o.home", "t.floor", "t.tile"],
       "params": { "color": "#A3A6A6", "pattern": "tile.floor", "wear": "ceramic_flat" }
     },
     "home.fin.floor.tile.checker": {
-      "description": "Black and white floor tiles, 20 cm, laid like a chessboard, slightly glossy.",
+      "description": "Black and white floor tiles, 20 cm, laid like a chessboard, in rows along the walls and not diagonally. Warm white (#E7E5DE) and soft black (#2B2B2E), both with very faint clouds, slightly glossy. Mid grey joints (#86847F), 2.4 mm wide. The colours are in the image, which is not tinted.",
       "tags": ["o.home", "t.floor", "t.tile", "c.old"],
       "params": { "color": "#8E8E8E", "pattern": "tile.checker", "wear": "ceramic_flat" }
     },
@@ -187,12 +187,12 @@
       "params": { "color": "#A88658", "pattern": "wood.floor", "wear": "wood_floor" }
     },
     "home.fin.ceiling.paint.white": {
-      "description": "Ceiling painted plain white, matte, with a very faint plaster grain.",
+      "description": "Ceiling painted plain white: the same paint as on the walls, matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
       "tags": ["o.home", "t.ceiling", "t.paint"],
       "params": { "color": "#F1F0EB", "pattern": "paint", "wear": "plaster" }
     },
     "home.fin.ceiling.plaster.textured": {
-      "description": "Ceiling of textured plaster: small, regular bumps under white paint. Matte.",
+      "description": "Ceiling of textured plaster: small round bumps, about 7 mm wide and 1 mm high, 12 mm apart in nearly regular rows, each a little shifted and of a slightly different size, softened by white paint. Matte.",
       "tags": ["o.home", "t.ceiling", "t.plaster"],
       "params": { "color": "#E9E5D9", "pattern": "plaster.textured", "wear": "plaster" }
     },
@@ -272,27 +272,27 @@
       "params": { "color": "#6E7276", "pattern": "metal.smooth", "wear": "metal_paint" }
     },
     "home.mat.door.white": {
-      "description": "Smooth white paint on doors and their frames, satin, with a very fine roller grain that shows only close up.",
+      "description": "Smooth white paint from a roller on doors and their frames, satin: tiny flat bumps without a direction that show only close up. No brush marks and no wood grain.",
       "tags": ["o.home"],
       "params": { "color": "#E6E4DD", "pattern": "wood.painted", "material": "wood/rolled", "wear": "wood_paint" }
     },
     "home.mat.door.oak": {
-      "description": "Oak veneer on doors and their frames: fine straight grain along the boards with short dark pores, satin varnish.",
+      "description": "Oak veneer on doors and their frames: fine, straight grain along the boards in lighter and darker bands, from a few millimetres to 2 cm wide, with short dark pores. No knots and no arched figure. Satin varnish.",
       "tags": ["o.home"],
       "params": { "color": "#B0834D", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
     "home.mat.door.brown": {
-      "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks.",
+      "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks along the boards: wide, soft and shallow, as the paint ran smooth before it dried. No wood grain shows through.",
       "tags": ["o.home"],
       "params": { "color": "#6B4429", "pattern": "wood.painted", "material": "wood/glossy", "wear": "wood_paint" }
     },
     "home.mat.door.grille": {
-      "description": "Small plastic ventilation grille: white slats with dark gaps.",
+      "description": "Plastic of the small ventilation grille in a bathroom door: off-white, a little greyer than the door, satin, with a very fine, even grain.",
       "tags": ["o.home"],
       "params": { "color": "#C9C9C4", "material": "plastic/laminate", "wear": "plastic" }
     },
     "home.mat.handle.metal": {
-      "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine brush marks along the lever.",
+      "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine, shallow brush marks: along the lever and upright on the plates. Neither polished nor chromed.",
       "tags": ["o.home"],
       "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed", "wear": "metal" }
     },
@@ -302,7 +302,7 @@
       "params": { "color": "#0E0D0C" }
     },
     "home.mat.threshold.wood": {
-      "description": "Hardwood threshold under a door: plain, varnished, with a fine straight grain.",
+      "description": "Hardwood threshold under a door: plain, with a satin varnish and a fine, straight grain with short dark pores along the threshold, from one side of the door to the other.",
       "tags": ["o.home"],
       "params": { "color": "#7D5A3A", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
@@ -312,12 +312,12 @@
       "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "wear": "metal" }
     },
     "home.mat.window.white": {
-      "description": "White painted wood of window frames, satin, with faint brush marks along the boards.",
+      "description": "White painted wood of window frames, satin, with faint, narrow brush marks along the boards. No wood grain shows through.",
       "tags": ["o.home"],
       "params": { "color": "#E9E9E6", "pattern": "wood.painted", "material": "wood/painted", "wear": "wood_paint" }
     },
     "home.mat.window.brown": {
-      "description": "Brown varnished wood of window frames, satin: fine straight grain along the boards with short dark pores.",
+      "description": "Brown varnished wood of window frames, satin: fine, straight grain along the boards in lighter and darker bands, with short dark pores and no knots.",
       "tags": ["o.home"],
       "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
@@ -327,7 +327,7 @@
       "params": { "color": "#A0C8EB", "material": "glass/clear", "opacity": "0.3", "roughness": "0.1", "wear": "glass" }
     },
     "home.mat.glass.frosted": {
-      "description": "Frosted window glass of a bathroom: whitish and matt, with a very fine grain. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
+      "description": "Frosted glass of bathroom windows and inner doors: whitish and matt, with a very fine, even grain of about 1 mm. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
       "tags": ["o.home"],
       "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.5", "roughness": "0.6", "frost": "0.25", "wear": "glass" }
     },
@@ -337,12 +337,12 @@
       "params": { "color": "#D3E4E0", "material": "glass/rippled", "opacity": "0.4", "roughness": "0.2", "frost": "0.2", "wear": "glass" }
     },
     "home.mat.sill.white": {
-      "description": "Inner window sill of white laminate, satin, with a very fine, even grain.",
+      "description": "Inner window sill of white laminate, satin, with a very fine, even grain without a direction.",
       "tags": ["o.home"],
       "params": { "color": "#E4E2DB", "material": "plastic/laminate", "wear": "plastic" }
     },
     "home.mat.sill.wood": {
-      "description": "Inner window sill of brown varnished wood, satin: fine straight grain along the sill with short dark pores.",
+      "description": "Inner window sill of brown varnished wood, satin: fine, straight grain along the sill in lighter and darker bands, with short dark pores and no knots.",
       "tags": ["o.home"],
       "params": { "color": "#73502F", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
     },
@@ -427,7 +427,7 @@
       "params": { "color": "#C9CDD0", "material": "metal/chrome", "metal": "1", "wear": "metal" }
     },
     "home.mat.plastic.white": {
-      "description": "White plastic of household things, satin.",
+      "description": "White plastic of household things, satin, with a very fine, even grain without a direction.",
       "tags": ["o.home"],
       "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic" }
     },
@@ -457,17 +457,17 @@
       "params": { "color": "#B9C6CC", "wear": "mirror" }
     },
     "home.mat.glass.lamp": {
-      "description": "Milk glass of lamps, evenly white and glossy; glows when the lamp is on. Perfectly even, so it has no images.",
+      "description": "Milk glass of lamps, evenly warm white, opaque and glossy; glows when the lamp is on. Perfectly even, so it has no images.",
       "tags": ["o.home"],
       "params": { "color": "#FFF3DC", "material": "glass/milk", "roughness": "0.15", "glow": "1", "wear": "ceramic" }
     },
     "home.mat.lampshade.beige": {
-      "description": "Plain beige linen of lampshades, matte, with an uneven weave of thicker and thinner threads. The light of the lamp shines softly through it.",
+      "description": "Plain beige linen of lampshades, matte, with a plain weave: threads about 3 mm apart, along and across, thicker and thinner ones, so that faint streaks run in both directions. The light of the lamp shines softly through it.",
       "tags": ["o.home"],
       "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
     },
     "home.mat.lampshade.patterned": {
-      "description": "Lampshade cloth of the seventies with large orange and brown flowers on a light orange ground, matte, on the same weave as the beige one. The light of the lamp shines softly through it.",
+      "description": "Lampshade cloth of the seventies, matte, on the same weave as the beige one, printed with large, simple flowers on a light orange ground. Each flower is about 13 cm wide and has three layers of 6 to 8 round petals, brown outside, orange on them and light orange inside, around a brown middle. They lie side by side without touching, in rows 12.5 cm apart, every other row moved by half a flower, each turned differently and of a slightly different size. All colours are shades of the one orange. The light of the lamp shines softly through it.",
       "tags": ["o.home"],
       "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "roughness": "0.95", "glow": "0.05", "wear": "cloth" }
     },
@@ -593,7 +593,7 @@
     },
     "home.geo.seam.threshold": {
       "kind": "Seam",
-      "description": "Wooden threshold of an inner door, for doors that name it: a flat, plain board that fills the gap between the floors under the door. Stretched to width, depth and height.",
+      "description": "Wooden threshold of an inner door, for doors that name it: a flat, plain board with sharp edges that fills the gap between the floors under the door. Stretched to width, depth and height, so it has no bevels.",
       "tags": ["o.home"],
       "meta": { "triangles": 50 },
       "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },
@@ -603,7 +603,7 @@
     },
     "home.door.interior": {
       "kind": "Opening",
-      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
       "tags": ["o.home", "t.door", "t.door.interior"],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -631,7 +631,7 @@
     },
     "home.door.interior.mirrored": {
       "kind": "Opening",
-      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
       "tags": ["o.home", "t.door", "t.door.interior"],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -671,7 +671,7 @@
     },
     "home.door.interior.lining": {
       "kind": "OpeningPart",
-      "description": "Inside of the doorway between both sides of the frame: three flat boards, left, right and top, as wide as those of the frame, so that both are level toward the doorway. Stretched to the thickness of the wall, so completely plain.",
+      "description": "Inside of the doorway between both sides of the frame: three flat boards, left, right and top, as wide as those of the frame (5 cm), so that both are level toward the doorway. Mitred corners and sharp edges; like those of the frame, the sides reach 2 cm below the outline. Stretched to the thickness of the wall, so completely plain.",
       "tags": ["o.home"],
       "meta": { "triangles": 100 },
       "stretch": "Y",
@@ -684,7 +684,7 @@
     },
     "home.door.interior.leaf": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, both 52 cm wide, on both faces the same. The lower one goes from 0.2 to 0.86 m high, the taller upper one from 1.0 to 1.87 m. So the flat strips around them are 11 cm wide at the sides, 20 cm at the bottom, 14 cm in the middle and 13 cm at the top, and the plate of the handle lies flat on the one at the side. Around each panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
@@ -697,7 +697,7 @@
     },
     "home.door.interior.leaf.glass": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel like those of the leaf without glass. The flat strip around them is 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel of the same width, from 0.2 to 0.6 m high. The flat strips around them are 11 cm wide at the sides, so that the plate of the handle lies flat there, 20 cm at the bottom, 10 cm in the middle and 13 cm at the top. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. Around the panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [
@@ -713,7 +713,7 @@
     },
     "home.door.interior.leaf.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, on both faces. The flat strip around them is at least 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, both 52 cm wide, on both faces the same. The lower one goes from 0.2 to 0.86 m high, the taller upper one from 1.0 to 1.87 m. So the flat strips around them are 11 cm wide at the sides, 20 cm at the bottom, 14 cm in the middle and 13 cm at the top, and the plate of the handle lies flat on the one at the side. Around each panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
@@ -726,7 +726,7 @@
     },
     "home.door.interior.leaf.glass.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel like those of the leaf without glass. The flat strip around them is 11 cm wide, so that the plate of the handle lies flat on it. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel of the same width, from 0.2 to 0.6 m high. The flat strips around them are 11 cm wide at the sides, so that the plate of the handle lies flat there, 20 cm at the bottom, 10 cm in the middle and 13 cm at the top. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. Around the panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [
@@ -742,7 +742,7 @@
     },
     "home.door.bathroom.leaf": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door: a flat, plain board without panels, and near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [
@@ -758,7 +758,7 @@
     },
     "home.door.bathroom.leaf.glass": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door with a small window: a flat, plain board with a pane of frosted glass at eye level, 30 cm wide and 40 cm high, in a shallow molding, and near its lower edge the same small ventilation grille as in the leaf without glass, 40 cm wide and 10 cm high. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board without panels, with a pane of frosted glass at eye level, in the middle, 30 cm wide and 40 cm high, from 1.4 to 1.8 m, in a shallow molding. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. As in the leaf without glass, there is near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
       "materialSlots": [
@@ -775,7 +775,7 @@
     },
     "home.door.bathroom.leaf.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door: a flat, plain board with a small ventilation grille near its lower edge, 40 cm wide and 10 cm high, through the whole leaf. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door: a flat, plain board without panels, and near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [
@@ -791,7 +791,7 @@
     },
     "home.door.bathroom.leaf.glass.mirrored": {
       "kind": "OpeningPart",
-      "description": "Leaf of a bathroom door with a small window: a flat, plain board with a pane of frosted glass at eye level, 30 cm wide and 40 cm high, in a shallow molding, and near its lower edge the same small ventilation grille as in the leaf without glass, 40 cm wide and 10 cm high. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board without panels, with a pane of frosted glass at eye level, in the middle, 30 cm wide and 40 cm high, from 1.4 to 1.8 m, in a shallow molding. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. As in the leaf without glass, there is near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
       "tags": ["o.home", "t.door.leaf"],
       "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
       "materialSlots": [
@@ -808,7 +808,7 @@
     },
     "home.door.interior.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, round above with a slit below, 1.7 cm high: a shallow hole, 2 mm deep, with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
       "materialSlots": [
@@ -820,7 +820,7 @@
     },
     "home.door.interior.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of the leaf, in one model: a round bar goes through the leaf, with a straight lever at each end that points to the hinges. On each face of the leaf lies an upright plate with rounded corners, 4 cm wide, 19 cm high and 3 mm thick, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, a shallow hole with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, round above with a slit below, 1.7 cm high: a shallow hole, 2 mm deep, with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
       "materialSlots": [
@@ -832,7 +832,7 @@
     },
     "home.door.bathroom.handle": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model, the same as that of an inner door but without a keyhole: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. In place of the keyhole, 7 cm below the bar, there is a flat disc on each plate, 2.2 cm across. On the inside (+Y) it carries the knob of the lock, a flat, upright oval grip, 2 cm high and 9 mm wide, that stands out 1.5 cm. On the outside the disc has an upright slot, 1.5 cm high and 4 mm wide. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -841,7 +841,7 @@
     },
     "home.door.bathroom.handle.mirrored": {
       "kind": "OpeningPart",
-      "description": "Door handle for both sides of a bathroom door, in one model: as that of an inner door, with the same plates, but without a keyhole: in its place, 7 cm below the bar, there is a small knob for the lock inside and a slotted disc outside. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "description": "Door handle for both sides of a bathroom door, in one model, the same as that of an inner door but without a keyhole: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. In place of the keyhole, 7 cm below the bar, there is a flat disc on each plate, 2.2 cm across. On the inside (+Y) it carries the knob of the lock, a flat, upright oval grip, 2 cm high and 9 mm wide, that stands out 1.5 cm. On the outside the disc has an upright slot, 1.5 cm high and 4 mm wide. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -850,7 +850,7 @@
     },
     "home.door.bathroom": {
       "kind": "Opening",
-      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
       "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -878,7 +878,7 @@
     },
     "home.door.bathroom.mirrored": {
       "kind": "Opening",
-      "description": "Door frame on the front side of the wall: one flat board on each side and one across the top, none at the bottom. The boards at the sides reach below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
       "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
       "variants": [
@@ -906,7 +906,7 @@
     },
     "home.window.1x2": {
       "kind": "Opening",
-      "description": "Fixed frame of a narrow window with one casement: a plain frame around it. Casement, handle and sill are assets of their own.",
+      "description": "Fixed frame of a narrow window with one casement: a plain frame around it. The boards are 7 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement, handle and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -930,7 +930,7 @@
     },
     "home.window.1x2.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the narrow window, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its -X side. The handle is an asset of its own.",
+      "description": "Casement of the narrow window, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its -X side; hinges are not modelled. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
       "box": { "min": [0, 0, 0], "max": [0.73, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
@@ -942,7 +942,7 @@
     },
     "home.window.1x2.handle": {
       "kind": "OpeningPart",
-      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.685, -0.045, 0.615], "max": [0.71, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -951,7 +951,7 @@
     },
     "home.window.1x2.left": {
       "kind": "Opening",
-      "description": "End of a row of joined windows, at its -X side: like the frame of the narrow window, but without a frame at its +X side, where the fixed pane reaches the edge.",
+      "description": "End of a row of joined windows, at its -X side: with the same boards as the frame of the narrow window (7 cm wide, beveled toward the pane), but without a casement and without a board at its +X side. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edge at its +X side, where the upper and lower board are cut flat, so that the next part goes on without a seam.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
@@ -968,7 +968,7 @@
     },
     "home.window.1x2.middle": {
       "kind": "Opening",
-      "description": "Middle of a row of joined windows: only the upper and lower part of the frame, so that the row looks like one wide window.",
+      "description": "Middle of a row of joined windows: only the upper and lower board of the frame, the same as at the ends of the row and cut flat at both sides, so that the row looks like one wide window. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edges at both sides. No posts.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
@@ -985,7 +985,7 @@
     },
     "home.window.1x2.right": {
       "kind": "Opening",
-      "description": "End of a row of joined windows, at its +X side: the mirror image of the other end, so without a frame at its -X side.",
+      "description": "End of a row of joined windows, at its +X side: the mirror image of the other end, so without a board at its -X side. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edge at its -X side.",
       "tags": ["o.home", "t.window", "t.window.narrow"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
       "variants": [
@@ -1002,7 +1002,7 @@
     },
     "home.window.1x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the narrow window and of the ends of a joined row: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "description": "Inner window sill of the narrow window and of the ends of a joined row, as wide as the frame: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.54, 0], "max": [0.84, 0, 0.03] },
       "stretch": "Y",
@@ -1014,7 +1014,7 @@
     },
     "home.window.1x2.middle.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the middle of a joined row; its ends are cut flat, so that sills side by side look like one: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "description": "Inner window sill of the middle of a joined row, whose flat ends let sills side by side look like one: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.54, 0], "max": [1.0, 0, 0.03] },
       "stretch": "Y",
@@ -1026,7 +1026,7 @@
     },
     "home.window.2x2": {
       "kind": "Opening",
-      "description": "Fixed frame of a large window of a living room with two casements side by side: a plain frame with an upright post, 6 cm wide, in the middle. Casements, handles and sill are assets of their own.",
+      "description": "Fixed frame of a large window of a living room with two casements side by side: a plain frame with an upright post, 6 cm wide, in the middle, beveled like the boards. The boards are 10 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casements, handles and sill are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.large", "f.living", "f.dining"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -1053,7 +1053,7 @@
     },
     "home.window.2x2.casement.left": {
       "kind": "OpeningPart",
-      "description": "Casement of the large window at its -X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its -X side. The handle is an asset of its own.",
+      "description": "Casement of the large window at its -X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its -X side; hinges are not modelled. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
       "box": { "min": [0, 0, 0], "max": [0.75, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
@@ -1065,7 +1065,7 @@
     },
     "home.window.2x2.handle.left": {
       "kind": "OpeningPart",
-      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.705, -0.045, 0.615], "max": [0.73, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -1074,7 +1074,7 @@
     },
     "home.window.2x2.casement.right": {
       "kind": "OpeningPart",
-      "description": "Casement of the large window at its +X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The origin is at the hinges, at the inner edge of the lip at its +X side. The handle is an asset of its own.",
+      "description": "Casement of the large window at its +X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its +X side; hinges are not modelled. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
       "box": { "min": [-0.75, 0, 0], "max": [0, 0.055, 1.43] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
@@ -1086,7 +1086,7 @@
     },
     "home.window.2x2.handle.right": {
       "kind": "OpeningPart",
-      "description": "Window handle on the inside of a casement: a small base plate, a short neck and a straight lever that hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [-0.73, -0.045, 0.615], "max": [-0.705, 0, 0.735] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -1095,7 +1095,7 @@
     },
     "home.window.2x2.sill": {
       "kind": "OpeningPart",
-      "description": "Inner window sill of the large window: a plain board on the lower edge of the wall's reveal, in front of the frame, with a rounded front edge. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "description": "Inner window sill of the large window, as wide as the frame: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0, -0.54, 0], "max": [1.7, 0, 0.03] },
       "stretch": "Y",
@@ -1107,7 +1107,7 @@
     },
     "home.window.small": {
       "kind": "Opening",
-      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement tilts. Casement and handle are assets of their own.",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement tilts. The boards are 8 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.small"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -1129,7 +1129,7 @@
     },
     "home.window.small.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the small window, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The hinges are along the lower, inner edge of the lip, and the origin is at their -X end. The handle is an asset of its own.",
+      "description": "Casement of the small window, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The hinges are along the lower, inner edge of the lip, not modelled, and the origin is at their -X end. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
       "box": { "min": [0, 0, 0], "max": [0.63, 0.055, 0.63] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass" }],
@@ -1141,7 +1141,7 @@
     },
     "home.window.small.handle": {
       "kind": "OpeningPart",
-      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. Plate and lever lie along the bar when the window is closed, and the lever points to +X. The origin is that of the casement, so that both tilt together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.255, -0.045, 0.585], "max": [0.375, 0, 0.61] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -1150,7 +1150,7 @@
     },
     "home.window.high": {
       "kind": "Opening",
-      "description": "Fixed frame of a low, wide window of a bathroom, right under the ceiling. Its one long casement with frosted glass tilts. Casement and handle are assets of their own.",
+      "description": "Fixed frame of a low, wide window of a bathroom, right under the ceiling. Its one long casement with frosted glass tilts. The boards are 6 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement and handle are assets of their own.",
       "tags": ["o.home", "t.window", "t.window.high", "f.bathroom"],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
       "variants": [
@@ -1172,7 +1172,7 @@
     },
     "home.window.high.casement": {
       "kind": "OpeningPart",
-      "description": "Casement of the window under the ceiling, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. Seen from outside, the bars are about 5 cm wide. The hinges are along the lower, inner edge of the lip, and the origin is at their -X end. The handle is an asset of its own.",
+      "description": "Casement of the window under the ceiling, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of frosted glass, in the middle of the depth. The hinges are along the lower, inner edge of the lip, not modelled, and the origin is at their -X end. The handle is an asset of its own.",
       "tags": ["o.home", "t.window.leaf"],
       "box": { "min": [0, 0, 0], "max": [1.23, 0.055, 0.38] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.frosted" }],
@@ -1184,7 +1184,7 @@
     },
     "home.window.high.handle": {
       "kind": "OpeningPart",
-      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a small base plate, a short neck and a straight lever that lies along the bar when the window is closed. The origin is that of the casement, so that both tilt together.",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. Plate and lever lie along the bar when the window is closed, and the lever points to +X. The origin is that of the casement, so that both tilt together.",
       "tags": ["o.home", "t.small"],
       "box": { "min": [0.555, -0.045, 0.335], "max": [0.675, 0, 0.36] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.handle.metal" }],
@@ -1585,7 +1585,7 @@
     },
     "home.lamp.ceiling.flush": {
       "kind": "Entity",
-      "description": "Round, flat ceiling lamp of milk glass, close to the ceiling.",
+      "description": "Round, flat ceiling lamp, close to the ceiling: a flat disc of white plastic, 34 cm across and 2 cm thick, with a slightly broken lower edge, and in it a shallow, smooth dome of milk glass, 31 cm across, that bulges 7 cm below the disc. The disc shows as a rim, 1.2 cm wide, around the glass. No screws, clips or knob. The glass glows most in the middle and up to a third weaker toward the rim.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling"],
       "box": { "min": [-0.17, -0.17, -0.09], "max": [0.17, 0.17, 0] },
       "materialSlots": [{ "slot": "base", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
@@ -1596,7 +1596,7 @@
     },
     "home.lamp.ceiling.halogen": {
       "kind": "Entity",
-      "description": "Small round halogen spotlight set into the ceiling: a flat chrome ring around frosted glass. Several of them light one room.",
+      "description": "Small round halogen spotlight set into the ceiling: a chrome ring, 9 cm across and 1.4 cm wide, that stands 1.6 cm out of the ceiling and has rounded edges, around a disc of milk glass, 6.3 cm across. The glass bulges very slightly and lies a few millimetres behind the front of the ring. Several of them light one room.",
       "topDown": "ellipse -0.045 -0.045 0.045 0.045",
       "tags": ["o.home", "t.lamp", "t.lamp.spot", "c.modern"],
       "box": { "min": [-0.045, -0.045, -0.02], "max": [0.045, 0.045, 0] },
@@ -1609,7 +1609,7 @@
     },
     "home.lamp.ceiling.pendant": {
       "kind": "Entity",
-      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom, with the bulb in it.",
+      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom and at the top, with the bulb in it. The cone is 40 cm across at the bottom, 22 cm at the top and 25 cm high, with straight sides, 3 mm thick and of the same cloth inside. At the ceiling is a round, flat cap, 10 cm across and 3 cm high, narrower toward the bottom; from it a straight cable, 6 mm thick, goes to a slim holder, 4 cm across and 10 cm high, whose upper end is tapered. Three thin, straight wires go from the holder to the upper edge of the shade. Cap, cable, holder and wires are of white plastic (slot cable). The bulb is pear-shaped, 6 cm across, hangs with its round end down and ends 7 cm above the lower edge of the shade, so it is seen mostly from below. The cloth glows most at the height of the bulb, weaker toward both edges and least at the hems, which are 1.5 cm wide and not modelled.",
       "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
       "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
       "materialSlots": [
@@ -1628,7 +1628,7 @@
     },
     "home.lamp.wall": {
       "kind": "Entity",
-      "description": "Wall lamp: a short arm with a small round glass shade.",
+      "description": "Wall lamp: a short arm with a closed globe of milk glass, 17 cm across, above its end. A round chrome plate, 10 cm across and 1.5 cm thick, lies on the wall, its middle 7 cm below the origin. From there a round chrome pipe, 1.4 cm thick, goes straight out and bends upward in a quarter circle (radius 3 cm) into a shallow, round chrome cup, 11 cm across and 2.5 cm high, in which the globe sits. The middle of the globe is 11.5 cm in front of the wall, and the globe is higher than the plate. No switch and no cable. The glass glows evenly, a little weaker just above the cup.",
       "tags": ["o.home", "t.lamp", "t.lamp.wall"],
       "box": { "min": [-0.09, 0, -0.12], "max": [0.09, 0.2, 0.12] },
       "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
