@@ -165,6 +165,7 @@ internal sealed class ThemeCopy
     Surfaces = List(source.Surfaces, path + ".Surfaces", (surface, _) => surface),
     MapCollisions = List(source.MapCollisions, path + ".MapCollisions", (collision, _) => collision),
     Clearance = List(source.Clearance, path + ".Clearance", Clearance),
+    MovingParts = List(source.MovingParts, path + ".MovingParts", (part, itemPath) => part with { Asset = KeyIn(_assets)(part.Asset, itemPath + ".Asset") }),
     Fits = source.Fits is null ? null : Fits(source.Fits, path + ".Fits"),
     Components = List(source.Components, path + ".Components", Component),
     Mirror = Spelled(_assets, source.Mirror),

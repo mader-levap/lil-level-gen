@@ -127,7 +127,14 @@ internal static partial class TestCatalogs
         InnerBox = new(new Vector3(-0.4f, 0f, 0f), new Vector3(0.4f, 0.4f, 1f)),
         MapCollisions = [new(new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0.7f, 1.3f)), new(new Vector3(0f, 0f, 0f), new Vector3(0.1f, 0.1f, 0.1f), true)],
         Surfaces = [new ThmSurface { Min = new Vector3(-0.4f, 0f, 1f), Max = new Vector3(0.4f, 0.4f, 1f) }],
+        MovingParts =
+        [
+          new ThmMovingPart { Asset = "shelf.drawer", Position = new Vector3(0f, 0.4f, 0.1f), Slide = new Vector3(0f, 0.3f, 0f) },
+          new ThmMovingPart { Asset = "shelf.door", Position = new Vector3(-0.5f, 0.4f, 0.4f), OpenAngle = 110f },
+        ],
       },
+      ["shelf.drawer"] = new() { Kind = EnThmAssetKind.EntityPart, Box = new(new Vector3(-0.5f, -0.4f, 0f), new Vector3(0.5f, 0f, 0.2f)) },
+      ["shelf.door"] = new() { Kind = EnThmAssetKind.EntityPart, Box = new(new Vector3(0f, -0.02f, 0f), new Vector3(0.5f, 0f, 0.6f)) },
       ["book"] = Box("t.book") with
       {
         RestFaces = EnRestFaces.Bottom | EnRestFaces.XMinus,

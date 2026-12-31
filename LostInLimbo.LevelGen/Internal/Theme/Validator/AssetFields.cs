@@ -31,6 +31,7 @@ internal static class AssetFields
     new("RestFaces", asset => asset.RestFaces != null, Entity),
     new("Mount", asset => asset.Mount != EnThmMount.None, Entity),
     new("Clearance", asset => asset.Clearance.Count > 0, Entity),
+    new("MovingParts", asset => asset.MovingParts.Count > 0, Entity),
     new("Fits", asset => asset.Fits != null, Panel, HalfPanel, Opening, Feature, Dressing),
     new("Relief", asset => asset.Relief != 0f, HalfPanel),
     new("Clear", asset => asset.Clear != null, Opening),
@@ -63,7 +64,7 @@ internal static class AssetFields
   /// </summary>
   private static readonly Field[] RequiredFields =
   [
-    new("Box", asset => asset.Box != null, Entity, Feature),
+    new("Box", asset => asset.Box != null, Entity, EntityPart, Feature),
     new("Fits", asset => asset.Fits != null, Panel, Opening, Dressing),
     new("Clear", asset => asset.Clear != null, Opening),
     new("Frame", asset => asset.Frame != null, Opening),
@@ -99,7 +100,7 @@ internal static class AssetFields
     const EnThmAxes flat = EnThmAxes.X | EnThmAxes.Z;
     return kind switch
     {
-      Entity or Opening when stretch != EnThmAxes.None => $"the kind {kind} has a fixed size",
+      Entity or EntityPart or Opening when stretch != EnThmAxes.None => $"the kind {kind} has a fixed size",
       Panel when stretch != EnThmAxes.Y => "a two-sided panel stretches along Y, to the thickness of its wall",
       HalfPanel when stretch is not (EnThmAxes.None or flat) => "a half panel stretches along X and Z or not at all",
       OpeningPart when (stretch & flat) != 0 => "a component stretches along Y at most",

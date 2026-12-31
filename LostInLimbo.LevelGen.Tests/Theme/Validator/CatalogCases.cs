@@ -237,6 +237,21 @@ internal static class CatalogCases
     new("dressing without fits", CatalogAssetFieldMissing, "assets/sign", parts => parts.Asset("sign", asset => asset with { Fits = null })),
     new("component without a depth", CatalogAssetFieldMissing, "assets/door.leaf", parts => parts.Asset("door.leaf", asset => asset with { Depth = null })),
     new("clear width 0", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Clear = new ThmClear(0f, 1f) })),
+    new("moving part that stays", CatalogMovingPartInvalid, "assets/shelf", parts => MovingPart(parts, part => part with { Slide = Vector3.Zero })),
+    new("moving part that slides nowhere", CatalogMovingPartInvalid, "assets/shelf", parts => MovingPart(parts, part => part with { Slide = new Vector3(0f, float.NaN, 0f) })),
+    new("moving part at no place", CatalogMovingPartInvalid, "assets/shelf",
+      parts => MovingPart(parts, part => part with { Position = new Vector3(float.PositiveInfinity, 0f, 0f) })),
+    new("moving part that opens to no angle", CatalogMovingPartInvalid, "assets/shelf", parts => MovingPart(parts, part => part with { OpenAngle = float.NaN })),
+    new("moving part that opens more than half a turn", CatalogMovingPartInvalid, "assets/shelf", parts => MovingPart(parts, part => part with { OpenAngle = 180.5f })),
+    new("moving part about no axis", CatalogEnumUndefined, "assets/shelf", parts => MovingPart(parts, part => part with { Axis = (EnDimension)3 })),
+    new("moving part outside of its entity", CatalogMovingPartInvalid, "assets/shelf",
+      parts => MovingPart(parts, part => part with { Position = part.Position + new Vector3(0f, 0.01f, 0f) })),
+    new("unknown moving part", CatalogReferenceMissing, "assets/shelf", parts => MovingPart(parts, part => part with { Asset = "shelf.gone" })),
+    new("entity as a moving part", CatalogAssetKindWrong, "assets/shelf", parts => MovingPart(parts, part => part with { Asset = "vase" })),
+    new("moving part without a box", CatalogAssetFieldMissing, "assets/shelf.drawer", parts => parts.Asset("shelf.drawer", asset => asset with { Box = null })),
+    new("moving part that stretches", CatalogAssetStretchInvalid, "assets/shelf.drawer", parts => parts.Asset("shelf.drawer", asset => asset with { Stretch = EnThmAxes.X })),
+    new("moving part with another number of looks", CatalogVariantCountDiffers, "assets/shelf",
+      parts => parts.Asset("shelf.drawer", asset => asset with { Variants = [new ThmVariant()] }), Warning),
     new("negative frame", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Frame = new LilInset(0f, 0f, -0.1f, 0f) })),
     new("negative frame at U min", CatalogAssetSizeInvalid, "assets/window",
       parts => parts.Asset("window", asset => asset with { Frame = new LilInset(-0.1f, 0.05f, 0.05f, 0.05f) })),
@@ -600,6 +615,10 @@ internal static class CatalogCases
 
   /// <summary>Technical facts with the triangle budget of one tag.</summary>
   private static ThmCatalogMeta Budget(string tag, int triangles) => new() { TriangleBudget = new Dictionary<string, int> { [tag] = triangles } };
+
+  /// <summary>Change the first moving part of the shelf, its drawer.</summary>
+  private static void MovingPart(Valid parts, Func<ThmMovingPart, ThmMovingPart> change) =>
+    parts.Asset("shelf", asset => asset with { MovingParts = [change(asset.MovingParts[0]), .. asset.MovingParts.Skip(1)] });
 
   /// <summary>Change one component of the secret door, the only door without a twin.</summary>
   private static void Component(Valid parts, int index, Func<ThmOpeningComponent, ThmOpeningComponent> change) => parts.Asset("door.secret", asset =>

@@ -253,8 +253,13 @@ internal static class OpeningChecks
       checks.Error(EnIssueCode.CatalogMirrorDiffers, path, $"its mirrored twin \"{key}\" differs in {string.Join(", ", differences)}.");
   }
 
-  /// <summary>Warn when an asset that takes its look from an opening by number has another number of looks.</summary>
-  private static void CheckVariantCount(CatalogChecks checks, string path, ThmAsset asset, string otherKey, ThmAsset other)
+  /// <summary>Warn when an asset that takes its look from another one by number, such as a part of an opening, has another number of looks.</summary>
+  /// <param name="checks">Where issues go.</param>
+  /// <param name="path">Path of the asset that gives the look.</param>
+  /// <param name="asset">That asset.</param>
+  /// <param name="otherKey">Key of the asset that takes it.</param>
+  /// <param name="other">The asset that takes it.</param>
+  public static void CheckVariantCount(CatalogChecks checks, string path, ThmAsset asset, string otherKey, ThmAsset other)
   {
     if (other.Variants.Count > 0 && other.Variants.Count != asset.Variants.Count)
       checks.Warn(EnIssueCode.CatalogVariantCountDiffers, path,

@@ -33,8 +33,8 @@ internal static class DefaultKeys
     (isSecret ? defaults.SecretOpenings : defaults.Openings).TryGetValue(kind, out var roles) && roles.TryGetValue(role, out var key) ? key : null;
 
   /// <summary>
-  /// Keys of the assets realized for some assets: those themselves, then their joined parts, mirrored twins, thresholds and components,
-  /// and theirs in turn.
+  /// Keys of the assets realized for some assets: those themselves, then their joined parts, mirrored twins, thresholds, components and
+  /// moving parts, and theirs in turn.
   /// </summary>
   /// <param name="assets">Assets by key.</param>
   /// <param name="keys">Keys to start from; one the table lacks stays in the result and names nothing.</param>
@@ -63,5 +63,6 @@ internal static class DefaultKeys
     if (asset.Threshold is { } threshold && !AssetRules.IsNoThreshold(threshold)) yield return threshold;
     foreach (var component in asset.Components)
       foreach (var part in component.GetAssets()) yield return part;
+    foreach (var part in asset.MovingParts) yield return part.Asset;
   }
 }

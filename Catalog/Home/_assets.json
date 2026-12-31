@@ -1383,11 +1383,12 @@
     },
     "home.bath.shower.screen": {
       "kind": "Entity",
-      "description": "Glass around a shower tray on all four sides, for a place without walls: a sliding door in front, fixed panes at the other sides, and thin square metal profiles around them. Open at the top. The shower head with its rail, hose and tap hangs on a slender metal ladder in front of the pane at the back. The same with walls at some sides are assets of their own, one for each combination.",
+      "description": "Glass around a shower tray on all four sides, for a place without walls: in front rails, a fixed pane at +X and the place of a sliding door at -X, which is an asset of its own; fixed panes at the other sides, and thin square metal profiles around them. Open at the top. The shower head with its rail, hose and tap hangs on a slender metal ladder in front of the pane at the back. The same with walls at some sides are assets of their own, one for each combination.",
       "tags": ["o.home", "t.shower.enclosure", "t.shower.enclosure.screen", "t.sanitary", "c.modern"],
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1399,6 +1400,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1410,6 +1412,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1421,6 +1424,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_right",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1432,6 +1436,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1443,6 +1448,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_right",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1454,6 +1460,7 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1465,9 +1472,34 @@
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
+    },
+    "home.bath.shower.door": {
+      "kind": "EntityPart",
+      "description": "Sliding door of a glass shower screen: one flat pane with a thin upright metal profile at each side, a round bar to pull outside and a flat round knob inside. Its upper and lower edges run in the rails of the screen. Everything inside is flat, as the door slides past the fixed pane beside it.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.1925, -0.009, 0], "max": [0.1925, 0.0285, 1.848] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door"
+    },
+    "home.bath.shower.door.wall": {
+      "kind": "EntityPart",
+      "description": "The sliding door of a glass shower screen that has a wall at its -X side: a little wider, as the post there is thinner.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.198, -0.009, 0], "max": [0.198, 0.0285, 1.848] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door_wall"
+    },
+    "home.bath.shower.door.cabin": {
+      "kind": "EntityPart",
+      "description": "The sliding door of a shower cabin: like that of a glass shower screen, but wider and lower.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.2125, -0.009, 0], "max": [0.2125, 0.0285, 1.798] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door_cabin"
     },
     "home.bath.shower.curtain": {
       "kind": "Entity",
@@ -1559,12 +1591,13 @@
     },
     "home.bath.shower.cabin": {
       "kind": "Entity",
-      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray, glass on all sides in chromed profiles and a sliding door in front. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
+      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
       "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }, { "slot": "frame", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "home.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_cabin",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
       "occupancy": "Body",
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]

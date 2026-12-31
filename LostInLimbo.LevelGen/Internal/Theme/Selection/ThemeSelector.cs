@@ -113,7 +113,7 @@ internal sealed class ThemeSelector
   private static void CheckAssetQuery(ThmQuery query)
   {
     if (query is null) throw new ArgumentNullException(nameof(query));
-    if (query.Kind is EnThmAssetKind.None or EnThmAssetKind.OpeningPart || !Enum.IsDefined(typeof(EnThmAssetKind), query.Kind))
+    if (query.Kind is EnThmAssetKind.None or EnThmAssetKind.OpeningPart or EnThmAssetKind.EntityPart || !Enum.IsDefined(typeof(EnThmAssetKind), query.Kind))
       throw new ArgumentException($"Assets of kind {query.Kind} can't be picked.", nameof(query));
     CheckField(query, query.MaxBox != null, nameof(ThmQuery.MaxBox), EnThmAssetKind.Entity);
     CheckField(query, query.OpeningSlot != null, nameof(ThmQuery.OpeningSlot), EnThmAssetKind.Opening);

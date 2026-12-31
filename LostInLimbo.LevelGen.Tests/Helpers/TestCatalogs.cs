@@ -155,6 +155,10 @@ internal static partial class TestCatalogs
     RestFaces = EnRestFaces.Bottom | EnRestFaces.YPlus,
     Mount = EnThmMount.Wall,
     Clearance = List(new ThmClearance { Box = new(new Vector3(-1f, 0.4f, 0.1f), new Vector3(1f, 1.4f, 2f)), Occupancy = EnOccupancy.Surface }),
+    MovingParts = List(new ThmMovingPart
+    {
+      Asset = "part.other", Position = new Vector3(0.1f, 0.2f, 0.3f), Slide = new Vector3(0.4f, -0.5f, 0.6f), Axis = EnDimension.X, OpenAngle = -45f,
+    }),
     Fits = new ThmFits
     {
       BoundaryTypes = List("wall.a"),

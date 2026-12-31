@@ -375,7 +375,7 @@ public sealed class ThemeSelectorTests
     var slot = new OpeningSlot(EnOpeningKind.Doorway, EnBoundaryKind.Wall, 0.15f, 1, 2, default);
     ThmQuery[] queries =
     [
-      Query() with { Kind = EnThmAssetKind.None }, Query() with { Kind = EnThmAssetKind.OpeningPart }, Query() with { Kind = (EnThmAssetKind)99 },
+      Query() with { Kind = EnThmAssetKind.None }, Query() with { Kind = EnThmAssetKind.OpeningPart }, Query() with { Kind = EnThmAssetKind.EntityPart }, Query() with { Kind = (EnThmAssetKind)99 },
       Query() with { Kind = EnThmAssetKind.Opening, MaxBox = Vector3.One }, Query() with { OpeningSlot = slot }, Query() with { Dresses = EnOpeningKind.Window },
     ];
 

@@ -20,7 +20,7 @@ internal sealed record ThmQuery
   /// <summary>Degeneration of the place, in config units; finite and at least 0.</summary>
   public float Degeneration { get; init; }
 
-  /// <summary>Kind of asset; required for assets, never <see cref="EnThmAssetKind.OpeningPart"/>, which only comes with its opening.</summary>
+  /// <summary>Kind of asset; required for assets, never <see cref="EnThmAssetKind.OpeningPart"/> or <see cref="EnThmAssetKind.EntityPart"/>, which only come with their asset.</summary>
   public EnThmAssetKind Kind { get; init; }
 
   /// <summary>Tags a candidate must have, all of them.</summary>

@@ -45,8 +45,8 @@ public sealed record ThmAsset
   public IReadOnlyList<string> Tags { get; init; } = [];
 
   /// <summary>
-  /// The model's box at scale 1, relative to the pivot. Required for <see cref="EnThmAssetKind.Entity"/> and
-  /// <see cref="EnThmAssetKind.Feature"/>; for other kinds only previews use it.
+  /// The model's box at scale 1, relative to the pivot. Required for <see cref="EnThmAssetKind.Entity"/>,
+  /// <see cref="EnThmAssetKind.EntityPart"/> and <see cref="EnThmAssetKind.Feature"/>; for other kinds only previews use it.
   /// </summary>
   public LilLocalBox? Box { get; init; }
 
@@ -121,6 +121,12 @@ public sealed record ThmAsset
 
   /// <summary>Space to keep clear around the entity, e.g. in front of a wardrobe; not null. <see cref="EnThmAssetKind.Entity"/> only.</summary>
   public IReadOnlyList<ThmClearance> Clearance { get; init; } = [];
+
+  /// <summary>
+  /// Parts that the game may move, such as doors and drawers; not null. They are drawn with the entity, always placed closed, and generation
+  /// never reads them. <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public IReadOnlyList<ThmMovingPart> MovingParts { get; init; } = [];
 
   #endregion
 

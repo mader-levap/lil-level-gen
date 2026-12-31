@@ -25,4 +25,6 @@ public enum EnThmAssetKind : byte
   Feature = 8,
   /// <summary>Look-only things that belong to an opening: curtains, blinds, shutters, number plates.</summary>
   Dressing = 9,
+  /// <summary>A part of an entity that moves, such as a door or drawer (<see cref="ThmAsset.MovingParts"/>). Never chosen on its own.</summary>
+  EntityPart = 10,
 }

@@ -471,7 +471,10 @@ public sealed class CatalogSerializationTests
     [InlineData("""{ "clearance": [{ "box": null }] }""", "Clearance[0].Box")]
     [InlineData("""{ "mapCollisions": [null] }""", "MapCollisions[0]")]
     [InlineData("""{ "mapCollisions": null }""", "MapCollisions")]
-    public void DeserializeAssets_WithNullForABox_ThrowsNamingThePlace(string asset, string path)
+    [InlineData("""{ "movingParts": null }""", "MovingParts")]
+    [InlineData("""{ "movingParts": [null] }""", "MovingParts[0]")]
+    [InlineData("""{ "movingParts": [{ "asset": null }] }""", "MovingParts[0].Asset")]
+    public void DeserializeAssets_WithNullForABoxOrPart_ThrowsNamingThePlace(string asset, string path)
     {
       // Act: Read it.
       var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeAssets($$"""{ "assets": { "a": {{asset}} } }"""));

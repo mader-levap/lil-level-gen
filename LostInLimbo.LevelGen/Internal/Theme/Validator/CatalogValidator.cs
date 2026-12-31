@@ -22,6 +22,7 @@ internal static class CatalogValidator
     var checks = new CatalogChecks(assets, degeneration, themes);
     AssetChecks.Check(checks);
     OpeningChecks.Check(checks);
+    MovingPartChecks.Check(checks);
     DegenerationChecks.Check(checks);
     ThemeChecks.Check(checks);
     DefaultsChecks.Check(checks);

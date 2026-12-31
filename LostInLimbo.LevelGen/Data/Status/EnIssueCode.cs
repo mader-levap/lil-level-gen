@@ -578,6 +578,8 @@ public enum EnIssueCode : ushort
   CatalogThresholdUnused,
   /// <summary>A number in the technical facts (<c>meta</c>) of the catalog or of an asset isn't above 0.</summary>
   CatalogMetaInvalid,
+  /// <summary>A moving part of an entity neither slides nor turns, does so by an impossible amount, or sticks out of the entity while closed.</summary>
+  CatalogMovingPartInvalid,
 
   #endregion
 
