@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders;
@@ -12,6 +13,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -174,8 +176,7 @@ public sealed class BathroomFixturesTests
       // Assert: A tray carries one screen or curtain; nothing else has any.
       var (trays, enclosures) = (run.With("t.shower.tray"), run.With("t.shower.enclosure"));
       Assert.Equal(trays.Select(tray => tray.Id), enclosures.Select(enclosure => enclosure.Support));
-      seen.UnionWith(run.With("t.tub").Concat(run.With("t.shower")).Select(run.KeyOf));
-      seen.UnionWith(enclosures.Select(enclosure => WithoutWalls(run.KeyOf(enclosure))));
+      seen.UnionWith(run.With("t.tub").Concat(run.With("t.shower")).Concat(enclosures).Select(entity => WithoutWalls(run.KeyOf(entity))));
     }
 
     // Assert: All of the era turn up, and nothing else; what is rare may be missing.
@@ -216,8 +217,8 @@ public sealed class BathroomFixturesTests
     Assert.True(trays > 0, "No tray was drawn.");
   }
 
-  /// <summary>Key of an enclosure without the walls its version is for: that of the one that fits anywhere.</summary>
-  private static string WithoutWalls(string key) => string.Join('.', key.Split('.').Take(4));
+  /// <summary>Key of an asset without the walls its version is for: that of the one that fits anywhere.</summary>
+  private static string WithoutWalls(string key) => HomeCatalog.Shared.Assets.Assets[key].VersionOf ?? key;
 
   /// <summary>
   /// What the key of an enclosure should end with, worked out from the plan of a room without inner walls: the sides where its drawn box ends at the
@@ -262,26 +263,6 @@ public sealed class BathroomFixturesTests
     Assert.Superset(new HashSet<string> { ".back.left", ".back.right" }, seen);
   }
 
-  [Theory]
-  [InlineData("screen")]
-  [InlineData("curtain")]
-  public void Home_HasAVersionOfEachEnclosureForAllWalls(string kind)
-  {
-    // Act: All versions of one kind.
-    var assets = HomeCatalog.Shared.Assets.Assets;
-    var versions = assets.Where(asset => asset.Value.Tags.Contains(ShowerSet.KindPrefix + kind)).ToList();
-
-    // Assert: One for each combination of three walls, all as large, and named after its walls.
-    Assert.Equal(8, versions.Count);
-    foreach (var (key, asset) in versions)
-    {
-      var walls = new[] { "back", "left", "right" }.Where(wall => asset.Tags.Contains(ShowerSet.WallPrefix + wall));
-      Assert.Equal(string.Join('.', walls.Prepend($"home.bath.shower.{kind}")), key);
-      Assert.Contains(ShowerSet.Enclosure, asset.Tags);
-      Assert.Equal(assets[$"home.bath.shower.{kind}"].Box, asset.Box);
-    }
-  }
-
   [Fact]
   public void Enclosure_InTheMiddle_HasNoWallBehindIt()
   {
@@ -312,21 +293,55 @@ public sealed class BathroomFixturesTests
   }
 
   [Fact]
-  public void Enclosure_WithoutAVersionForItsWalls_FitsAnywhere()
+  public void Enclosure_WithoutTheVersionForItsWalls_IsOneForFewerWalls()
   {
     // Arrange: No version for a wall behind the tray.
-    var catalog = ChangedHome.Without("t.shower.wall.back");
-    var enclosures = 0;
+    var catalog = ChangedHome.WithoutVersions(walls => (walls & EnThmSides.YMinus) != 0);
+    var ends = new HashSet<string>();
+    foreach (var size in new LilPoint[] { new(2, 3, 3), new(3, 3, 3) })
+      for (var seed = 0; seed < 2 * Seeds; seed++)
+      {
+        // Act: Furnish a small bathroom, where showers stand in corners.
+        var run = Furnish(planner => BathroomFixtures.Place(planner, true), size, seed, catalog: catalog);
+
+        // Assert: The one for the wall beside it, or for none; the wall behind it just isn't used.
+        foreach (var enclosure in run.With("t.shower.enclosure"))
+        {
+          var expected = WallsAround(run, enclosure, size).Replace(".back", "");
+          Assert.Equal(WithoutWalls(run.KeyOf(enclosure)) + expected, run.KeyOf(enclosure));
+          ends.Add(expected);
+        }
+      }
+    Assert.Superset(new HashSet<string> { ".left", ".right" }, ends);
+  }
+
+  [Theory]
+  [InlineData(false, "t.wallcabinet")]
+  [InlineData(true, "t.wallshelf")]
+  public void HangAnother_IsLikeTheFirst_WithItsOwnWalls(bool isShelf, string role)
+  {
+    // Arrange: One cabinet or shelf, which has versions for the wall it hangs on and for a corner.
+    var catalog = ChangedHome.WithVersions(HomeCatalog.Shared.Assets.Assets.First(asset => asset.Value.Tags.Contains(role)).Key,
+      ("back", EnThmSides.YMinus), ("corner", EnThmSides.YMinus | EnThmSides.XMinus));
+    var versions = new WallVersions(catalog.Assets.Assets);
+    var seen = 0;
     for (var seed = 0; seed < Seeds; seed++)
     {
-      // Act: Furnish a bathroom.
-      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(4, 4, 3), seed, catalog: catalog);
+      // Act: Hang two in an empty room.
+      var run = Furnish(planner =>
+      {
+        BathroomFixtures.HangAnywhere(planner, isShelf);
+        BathroomFixtures.HangAnother(planner, isShelf);
+      }, new(4, 4, 3), seed, catalog: catalog);
 
-      // Assert: The version without any wall, never one that lacks a wall.
-      Assert.All(run.With("t.shower.enclosure"), enclosure => Assert.Equal(WithoutWalls(run.KeyOf(enclosure)), run.KeyOf(enclosure)));
-      enclosures += run.With("t.shower.enclosure").Count;
+      // Assert: The second one is the same thing, and each is the version for its own walls.
+      var pieces = run.With(role);
+      Assert.Equal(2, pieces.Count);
+      Assert.Equal(versions.BaseOf(run.KeyOf(pieces[0])), versions.BaseOf(run.KeyOf(pieces[1])));
+      Assert.All(pieces, piece => Assert.Equal(versions.For(run.KeyOf(piece), WallContact.SidesOf(run.Map, piece)), run.KeyOf(piece)));
+      if (versions.HasVersions(run.KeyOf(pieces[0]))) seen++;
     }
-    Assert.True(enclosures > 0, "No tray was drawn.");
+    Assert.True(seen > 0, "None with versions was drawn.");
   }
 
   [Fact]
@@ -382,38 +397,6 @@ public sealed class BathroomFixturesTests
         Assert.All(blocked, place => Assert.False(showers.Accepts(place), $"Seed {seed}: {place.Position}."));
         Assert.Contains(places, showers.Accepts);
       }, new(4, 4, 3), seed, EnWindowWish.Large);
-  }
-
-  [Fact]
-  public void IsWallAt_NeedsAWallThatTouchesAllOfTheBox()
-  {
-    var (walls, openings) = (0, 0);
-    Furnish(planner =>
-    {
-      var space = planner.Context.Map.Spaces[planner.SpaceId - 1];
-      foreach (var cell in planner.Room.Floor)
-        foreach (var wall in WallFrame.Walls)
-        {
-          // Arrange: A box 1.9 m high and nearly as wide as the cell, right at that side of it.
-          var (face, _) = FaceAddressing.FaceOf(cell, wall);
-          var inward = -DrawnFit.Outward(wall);
-          var surface = WallFrame.Point(wall, WallFrame.Plane(cell, wall), Along(wall, new(cell.X, cell.Y, 0)) + 0.5f, 0)
-            + inward * (planner.Context.Map.BoundaryTypes[space.GetFace(face).BoundaryType].Thickness / 2);
-          var across = Vector3.One - Vector3.Abs(inward) - Vector3.UnitZ;
-          var (a, b) = (surface - across * 0.45f, surface + across * 0.45f + inward * 0.5f);
-          var (min, max) = (Vector3.Min(a, b) with { Z = 0.2f }, Vector3.Max(a, b) with { Z = 2.1f });
-          var isOpen = new[] { 0, 1, 2 }.Any(z => space.GetFace(FaceAddressing.FaceOf(cell.Move(EnDimension.Z, z), wall).Face).Opening != 0);
-
-          // Act/Assert: Wall and no opening counts; not when there is a gap, or when the box is higher than the room.
-          Assert.Equal(planner.Room.WallDepth(cell, wall) is not null && !isOpen, planner.IsWallAt(wall, min, max));
-          Assert.False(planner.IsWallAt(wall, min + inward * 0.01f, max + inward * 0.01f), $"{cell} {wall}: there is a gap.");
-          Assert.False(planner.IsWallAt(wall, min, max with { Z = 3.5f }), $"{cell} {wall}: the wall is lower.");
-          if (planner.Room.WallDepth(cell, wall) is null) continue;
-          if (isOpen) openings++;
-          else walls++;
-        }
-    }, new(4, 4, 3), 1, EnWindowWish.Large);
-    Assert.True(walls > 0 && openings > 0, $"{walls} walls, {openings} openings.");
   }
 
   [Fact]

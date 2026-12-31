@@ -10,6 +10,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
@@ -54,6 +55,34 @@ public sealed class BathroomBuilderTests
 
     // Assert: About as many as the chance says.
     Assert.True(MathF.Abs(count / (float)rooms - RoomTuning.Default.WashingChance) < 0.1f, $"{count} of {rooms}.");
+  }
+
+  [Fact]
+  public void Rooms_HaveTheVersionOfEverythingForTheWallsAroundIt()
+  {
+    // Arrange: Small rooms, where most things stand in corners, and a large one, where some stand free.
+    var seen = new HashSet<string>();
+    var versions = new WallVersions(HomeCatalog.Shared.Assets.Assets);
+    foreach (var size in new LilPoint[] { new(2, 3, 3), new(3, 3, 3), new(9, 8, 3) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A bathroom of an era with old toilets. The map's own check, too, finds every wall that is needed.
+        var run = RoomRun.Of(Bathroom, size, seed, "old").AssertSound($"{size}, seed {seed}");
+
+        // Assert: Whatever has versions is the one for its walls.
+        foreach (var entity in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && versions.HasVersions(run.KeyOf(entity))))
+        {
+          var walls = WallContact.SidesOf(run.Map, entity);
+          Assert.True(versions.For(run.KeyOf(entity), walls) == run.KeyOf(entity), $"{size}, seed {seed}: {run.KeyOf(entity)} with walls at {walls}.");
+          seen.Add(run.KeyOf(entity));
+        }
+      }
+
+    // Assert: Tubs stood in corners of both hands, and toilets both at a wall and free.
+    Assert.Superset(new HashSet<string>
+    {
+      "home.bath.tub.back.left", "home.bath.tub.back.right", "home.bath.toilet.highcistern", "home.bath.toilet.highcistern.back",
+    }, seen);
   }
 
   [Fact]

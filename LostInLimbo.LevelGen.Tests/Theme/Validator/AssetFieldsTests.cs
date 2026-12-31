@@ -23,6 +23,8 @@ public sealed class AssetFieldsTests
     ["Mount"] = (asset => asset with { Mount = EnThmMount.Floor }, [Entity]),
     ["Clearance"] = (asset => asset with { Clearance = [new ThmClearance { Box = new(Vector3.Zero, Vector3.One) }] }, [Entity]),
     ["MovingParts"] = (asset => asset with { MovingParts = [new ThmMovingPart { Asset = "shelf.drawer", Slide = Vector3.UnitY }] }, [Entity]),
+    ["NeedsWalls"] = (asset => asset with { NeedsWalls = EnThmSides.YMinus }, [Entity]),
+    ["VersionOf"] = (asset => asset with { VersionOf = "sofa" }, [Entity]),
     ["Fits"] = (asset => asset with { Fits = new ThmFits() }, [Panel, HalfPanel, Opening, Feature, Dressing]),
     ["Relief"] = (asset => asset with { Relief = 0.01f }, [HalfPanel]),
     ["Clear"] = (asset => asset with { Clear = new ThmClear(1f, 2f) }, [Opening]),

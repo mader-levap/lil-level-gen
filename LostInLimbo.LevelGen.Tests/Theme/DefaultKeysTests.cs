@@ -70,7 +70,8 @@ public sealed class DefaultKeysTests
   [Fact]
   public void WithRealized_FollowsEveryReferenceOnce()
   {
-    // Arrange: A cabinet with a door and a drawer, a joined window with a twin, whose parts have components, one with an alternative, a threshold and a reference back; and an unrelated asset.
+    // Arrange: A cabinet with a door and a drawer, a joined window with a twin, whose parts have components, one with an alternative, a threshold and a reference back; a version of the cabinet, which is
+    // realized only for entities of its own type; and an unrelated asset.
     var assets = new Dictionary<string, ThmAsset>
     {
       ["window"] = new() { Parts = new ThmOpeningParts { Left = "left", Middle = "middle", Right = "right" }, Mirror = "twin" },
@@ -80,7 +81,7 @@ public sealed class DefaultKeysTests
       ["twin"] = new() { Mirror = "window" },
       ["pane"] = new(), ["blind"] = new(), ["sill"] = new(), ["strip"] = new(), ["sofa"] = new(),
       ["cabinet"] = new() { MovingParts = [new ThmMovingPart { Asset = "cabinet.door" }, new ThmMovingPart { Asset = "drawer" }] },
-      ["cabinet.door"] = new(), ["drawer"] = new(),
+      ["cabinet.door"] = new(), ["drawer"] = new(), ["cabinet.back"] = new() { VersionOf = "cabinet" },
     };
 
     // Act: Start with the window, twice, a key the table lacks, and the cabinet.

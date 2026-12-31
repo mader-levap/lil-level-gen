@@ -276,6 +276,34 @@ public sealed class HomeCatalogTests
   }
 
   [Theory]
+  [InlineData("home.bath.shower.screen", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
+  [InlineData("home.bath.shower.curtain", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
+  [InlineData("home.bath.tub", "back", "back.left", "back.left.right", "back.right")]
+  [InlineData("home.bath.toilet.highcistern", "back")]
+  public void VersionsForWalls_AreNamedAfterTheirWalls(string key, params string[] expected)
+  {
+    // Act: All versions of an asset.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var versions = assets.Where(asset => asset.Value.VersionOf == key).ToList();
+
+    // Assert: One for each combination of walls that matters, with a model of its own. The rest is checked in every catalog.
+    Assert.Equal(expected.Select(name => $"{key}.{name}"), versions.Select(version => version.Key).Order(StringComparer.Ordinal));
+    foreach (var (version, asset) in versions)
+    {
+      (EnThmSides Side, string Name)[] sides = [(EnThmSides.YMinus, ".back"), (EnThmSides.XMinus, ".left"), (EnThmSides.XPlus, ".right")];
+      Assert.Equal(key + string.Concat(sides.Where(side => (asset.NeedsWalls & side.Side) != 0).Select(side => side.Name)), version);
+      Assert.Equal(0, (int)(asset.NeedsWalls & EnThmSides.YPlus));
+    }
+    Assert.Equal(versions.Count + 1, versions.Select(version => version.Value.Model).Append(assets[key].Model).Distinct().Count());
+  }
+
+  [Fact]
+  public void VersionsForWalls_AreThoseOfShowersTubAndToilet() =>
+    // Act/Assert: No other asset has any, or the test above lacks it.
+    Assert.Equal(["home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.toilet.highcistern", "home.bath.tub"],
+      HomeCatalog.Shared.Assets.Assets.Values.Select(asset => asset.VersionOf).OfType<string>().Distinct().Order(StringComparer.Ordinal));
+
+  [Theory]
   [InlineData("modern", "home.bath.toilet.enclosed")]
   [InlineData("old", "home.bath.toilet", "home.bath.toilet.highcistern")]
   [InlineData("soviet", "home.bath.toilet", "home.bath.toilet.highcistern")]

@@ -159,6 +159,8 @@ internal static partial class TestCatalogs
     {
       Asset = "part.other", Position = new Vector3(0.1f, 0.2f, 0.3f), Slide = new Vector3(0.4f, -0.5f, 0.6f), Axis = EnDimension.X, OpenAngle = -45f,
     }),
+    NeedsWalls = EnThmSides.XPlus | EnThmSides.YMinus,
+    VersionOf = "test.base",
     Fits = new ThmFits
     {
       BoundaryTypes = List("wall.a"),

@@ -495,6 +495,11 @@ public enum EnIssueCode : ushort
   MapFaceDominantWithoutTheme,
   /// <summary>The faces of one opening name different dominant sides (a warning).</summary>
   MapOpeningDominantMixed,
+  /// <summary>
+  /// An entity's asset is a version for walls (<see cref="Theme.Assets.ThmAsset.NeedsWalls"/>), but the entity doesn't touch a wall at each side that needs one (a
+  /// warning).
+  /// </summary>
+  MapEntityWallMissing,
 
   #endregion
 
@@ -580,6 +585,11 @@ public enum EnIssueCode : ushort
   CatalogMetaInvalid,
   /// <summary>A moving part of an entity neither slides nor turns, does so by an impossible amount, or sticks out of the entity while closed.</summary>
   CatalogMovingPartInvalid,
+  /// <summary>
+  /// A version of an entity for walls names no wall or no base, a base that is a version itself, or the same walls as another version, or it differs from its
+  /// base in the space it takes or in its tags.
+  /// </summary>
+  CatalogWallVersionInvalid,
 
   #endregion
 

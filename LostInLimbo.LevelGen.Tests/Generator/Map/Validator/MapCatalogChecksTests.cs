@@ -349,6 +349,33 @@ public sealed class MapCatalogChecksTests
       else AssertError(EnIssueCode.MapEntityVariantUnknown, $"Entity 1 has Variant 3, but \"{DebugKeys.Chair}\" has 2 besides its base look 0.", Choose, Looks);
     }
 
+    [Theory]
+    [InlineData(EnThmSides.None, null)]
+    [InlineData(EnThmSides.YMinus, null)]
+    [InlineData(EnThmSides.YPlus, EnThmSides.YPlus)]
+    [InlineData(EnThmSides.YMinus | EnThmSides.XMinus, EnThmSides.XMinus)]
+    public void VersionWithoutAWallItNeeds_IsAWarning(EnThmSides needed, EnThmSides? missing)
+    {
+      // Arrange: The catalog says that the chair needs walls; a second chair, with its back to the wall of the house, beside the openings.
+      void Needs(Catalog catalog) => catalog.Change(DebugKeys.Chair, asset => asset with { NeedsWalls = needed });
+      var back = DebugThemeCatalogShared.Assets.Assets[DebugKeys.Chair].Box!.Min.Y;
+      static string Message(int id, EnThmSides needed, EnThmSides missing) =>
+        $"Entity {id} \"{DebugKeys.Chair}\" needs a wall at its side {needed}, but touches none at {missing}.";
+      void MoveToWall(ThemePlan plan)
+      {
+        // Realized anew, so the piece moves along.
+        (plan.Map.Entities[Chair - 1].Position, plan.Map.Entities[Chair - 1].Anchor) = (new Vector3(-4.5f, -back, 0f), new LilPoint(-5, 0, 0));
+        plan.Realize();
+      }
+
+      // Act/Assert: Each wall it needs has to be there; the message names those that aren't.
+      if (missing is { } side) AssertWarning(EnIssueCode.MapEntityWallMissing, Message(Chair, needed, side), MoveToWall, Needs);
+      else AssertIssues(MoveToWall, Needs);
+
+      // Act/Assert: In the middle of the room there is none.
+      if (needed != EnThmSides.None) AssertWarning(EnIssueCode.MapEntityWallMissing, Message(Chair, needed, needed), _ => { }, Needs);
+    }
+
     [Fact]
     public void PieceOfAnUnknownAsset_IsAnError_AndAStandInAWarning()
     {

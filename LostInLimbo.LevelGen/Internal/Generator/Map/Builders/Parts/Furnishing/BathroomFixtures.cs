@@ -161,7 +161,7 @@ internal static class BathroomFixtures
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     var role = isShelf ? WallShelf : Cabinet;
     if (planner.Find(role) is not [var (first, _), ..]) return;
-    var same = planner.Candidates([role]).Where(candidate => candidate.Key == planner.KeyOf(first)).ToList();
+    var same = planner.Candidates([role]).Where(candidate => candidate.Key == planner.ModelOf(first)).ToList();
     planner.HangAtFirst(same, planner.ShuffledWallSpots(), isShelf ? ShelfHeight : EyeHeight);
   }
 

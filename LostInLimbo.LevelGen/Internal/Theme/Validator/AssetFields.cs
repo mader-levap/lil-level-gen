@@ -32,6 +32,8 @@ internal static class AssetFields
     new("Mount", asset => asset.Mount != EnThmMount.None, Entity),
     new("Clearance", asset => asset.Clearance.Count > 0, Entity),
     new("MovingParts", asset => asset.MovingParts.Count > 0, Entity),
+    new("NeedsWalls", asset => asset.NeedsWalls != EnThmSides.None, Entity),
+    new("VersionOf", asset => asset.VersionOf != null, Entity),
     new("Fits", asset => asset.Fits != null, Panel, HalfPanel, Opening, Feature, Dressing),
     new("Relief", asset => asset.Relief != 0f, HalfPanel),
     new("Clear", asset => asset.Clear != null, Opening),

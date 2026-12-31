@@ -260,13 +260,22 @@ internal sealed class PlacementPlanner
     return id;
   }
 
-  /// <summary>Put an item somewhere and bind what it keeps clear to it. Its asset names the type.</summary>
+  /// <summary>
+  /// Put an item somewhere and bind what it keeps clear to it. Its asset names the type; where that has versions for walls, the one for the walls it touches
+  /// there does.
+  /// </summary>
   /// <param name="key">Key of the asset.</param>
   /// <param name="spec">Where it goes; type and space are set here.</param>
   /// <returns>Id of the entity; null when the map refuses it, or when something could no longer be reached.</returns>
   public int? Add(string key, LilEntitySpec spec)
   {
     spec = spec with { SpaceId = SpaceId, Type = CatalogEntries.AddEntityType(Editor, _context.Catalog, key) };
+    if (_context.Themes.Versions.HasVersions(key))
+    {
+      // All versions take the same space, so the place found for one suits every other.
+      key = _context.Themes.Versions.For(key, WallContact.SidesOf(_context.Map, EntityOf(spec)));
+      spec = spec with { Type = CatalogEntries.AddEntityType(Editor, _context.Catalog, key) };
+    }
     if (Reserve(key, spec) is not { } reservations || !KeepsAccess(spec)) return null;
 
     var id = Editor.AddEntity(spec);
@@ -363,31 +372,6 @@ internal sealed class PlacementPlanner
     return false;
   }
 
-  /// <summary>Whether a wall stands right at one side of a box, touching it, all along and all the way up, and without an opening there.</summary>
-  /// <param name="wall">The side of the box.</param>
-  /// <param name="min">Lowest corner of the box as it is drawn (<see cref="DrawnFit"/>), meters.</param>
-  /// <param name="max">Its highest corner.</param>
-  /// <returns>True when it does.</returns>
-  public bool IsWallAt(EnMount wall, Vector3 min, Vector3 max)
-  {
-    const float epsilon = MapTolerances.PositionEpsilon;
-    var (axis, along) = (DrawnFit.MountAxis(wall), WallFrame.Along(wall));
-    // The plane of the wall lies as far beyond the box as half the wall is thick, so the box ends in the cell before it.
-    var edge = DrawnFit.Get(DrawnFit.IsPositive(wall) ? max : min, axis);
-    var layer = DrawnFit.IsPositive(wall) ? (int)MathF.Ceiling(edge - epsilon) - 1 : (int)MathF.Floor(edge + epsilon);
-    var corner = axis == EnDimension.X ? new LilPoint(layer, 0, 0) : new LilPoint(0, layer, 0);
-    var gap = MathF.Abs(WallFrame.Plane(corner, wall) - edge);
-    for (var z = (int)MathF.Floor(min.Z + epsilon); z < max.Z - epsilon; z++)
-      for (var u = (int)MathF.Floor(DrawnFit.Get(min, along) + epsilon); u < DrawnFit.Get(max, along) - epsilon; u++)
-      {
-        var cell = corner.Move(along, u).Move(EnDimension.Z, z);
-        if (!IsWallBehind(cell, wall, min, max)) return false;
-        var thickness = _context.Map.BoundaryTypes[Space.GetFace(FaceAddressing.FaceOf(cell, wall).Face).BoundaryType].Thickness;
-        if (MathF.Abs(thickness / 2 - gap) > epsilon) return false;
-      }
-    return true;
-  }
-
   /// <summary>Whether something hung on a wall has wall behind all of it, outside every opening.</summary>
   /// <param name="floorCell">A floor cell at the wall.</param>
   /// <param name="wall">Side of the room the wall is on.</param>
@@ -409,17 +393,8 @@ internal sealed class PlacementPlanner
   }
 
   /// <summary>Whether a cell of the area has a wall at a side, and a box in front of it is beside the wall's opening if there is one.</summary>
-  private bool IsWallBehind(LilPoint cell, EnMount wall, Vector3 min, Vector3 max)
-  {
-    const float epsilon = MapTolerances.PositionEpsilon;
-    if (!Brief.Cells.Contains(cell) || !MapRules.HasSupport(_context.Map, Space, cell, wall)) return false;
-    var (face, side) = FaceAddressing.FaceOf(cell, wall);
-    var opening = Space.GetFace(face).Opening;
-    if (opening == 0 || OpeningOutline.InFace(_context.Map, face, opening, side) is not { } taken) return true;
-    var along = WallFrame.Along(wall);
-    return DrawnFit.Get(max, along) <= taken.MinU + epsilon || DrawnFit.Get(min, along) >= taken.MaxU - epsilon
-      || max.Z <= taken.MinV + epsilon || min.Z >= taken.MaxV - epsilon;
-  }
+  private bool IsWallBehind(LilPoint cell, EnMount wall, Vector3 min, Vector3 max) =>
+    Brief.Cells.Contains(cell) && WallContact.IsWallBehind(_context.Map, Space, cell, wall, min, max);
 
   /// <summary>The entity spec of an item at a place; its type is added to the map.</summary>
   private LilEntitySpec SpecOf(LayoutPlace place) => new()
@@ -460,9 +435,15 @@ internal sealed class PlacementPlanner
   }
 
   /// <summary>The cells an entity to be added covers.</summary>
-  private IReadOnlyList<LilPoint> CellsOf(LilEntitySpec spec) => EntityFootprint.Cells(
-    new LilEntity { Position = spec.Position, Rotation = spec.Rotation, Anchor = spec.Anchor, Mount = spec.Mount }, _context.Map.EntityTypes[spec.Type])
-    .Cells().ToArray();
+  private IReadOnlyList<LilPoint> CellsOf(LilEntitySpec spec) =>
+    EntityFootprint.Cells(EntityOf(spec), _context.Map.EntityTypes[spec.Type]).Cells().ToArray();
+
+  /// <summary>An entity as it would be in the map, to ask about its place.</summary>
+  private static LilEntity EntityOf(LilEntitySpec spec) => new()
+  {
+    Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Rotation = spec.Rotation, Anchor = spec.Anchor, Mount = spec.Mount,
+    Support = spec.Support,
+  };
 
   #endregion
 
@@ -488,6 +469,11 @@ internal sealed class PlacementPlanner
   /// <param name="entity">The entity.</param>
   /// <returns>The key.</returns>
   public string KeyOf(LilEntity entity) => _context.Map.Strings[TypeOf(entity).Key];
+
+  /// <summary>Key of the asset to place for another entity like one: as <see cref="KeyOf"/>, but without the version for the walls around that one.</summary>
+  /// <param name="entity">The entity.</param>
+  /// <returns>The key.</returns>
+  public string ModelOf(LilEntity entity) => _context.Themes.Versions.BaseOf(KeyOf(entity));
 
   /// <summary>The wall behind an item that stands or hangs at one.</summary>
   /// <param name="entity">The item; its front is its local +Y.</param>

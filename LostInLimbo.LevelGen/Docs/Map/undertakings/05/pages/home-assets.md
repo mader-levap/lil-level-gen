@@ -337,14 +337,16 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 |---|---|---|---|
 | `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern`; keeps the space of a sitting person clear *(2026-12-27)* |
 | `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old`, `t.cistern` |
+| `home.bath.toilet.highcistern.back` | 0.4 × 0.7 × 1.9 | C | the version with a wall behind it, on which the cistern hangs; the other one has a post for it *(2026-12-31, user)* |
 | `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.0 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, with a ledge on top; space for a person as above *(2026-12-27)* |
 | `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall); keeps 0.4 m in front clear for a person, 1 to 1.8 m high, as all sinks *(2026-12-27)* |
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
 | `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | 0.35 m above kept clear; needs 2 cells of length; its rim is too narrow for a surface |
+| `home.bath.tub.back`, `.back.left`, `.back.right`, `.back.left.right` | 0.75 × 1.7 × 0.55 | C | the versions with a wall behind the tub and at its ends (left is -X, where the tap is), without an apron there; the one without walls has one on all four sides *(2026-12-31, user)* |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | `old`, `t.tub.freestanding`; cast iron on four feet, without an apron; space above as for the other tub; for homes *(2026-12-30, user)* and later the mansion (P10.1) |
 | `home.bath.shower.tray` + `.screen` / `.curtain` | 0.8 × 0.8 | C | `ShowerSet`; `.screen` has glass on all sides and the rail of `.curtain` goes all around, so both fit anywhere *(2026-12-30, user)* |
-| `home.bath.shower.screen.back`, `.left`, `.right` and their combinations, the same of `.curtain` | 0.8 × 0.8 | C | the versions for a tray with walls there (left is -X), open at those sides; `ShowerSet` draws a screen or a curtain and then takes the version for the walls that the tray really touches *(2026-12-30, user)*. Tags: `t.shower.enclosure.screen` or `.curtain` for the kind, also on the version without walls, and `t.shower.wall.back` and so on |
+| `home.bath.shower.screen.back`, `.left`, `.right` and their combinations, the same of `.curtain` | 0.8 × 0.8 | C | the versions for a tray with walls there (left is -X), open at those sides; `ShowerSet` draws a screen or a curtain, and it gets the version for the walls that it really touches *(2026-12-30, user)*. `versionOf` and `needsWalls` say so *(2026-12-31; before, tags did)* |
 | `home.bath.shower.cabin` | 0.9 × 0.9 × 2.0 | C | modern; closed all around, so it fits anywhere |
 | `home.bath.washingmachine` | 0.6 × 0.6 × 0.85 | C, S | in the room with `m.washing` |
 | `home.bath.towelrail` | 0.5 × 0.1 × 0.8 | M: Wall, Surface | doubles as a radiator |

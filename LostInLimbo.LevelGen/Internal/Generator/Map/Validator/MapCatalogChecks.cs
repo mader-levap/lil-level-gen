@@ -182,7 +182,7 @@ internal sealed partial class MapCatalogChecks
 
   /// <summary>
   /// Every type that entities use, reservations aside, is an entity asset with the same box, map collision box and occupancy, and every entity has a look its
-  /// asset has. A type is reported once, with its first entity.
+  /// asset has and the walls it needs. A type is reported once, with its first entity.
   /// </summary>
   private void CheckEntities()
   {
@@ -198,6 +198,9 @@ internal sealed partial class MapCatalogChecks
         _issues.Error(EnIssueCode.MapEntityVariantUnknown,
           Invariant($"Entity {entity.Id} has Variant {variant}, but \"{key}\" has {asset.Variants.Count} besides its base look 0."),
           LilIssueSubject.Entity(entity.Id));
+      if (asset is { NeedsWalls: not EnThmSides.None } && (asset.NeedsWalls & ~WallContact.SidesOf(_map, entity)) is var missing and not EnThmSides.None)
+        _issues.Warn(EnIssueCode.MapEntityWallMissing,
+          Invariant($"Entity {entity.Id} \"{key}\" needs a wall at its side {asset.NeedsWalls}, but touches none at {missing}."), LilIssueSubject.Entity(entity.Id));
     }
   }
 

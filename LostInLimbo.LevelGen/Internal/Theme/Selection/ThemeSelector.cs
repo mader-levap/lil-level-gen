@@ -19,7 +19,7 @@ namespace LostInLimbo.LevelGen.Internal.Theme.Selection;
 /// <para>
 /// Candidates are what the theme's includes, and those degeneration adds, admit at the path and degeneration, less what the
 /// knob values and the query rule out and what doesn't fit. An asset that only stands in for another (a part of a joined row, a
-/// mirrored twin) is never one; of two twins naming each other, the first key is.
+/// mirrored twin, a version for walls) is never one; of two twins naming each other, the first key is.
 /// </para>
 /// <para>Weights are explained at <see cref="SelectionWeights"/>.</para>
 /// </remarks>
@@ -52,10 +52,14 @@ internal sealed class ThemeSelector
     _foundNothing = foundNothing;
     _resolver = resolver ?? throw new ArgumentNullException(nameof(resolver));
     _standIns = FindStandIns(resolver.Catalog.Assets.Assets);
+    Versions = new WallVersions(resolver.Catalog.Assets.Assets);
   }
 
   /// <summary>Resolves theme paths with the same knob values.</summary>
   public ThemeResolver Resolver => _resolver;
+
+  /// <summary>The versions of the catalog's entities for the walls around them.</summary>
+  public WallVersions Versions { get; }
 
   #region Assets
 
@@ -126,7 +130,7 @@ internal sealed class ThemeSelector
     if (isSet && query.Kind != kind) throw new ArgumentException($"{name} is for {kind} assets, but the query asks for {query.Kind}.", nameof(query));
   }
 
-  /// <summary>Find the assets that only stand in for another: its parts and its mirrored twin.</summary>
+  /// <summary>Find the assets that only stand in for another: its parts, its mirrored twin and its versions for walls.</summary>
   private static HashSet<string> FindStandIns(IReadOnlyDictionary<string, ThmAsset> assets)
   {
     var standIns = new HashSet<string>();
@@ -135,6 +139,7 @@ internal sealed class ThemeSelector
       if (asset.Parts is { } parts)
         foreach (var part in new[] { parts.Left, parts.Middle, parts.Right })
           if (part != key) standIns.Add(part);
+      if (asset.VersionOf is not null) standIns.Add(key);
       if (asset.Mirror is not { } mirror || mirror == key) continue;
       // Of two twins naming each other the first stays, or neither would ever be offered.
       var isFirstOfPair = CatalogKeys.Comparer.Compare(mirror, key) < 0 && assets.TryGetValue(mirror, out var twin) && twin.Mirror == key;

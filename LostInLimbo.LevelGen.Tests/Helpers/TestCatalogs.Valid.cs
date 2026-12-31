@@ -122,6 +122,8 @@ internal static partial class TestCatalogs
         Clearance = [new ThmClearance { Box = new(new Vector3(-0.8f, 0.8f, 0.1f), new Vector3(0.8f, 1.5f, 1.8f)) }],
       },
       ["sofa.old"] = Box("t.seat", "c.old"),
+      ["sofa.old.back"] = Box("t.seat", "c.old") with { VersionOf = "sofa.old", NeedsWalls = EnThmSides.YMinus },
+      ["sofa.old.corner"] = Box("t.seat", "c.old") with { VersionOf = "sofa.old", NeedsWalls = EnThmSides.YMinus | EnThmSides.XMinus },
       ["shelf"] = Box("t.storage") with
       {
         InnerBox = new(new Vector3(-0.4f, 0f, 0f), new Vector3(0.4f, 0.4f, 1f)),

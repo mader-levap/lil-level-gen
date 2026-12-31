@@ -333,6 +333,22 @@ public sealed class ThemeSelectorTests
   }
 
   [Fact]
+  public void Candidates_NeverHoldVersionsForWalls()
+  {
+    // Arrange: A tub with a version, both included by tag, and the version by its key as well.
+    var scene = new Scene
+    {
+      Assets = new() { ["tub"] = Item("t.tub"), ["tub.back"] = Item("t.tub") with { VersionOf = "tub", NeedsWalls = EnThmSides.YMinus } },
+      Home = Home(new ThmInclude { Tags = ["t.tub"] }, new ThmInclude { Keys = ["tub.back"] }),
+    };
+
+    // Act/Assert: Only the tub itself, as likely as without its version. The selector knows the version.
+    var selector = scene.Selector();
+    Assert.Equal("tub:100", Text(selector.Candidates(Query() with { Require = ["t.tub"] })));
+    Assert.Equal("tub.back", selector.Versions.For("tub", EnThmSides.YMinus));
+  }
+
+  [Fact]
   public void Candidates_WithoutAKnownTheme_AreEmpty()
   {
     // Act/Assert: Free void, and a theme the catalog lacks.

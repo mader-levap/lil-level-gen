@@ -12,7 +12,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
 /// Showers: a cabin in one piece, or a tray with a screen or a curtain standing on it. One set per area, which draws its enclosure once;
-/// each tray then gets the version of it for the walls it touches. Deterministic for the same map and random sequence.
+/// the planner then gives each tray the version of it for the walls it touches. Deterministic for the same map and random sequence.
 /// </summary>
 internal sealed class ShowerSet
 {
@@ -24,21 +24,6 @@ internal sealed class ShowerSet
 
   /// <summary>Role of what goes around a tray.</summary>
   public const string Enclosure = "t.shower.enclosure";
-
-  /// <summary>
-  /// Beginning of the tag that says which kind of enclosure one is, such as a screen: all versions of it have the same.
-  /// </summary>
-  public const string KindPrefix = Enclosure + ".";
-
-  /// <summary>
-  /// Beginning of the tags of a version that is open toward walls, and needs them there: back, left (-X) and right (+X). A version without such a tag
-  /// is closed all around and fits anywhere.
-  /// </summary>
-  public const string WallPrefix = "t.shower.wall.";
-
-  /// <summary>The sides of an enclosure that may be open, as in its tags, and where they are in its frame. The front never is.</summary>
-  private static readonly (string Tag, Vector3 Toward)[] Sides =
-    [(WallPrefix + "back", -Vector3.UnitY), (WallPrefix + "left", -Vector3.UnitX), (WallPrefix + "right", Vector3.UnitX)];
 
   /// <summary>The planner of the area.</summary>
   private readonly PlacementPlanner _planner;
@@ -107,46 +92,13 @@ internal sealed class ShowerSet
   {
     var id = _planner.Add(place);
     if (id is null || EnclosureFor(place.Item.Key) is not { } enclosure) return id;
-    var spec = new LilEntitySpec
+    _planner.Add(enclosure.Key, new LilEntitySpec
     {
       Kind = EnEntityKind.Prop, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None, Support = id.Value,
       Position = place.Position + new Vector3(0, 0, place.Item.Box.Max.Z),
-    };
-    var version = VersionFor(enclosure, WallsAt(id.Value, place.Wall, spec.Position, enclosure.Entry));
-    if (_planner.Add(version, spec) is null && version != enclosure.Key) _planner.Add(enclosure.Key, spec);
+    });
     return id;
   }
-
-  /// <summary>Tags of the sides at which an enclosure on a tray touches a wall.</summary>
-  /// <param name="tray">Id of the tray.</param>
-  /// <param name="wall">Side of the room it has its back to; there may be no wall.</param>
-  /// <param name="position">Position of the enclosure.</param>
-  /// <param name="enclosure">The enclosure.</param>
-  private IReadOnlyList<string> WallsAt(int tray, EnMount wall, Vector3 position, ThmAsset enclosure)
-  {
-    var map = _planner.Context.Map;
-    // What stands on something is drawn with the shift of that.
-    var pivot = position + DrawnFit.Of(map, map.Entities[tray - 1]).Shift;
-    var (a, b) = (pivot + WallFrame.Turn(wall, enclosure.Box!.Min), pivot + WallFrame.Turn(wall, enclosure.Box.Max));
-    var (min, max) = (Vector3.Min(a, b), Vector3.Max(a, b));
-    return Sides.Where(side => _planner.IsWallAt(MountToward(WallFrame.Turn(wall, side.Toward)), min, max)).Select(side => side.Tag).ToList();
-  }
-
-  /// <summary>The wall side in a direction along an axis.</summary>
-  private static EnMount MountToward(Vector3 direction) => WallFrame.Walls.Single(wall => Vector3.Dot(DrawnFit.Outward(wall), direction) > 0.5f);
-
-  /// <summary>Key of the version of an enclosure that is open exactly at some sides; that of the enclosure itself when the theme has none.</summary>
-  private string VersionFor(ThmCandidate<ThmAsset> enclosure, IReadOnlyList<string> walls)
-  {
-    if (walls.Count == 0 || enclosure.Entry.Tags.FirstOrDefault(tag => tag.StartsWith(KindPrefix, StringComparison.Ordinal)) is not { } kind)
-      return enclosure.Key;
-    var versions = _planner.Candidates([kind]).Where(other => other.Entry.Box == enclosure.Entry.Box
-      && other.Entry.Tags.Where(IsWallTag).ToHashSet().SetEquals(walls)).ToList();
-    return versions.Count > 0 ? versions[0].Key : enclosure.Key;
-  }
-
-  /// <summary>Whether a tag says that an enclosure needs a wall.</summary>
-  private static bool IsWallTag(string tag) => tag.StartsWith(WallPrefix, StringComparison.Ordinal);
 
   /// <summary>The enclosure of a tray; null for anything else, and when the theme has none of its size.</summary>
   private ThmCandidate<ThmAsset>? EnclosureFor(string key)
@@ -155,9 +107,7 @@ internal sealed class ShowerSet
     var asset = _planner.Context.Catalog.Assets.Assets[key];
     ThmCandidate<ThmAsset>? drawn = null;
     if (asset.Tags.Contains(Tray))
-      // Only of the versions that fit anywhere: which walls there are isn't known before the tray has its place.
-      drawn = _planner.FirstDrawn(_planner.Candidates([Enclosure], LargestEnclosure(asset)).Where(enclosure => !enclosure.Entry.Tags.Any(IsWallTag)).ToList())
-        is [var first, ..] ? first : null;
+      drawn = _planner.FirstDrawn(_planner.Candidates([Enclosure], LargestEnclosure(asset))) is [var first, ..] ? first : null;
     _enclosures.Add(key, drawn);
     return drawn;
   }

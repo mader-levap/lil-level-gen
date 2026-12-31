@@ -128,6 +128,19 @@ public sealed record ThmAsset
   /// </summary>
   public IReadOnlyList<ThmMovingPart> MovingParts { get; init; } = [];
 
+  /// <summary>
+  /// The sides at which this version of <see cref="VersionOf"/> needs a wall, e.g. because it is open there or something hangs on the wall. It has to touch
+  /// the wall all along. None for an asset that is no version. <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public EnThmSides NeedsWalls { get; init; }
+
+  /// <summary>
+  /// Key of the entity asset this one takes the place of where the walls of <see cref="NeedsWalls"/> are: its base, which needs no walls and fits
+  /// anywhere. A version is never chosen on its own; it takes the same space as its base and has the same tags. Null for an asset that is no version.
+  /// <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public string? VersionOf { get; init; }
+
   #endregion
 
   #region Panels, openings, features and dressing

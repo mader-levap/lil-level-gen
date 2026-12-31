@@ -34,7 +34,7 @@ internal static class DefaultKeys
 
   /// <summary>
   /// Keys of the assets realized for some assets: those themselves, then their joined parts, mirrored twins, thresholds, components and
-  /// moving parts, and theirs in turn.
+  /// moving parts, and theirs in turn. Not the versions for walls: an entity that gets one is of that type from the start.
   /// </summary>
   /// <param name="assets">Assets by key.</param>
   /// <param name="keys">Keys to start from; one the table lacks stays in the result and names nothing.</param>

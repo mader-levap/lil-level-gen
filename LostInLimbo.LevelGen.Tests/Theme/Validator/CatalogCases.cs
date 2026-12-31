@@ -252,6 +252,28 @@ internal static class CatalogCases
     new("moving part that stretches", CatalogAssetStretchInvalid, "assets/shelf.drawer", parts => parts.Asset("shelf.drawer", asset => asset with { Stretch = EnThmAxes.X })),
     new("moving part with another number of looks", CatalogVariantCountDiffers, "assets/shelf",
       parts => parts.Asset("shelf.drawer", asset => asset with { Variants = [new ThmVariant()] }), Warning),
+    new("version for no wall", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { NeedsWalls = EnThmSides.None })),
+    new("version of nothing", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { VersionOf = null })),
+    new("version for an unknown side", CatalogEnumUndefined, "assets/sofa.old.back", parts => Version(parts, asset => asset with { NeedsWalls = (EnThmSides)16 })),
+    new("version of an unknown asset", CatalogReferenceMissing, "assets/sofa.old.back", parts => Version(parts, asset => asset with { VersionOf = "sofa.gone" })),
+    new("version of a panel", CatalogAssetKindWrong, "assets/sofa.old.back", parts => Version(parts, asset => asset with { VersionOf = "panel" })),
+    new("version of a version", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { VersionOf = "sofa.old.corner" })),
+    new("two versions for the same walls", CatalogWallVersionInvalid, "assets/sofa.old.corner",
+      parts => Version(parts, asset => asset with { NeedsWalls = EnThmSides.XMinus | EnThmSides.YMinus })),
+    new("version with another tag", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { Tags = ["t.seat"] })),
+    new("version with another box", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { Box = asset.Box! with { Max = new Vector3(0.5f, 0.4f, 1.1f) } })),
+    new("version with another inner box", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { InnerBox = asset.Box! with { Max = new Vector3(0.4f, 0.4f, 1f) } })),
+    new("version with other map collisions", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { MapCollisions = [new(asset.Box!.Min, asset.Box.Max)] })),
+    new("version with another occupancy", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { Occupancy = EnOccupancy.Body | EnOccupancy.Surface })),
+    new("version that rests on other faces", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { RestFaces = EnRestFaces.Bottom })),
+    new("version with another mount", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { Mount = EnThmMount.Floor })),
+    new("version that keeps something clear", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { Clearance = [new ThmClearance { Box = new(new Vector3(-0.5f, 0.4f, 0f), new Vector3(0.5f, 1f, 1f)) }] })),
     new("negative frame", CatalogAssetSizeInvalid, "assets/window", parts => parts.Asset("window", asset => asset with { Frame = new LilInset(0f, 0f, -0.1f, 0f) })),
     new("negative frame at U min", CatalogAssetSizeInvalid, "assets/window",
       parts => parts.Asset("window", asset => asset with { Frame = new LilInset(-0.1f, 0.05f, 0.05f, 0.05f) })),
@@ -619,6 +641,9 @@ internal static class CatalogCases
   /// <summary>Change the first moving part of the shelf, its drawer.</summary>
   private static void MovingPart(Valid parts, Func<ThmMovingPart, ThmMovingPart> change) =>
     parts.Asset("shelf", asset => asset with { MovingParts = [change(asset.MovingParts[0]), .. asset.MovingParts.Skip(1)] });
+
+  /// <summary>Change the version of the old sofa for a wall behind it.</summary>
+  private static void Version(Valid parts, Func<ThmAsset, ThmAsset> change) => parts.Asset("sofa.old.back", change);
 
   /// <summary>Change one component of the secret door, the only door without a twin.</summary>
   private static void Component(Valid parts, int index, Func<ThmOpeningComponent, ThmOpeningComponent> change) => parts.Asset("door.secret", asset =>

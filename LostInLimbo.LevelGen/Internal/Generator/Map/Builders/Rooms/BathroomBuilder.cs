@@ -107,6 +107,6 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <summary>Place a second piece of furniture of a role, the same model as the first, if there is a first and it fits.</summary>
   private static void PlaceAnother(PlacementPlanner planner, string role)
   {
-    if (planner.Find(role) is [var (first, asset), ..]) planner.PlaceAtWall([LayoutItem.Of(planner.KeyOf(first), asset)]);
+    if (planner.Find(role) is [var (first, asset), ..]) planner.PlaceAtWall([LayoutItem.Of(planner.ModelOf(first), asset)]);
   }
 }
