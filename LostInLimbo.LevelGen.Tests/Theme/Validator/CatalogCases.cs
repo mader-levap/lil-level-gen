@@ -67,6 +67,27 @@ internal static class CatalogCases
       asset => asset with { Fits = new ThmFits { FeatureKinds = [EnFeatureKind.Ladder, (EnFeatureKind)99] } })),
     new("variant weight 0", CatalogWeightInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Weight = 0f }] })),
 
+    new("material with an unknown color set", CatalogReferenceMissing, "materials/wood", parts => Color(parts, "wood", "gone")),
+    new("material whose color lacks the #", CatalogReferenceMissing, "materials/wood", parts => Color(parts, "wood", "A0B0C0")),
+    new("material with an empty color", CatalogReferenceMissing, "materials/wood", parts => Color(parts, "wood", "")),
+    new("color set key with a space", CatalogKeyInvalid, "colorSets/my set", parts =>
+    {
+      parts.ColorSets["my set"] = parts.ColorSets["towels"];
+      parts.Materials["linen"] = new ThmMaterial();
+      Color(parts, "linen", "my set");
+    }),
+    new("color set without colors", CatalogColorSetInvalid, "colorSets/towels", parts => parts.ColorSets["towels"] = []),
+    new("color set with a name of a color", CatalogColorSetInvalid, "colorSets/towels", parts => Colors(parts, "blue")),
+    new("color set with a short color", CatalogColorSetInvalid, "colorSets/towels", parts => Colors(parts, "#abc")),
+    new("color set with a transparent color", CatalogColorSetInvalid, "colorSets/towels", parts => Colors(parts, "#A0B0C080")),
+    new("color set with a color that is no number", CatalogColorSetInvalid, "colorSets/towels", parts => Colors(parts, "#A0B0CX")),
+    new("color weight 0", CatalogWeightInvalid, "colorSets/towels", parts => Colors(parts, "#A0B0C0", 0f)),
+    new("negative color weight", CatalogWeightInvalid, "colorSets/towels", parts => Colors(parts, "#A0B0C0", -1f)),
+    new("color weight that is no number", CatalogWeightInvalid, "colorSets/towels", parts => Colors(parts, "#A0B0C0", float.NaN)),
+    new("color set that nothing uses", CatalogColorSetUnused, "colorSets/new", parts => parts.ColorSets["new"] = parts.ColorSets["towels"], Warning),
+    new("panel with a color set", CatalogColorSetInvalid, "assets/panel",
+      parts => parts.Asset("panel", asset => asset with { MaterialSlots = [.. asset.MaterialSlots, new ThmMaterialSlot { Slot = "trim", Material = "terry" }] })),
+
     new("undefined boundary kind", CatalogEnumUndefined, "boundaryTypes/new",
       parts => parts.BoundaryTypes["new"] = parts.BoundaryTypes["wall.inner"] with { Kind = (EnBoundaryKind)99 }),
     new("undefined boundary flag", CatalogEnumUndefined, "boundaryTypes/new",
@@ -187,6 +208,12 @@ internal static class CatalogCases
       parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", Material = "gold" }] })),
     new("entity reading the piece", CatalogMaterialSlotInvalid, "assets/vase",
       parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", From = EnThmMaterialSource.Piece }] })),
+    new("wall slot without a material", CatalogMaterialSlotInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", From = EnThmMaterialSource.Wall }] })),
+    new("wall slot with an unknown material", CatalogReferenceMissing, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { MaterialSlots = [new ThmMaterialSlot { Slot = "body", From = EnThmMaterialSource.Wall, Material = "gold" }] })),
+    new("half panel with a wall slot", CatalogMaterialSlotInvalid, "assets/half",
+      parts => parts.Asset("half", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { From = EnThmMaterialSource.Wall, Material = "wood" }] })),
     new("piece slot with a material", CatalogMaterialSlotInvalid, "assets/half",
       parts => parts.Asset("half", asset => asset with { MaterialSlots = [asset.MaterialSlots[0] with { Material = "wood" }] })),
     new("second side of a half panel", CatalogMaterialSlotInvalid, "assets/half",
@@ -252,6 +279,12 @@ internal static class CatalogCases
     new("moving part that stretches", CatalogAssetStretchInvalid, "assets/shelf.drawer", parts => parts.Asset("shelf.drawer", asset => asset with { Stretch = EnThmAxes.X })),
     new("moving part with another number of looks", CatalogVariantCountDiffers, "assets/shelf",
       parts => parts.Asset("shelf.drawer", asset => asset with { Variants = [new ThmVariant()] }), Warning),
+    new("hold outside of its entity", CatalogHoldInvalid, "assets/shelf", parts => Hold(parts, hold => hold with { Position = new Vector3(0.6f, 0.2f, 0.9f) })),
+    new("hold at no place", CatalogHoldInvalid, "assets/shelf", parts => Hold(parts, hold => hold with { Position = new Vector3(0f, float.NaN, 0f) })),
+    new("hold that takes nothing", CatalogHoldInvalid, "assets/shelf", parts => Hold(parts, hold => hold with { Takes = "" })),
+    new("hold that takes an area's tag", CatalogHoldInvalid, "assets/shelf", parts => Hold(parts, hold => hold with { Takes = "s.leaf" })),
+    new("hold for what doesn't exist", CatalogHoldUnused, "assets/shelf", parts => Hold(parts, hold => hold with { Takes = "t.gone" }), Warning),
+    new("held thing without a body", CatalogHoldInvalid, "assets/towel", parts => parts.Asset("towel", asset => asset with { Occupancy = EnOccupancy.Surface })),
     new("version for no wall", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { NeedsWalls = EnThmSides.None })),
     new("version of nothing", CatalogWallVersionInvalid, "assets/sofa.old.back", parts => Version(parts, asset => asset with { VersionOf = null })),
     new("version for an unknown side", CatalogEnumUndefined, "assets/sofa.old.back", parts => Version(parts, asset => asset with { NeedsWalls = (EnThmSides)16 })),
@@ -517,6 +550,8 @@ internal static class CatalogCases
     })),
     new("unknown filler of a knob value", CatalogReferenceMissing, "home/knobs/era/old/defaults",
       parts => parts.Old(value => value with { Defaults = new ThmDefaults { Filler = "gone" } })),
+    new("finish with a color set", CatalogColorSetInvalid, "home/defaults",
+      parts => parts.HomeDefaults = parts.HomeDefaults with { Finishes = Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Roof, "terry") }),
     new("panel as a filler", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Filler = "panel" }),
     new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Wall = "filler" } }),
     new("seamless kind without a namespace", CatalogTagInvalid, "home/defaults",
@@ -638,9 +673,20 @@ internal static class CatalogCases
   /// <summary>Technical facts with the triangle budget of one tag.</summary>
   private static ThmCatalogMeta Budget(string tag, int triangles) => new() { TriangleBudget = new Dictionary<string, int> { [tag] = triangles } };
 
+  /// <summary>Set the parameter <c>color</c> of a material.</summary>
+  private static void Color(Valid parts, string material, string color) =>
+    parts.Materials[material] = parts.Materials[material] with { Params = new Dictionary<string, string> { ["color"] = color } };
+
+  /// <summary>Put a second color into the color set that is used.</summary>
+  private static void Colors(Valid parts, string color, float weight = 1f) =>
+    parts.ColorSets["towels"] = [parts.ColorSets["towels"][0], new ThmColor { Color = color, Weight = weight }];
+
   /// <summary>Change the first moving part of the shelf, its drawer.</summary>
   private static void MovingPart(Valid parts, Func<ThmMovingPart, ThmMovingPart> change) =>
     parts.Asset("shelf", asset => asset with { MovingParts = [change(asset.MovingParts[0]), .. asset.MovingParts.Skip(1)] });
+
+  /// <summary>Change the place at which the shelf holds a towel.</summary>
+  private static void Hold(Valid parts, Func<ThmHold, ThmHold> change) => parts.Asset("shelf", asset => asset with { Holds = [change(asset.Holds[0])] });
 
   /// <summary>Change the version of the old sofa for a wall behind it.</summary>
   private static void Version(Valid parts, Func<ThmAsset, ThmAsset> change) => parts.Asset("sofa.old.back", change);

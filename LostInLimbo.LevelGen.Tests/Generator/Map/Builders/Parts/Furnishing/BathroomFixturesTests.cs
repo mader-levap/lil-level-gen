@@ -135,13 +135,109 @@ public sealed class BathroomFixturesTests
       }, new(3, 3, 3), seed);
 
       // Assert: At most one, within arm's reach of the toilet.
-      var (toilet, holders) = (run.With("t.toilet").Single(), run.With("t.paperholder"));
+      var (toilet, holders) = (run.With("t.toilet").Single(), run.With(BathroomFixtures.PaperHolder));
       Assert.True(holders.Count <= 1, $"Seed {seed}: {holders.Count}.");
       Assert.All(holders, holder => Assert.True(Vector3.Distance(holder.Position, toilet.Position with { Z = 0.75f }) < 1.3f,
         $"Seed {seed}: {holder.Position}, toilet {toilet.Position}."));
       hung += holders.Count;
     }
     Assert.True(hung > Seeds * 3 / 4, $"Only {hung} of {Seeds}.");
+  }
+
+  /// <summary>Tag of the rolls that hang on a holder, used up or not.</summary>
+  private const string HungRoll = "t.paperroll.hung";
+
+  [Theory]
+  [InlineData(0f, 0f)]
+  [InlineData(1f, 0f)]
+  [InlineData(0f, 1f)]
+  [InlineData(0.4f, 0.3f)]
+  [InlineData(null, null)]
+  public void HangPaper_PutsRollsAndTubesOnHolders(float? rollChance, float? tubeChance)
+  {
+    const int rooms = 600;
+    var tuning = rollChance is { } roll && tubeChance is { } tube ? RoomTuning.Default with { PaperOnHolderChance = roll, PaperTubeChance = tube } : RoomTuning.Default;
+    var (all, full, usedUp) = (0, 0, 0);
+    for (var seed = 0; seed < (rollChance is null ? rooms : Seeds); seed++)
+    {
+      // Act: A separate toilet.
+      var run = RoomRun.Of(new ToiletBuilder(tuning), new(1, 2, 3), seed);
+      var (holders, rolls) = (run.With(BathroomFixtures.PaperHolder), run.With(HungRoll));
+      var (used, tubes) = (run.With(BathroomFixtures.UsedRoll), run.With(BathroomFixtures.PaperTube));
+      (all, full, usedUp) = (all + holders.Count, full + used.Count, usedUp + tubes.Count);
+
+      // Assert: What hangs is one of the two, each on a bar of its own, and claims no floor.
+      Assert.Equal(rolls.Count, used.Count + tubes.Count);
+      Assert.Equal(rolls.Count, rolls.Select(roll => roll.Support).Distinct().Count());
+      foreach (var hung in rolls)
+      {
+        var holder = Assert.Single(holders, holder => holder.Id == hung.Support);
+        Assert.Equal(0, hung.Hold);
+        var bar = holder.Position + Vector3.Transform(run.AssetOf(holder)!.Holds.Single().Position, holder.Rotation);
+        Assert.True(Vector3.Distance(bar, hung.Position) < 1e-3f, $"Seed {seed}: {hung.Position}, not {bar}.");
+        Assert.Equal(holder.Rotation, hung.Rotation);
+        Assert.Empty(EntityFootprint.Slots(hung, run.Map.EntityTypes[hung.Type], holder, run.Map.EntityTypes[holder.Type]));
+      }
+    }
+
+    // Assert: None, all, or about as many of each as its chance says; the limits are 5 standard deviations away.
+    Assert.True(all > 0, "No holders.");
+    foreach (var (count, chance) in new[] { (full, tuning.PaperOnHolderChance), (usedUp, tuning.PaperTubeChance) })
+      Assert.InRange(count, all * chance - 5 * MathF.Sqrt(all * chance * (1 - chance)), all * chance + 5 * MathF.Sqrt(all * chance * (1 - chance)));
+  }
+
+  [Theory]
+  [InlineData("modern", true)]
+  [InlineData("old", false)]
+  [InlineData("soviet", false)]
+  public void StandPaper_StandsItOnTheBoxOfAModernToilet(string era, bool isThere)
+  {
+    var stands = 0;
+    foreach (RoomBuilder builder in new RoomBuilder[]
+      { new BathroomBuilder(RoomTuning.Default with { PaperRollChance = 1f }), new ToiletBuilder(RoomTuning.Default with { PaperRollChance = 1f }) })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A furnished room whose tuning always wants a roll.
+        var run = RoomRun.Of(builder, null, seed, era).AssertSound($"{builder.Name}, seed {seed}");
+        var rolls = run.With(BathroomFixtures.PaperRoll);
+        stands += rolls.Count;
+
+        // Assert: At most one, upright on the toilet's surface and nowhere over its edge.
+        Assert.True(rolls.Count <= (isThere ? 1 : 0), $"{builder.Name}, seed {seed}: {rolls.Count}.");
+        if (isThere && rolls.Count == 0)
+        {
+          // Assert: It is only missing where something hangs so low over the toilet that it doesn't fit.
+          var place = run.With(BathroomFixtures.Toilet).Single().Position;
+          Assert.Contains(run.With(BathroomFixtures.Cabinet).Concat(run.With(BathroomFixtures.WallShelf)),
+            above => Vector2.Distance(new Vector2(above.Position.X, above.Position.Y), new Vector2(place.X, place.Y)) < 0.7f);
+        }
+        foreach (var roll in rolls)
+        {
+          var toilet = run.With(BathroomFixtures.Toilet).Single();
+          Assert.Equal(toilet.Id, roll.Support);
+          var place = Vector3.Transform(roll.Position - toilet.Position, Quaternion.Inverse(toilet.Rotation));
+          var (surface, box) = (run.AssetOf(toilet)!.Surfaces.Single(), run.AssetOf(roll)!.Box!);
+          Assert.Equal(surface.Min.Z, place.Z + box.Min.Z, 1e-3f);
+          Assert.InRange(place.X, surface.Min.X - box.Min.X - 1e-3f, surface.Max.X - box.Max.X + 1e-3f);
+          Assert.InRange(place.Y, surface.Min.Y - box.Min.Y - 1e-3f, surface.Max.Y - box.Max.Y + 1e-3f);
+        }
+      }
+
+    // Assert: Often there is room.
+    Assert.True(stands >= (isThere ? Seeds / 2 : 0), $"Only {stands}.");
+  }
+
+  [Fact]
+  public void StandPaper_ByDefault_StandsItOnlySometimes()
+  {
+    const int rooms = 200;
+    var stands = 0;
+    for (var seed = 0; seed < rooms; seed++)
+      // Act: A separate toilet with the usual tuning.
+      stands += RoomRun.Of(new ToiletBuilder(RoomTuning.Default), null, seed, "modern").With(BathroomFixtures.PaperRoll).Count;
+
+    // Assert: Neither never nor always, whatever the seeds.
+    Assert.InRange(stands, rooms / 10, rooms * 6 / 10);
   }
 
   [Fact]

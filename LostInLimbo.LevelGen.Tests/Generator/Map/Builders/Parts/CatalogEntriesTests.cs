@@ -25,13 +25,14 @@ public sealed class CatalogEntriesTests
   [Fact]
   public void AddEntityType_CopiesEveryField()
   {
-    // Arrange: A shelf with a box, an inner box, surfaces and rest faces.
+    // Arrange: A shelf with a box, an inner box, surfaces, holds and rest faces.
     var editor = CreateEditor();
     var parts = new TestCatalogs.Valid();
     parts.Asset("shelf", asset => asset with
     {
       Occupancy = EnOccupancy.Body | EnOccupancy.Surface, RestFaces = EnRestFaces.YPlus,
       Surfaces = [.. asset.Surfaces, new ThmSurface { Min = new Vector3(-0.5f, 0f, 0.1f), Max = new Vector3(-0.5f, 0.3f, 0.9f), Face = EnRestFaces.XPlus }],
+      Holds = [new ThmHold { Position = new Vector3(0.1f, 0.2f, 0.3f), Takes = "t.vase" }, new ThmHold { Takes = "t.vase" }],
     });
     var asset = parts.Assets["shelf"];
 
@@ -44,6 +45,7 @@ public sealed class CatalogEntriesTests
     Assert.Equal(asset.MapCollisions, type.MapCollisions);
     Assert.Equal((asset.Occupancy, EnRestFaces.YPlus), (type.Occupancy, type.RestFaces));
     Assert.Equal(asset.Surfaces.Select(surface => new LilEntitySurface(surface.Min, surface.Max, surface.Face)), type.Surfaces);
+    Assert.Equal([new Vector3(0.1f, 0.2f, 0.3f), Vector3.Zero], type.Holds);
   }
 
   [Theory]

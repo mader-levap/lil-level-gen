@@ -168,12 +168,15 @@ public sealed partial class LevelMapEditor
   /// <item><see cref="EnIssueCode.MapEntityMountUnsupported"/>: the mount has no support (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityPoiDuplicate"/>: another live entity realizes the POI (that entity, the POI);</item>
   /// <item><see cref="EnIssueCode.MapEntitySupportInvalid"/>, for a carried entity: the support is unfit (it lies in
-  /// another space, has no Body or no surfaces, either end is a Reserve), or the entity has a mount, no rest faces or an
+  /// another space, has no Body or no surfaces, or not the hold at which it is to hold the entity, either end is a Reserve),
+  /// or the entity has a mount, stands without rest faces or has an
   /// anchor outside the support's footprint, or, on a broken map, the support's footprint or the entity at the bottom
   /// of its chain can't be computed (the support). Nothing later is checked then;</item>
   /// <item><see cref="EnIssueCode.MapEntityNotOnSurface"/>: the support rests on no face, no rest face is down, the box
   /// isn't on and inside one of the surfaces of the face the support rests on, or it rises above a compartment a
   /// support below stands in (the support);</item>
+  /// <item><see cref="EnIssueCode.MapEntityHoldInvalid"/>, instead of that for a held entity: it isn't exactly where the support holds it, or turned another way,
+  /// or rises above such a compartment (the support), or something is held there already (the support, that entity);</item>
   /// <item><see cref="EnIssueCode.MapEntityFootprintInvalid"/>: a <c>Surface</c> type without a mount, the
   /// footprint missing the anchor, or a footprint cell outside the limits, solid or unowned (the cell);</item>
   /// <item><see cref="EnIssueCode.MapEntityCrossesBoundary"/>: a face whose boundary type blocks movement lies
@@ -297,6 +300,7 @@ public sealed partial class LevelMapEditor
       Anchor = spec.Anchor,
       Mount = spec.Mount,
       Support = spec.Support,
+      Hold = spec.Hold,
       PoiId = spec.PoiId,
       Variant = spec.Variant,
     };
@@ -345,7 +349,16 @@ public sealed partial class LevelMapEditor
           Invariant($"The entity can't be carried: its support {support.Id} is broken, or the chain of supports below it is."), supportSubject);
         return issues.ToResult().Issues;
       }
-      if (StackingRules.PoseProblem(Map, entity, type, support, Map.EntityTypes[support.Type]) is { } poseProblem)
+      var supportType = Map.EntityTypes[support.Type];
+      if (entity.Hold is { } hold)
+      {
+        if (StackingRules.HoldProblem(Map, entity, type, support, supportType) is { } holdProblem)
+          issues.Error(EnIssueCode.MapEntityHoldInvalid, $"The entity isn't where it is held: {holdProblem}.", supportSubject);
+        else if (HeldAt(support.Id, hold) is { } held)
+          issues.Error(EnIssueCode.MapEntityHoldInvalid, Invariant($"Entity {support.Id} already holds entity {held} at hold {hold}."), supportSubject,
+            LilIssueSubject.Entity(held));
+      }
+      else if (StackingRules.PoseProblem(Map, entity, type, support, supportType) is { } poseProblem)
         issues.Error(EnIssueCode.MapEntityNotOnSurface, $"The entity doesn't rest on its support: {poseProblem}.", supportSubject);
     }
 
@@ -505,6 +518,15 @@ public sealed partial class LevelMapEditor
     return result;
   }
 
+  /// <summary>The live entity that another one holds at one of its holds; null when there is none.</summary>
+  private int? HeldAt(int supportId, int hold)
+  {
+    if (!_carriedBySupport.TryGetValue(supportId, out var carried)) return null;
+    foreach (var id in carried)
+      if (Map.Entities[id - 1].Hold == hold) return id;
+    return null;
+  }
+
   /// <summary>Add a live carried entity to the support index.</summary>
   private void IndexSupport(LilEntity entity)
   {
@@ -578,6 +600,8 @@ public sealed partial class LevelMapEditor
       throw new ArgumentException(Invariant($"Rotation {MapText.Format(spec.Rotation)} is not a finite unit quaternion."), param);
     if (spec.Support == 0 && !MapRules.IsInAnchorBox(spec.Position, spec.Anchor))
       throw new ArgumentException(Invariant($"Position {spec.Position} lies outside anchor cell {spec.Anchor}."), param);
+    if (spec.Hold is { } hold && (hold < 0 || spec.Support == 0))
+      throw new ArgumentException(Invariant($"Hold {hold} needs a support and must be at least 0."), param);
     if (spec.Mount != EnMount.None && !MapRules.IsOnMountPlane(spec.Position, spec.Anchor, spec.Mount))
       throw new ArgumentException(Invariant($"Position {spec.Position} is off the plane of mount {spec.Mount} of cell {spec.Anchor}."), param);
   }

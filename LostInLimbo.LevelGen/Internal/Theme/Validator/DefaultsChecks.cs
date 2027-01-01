@@ -55,7 +55,11 @@ internal static class DefaultsChecks
   private static void CheckLevel(CatalogChecks checks, string path, ThmDefaults? defaults)
   {
     if (defaults is null) return;
-    foreach (var (role, key) in defaults.Finishes) checks.Find(path, checks.Assets.Materials, key, $"{role} material");
+    foreach (var (role, key) in defaults.Finishes)
+    {
+      checks.Find(path, checks.Assets.Materials, key, $"{role} material");
+      ColorSetChecks.CheckSurface(checks, path, key, $"{role} material");
+    }
     foreach (var (role, key) in defaults.BoundaryTypes)
     {
       if (checks.Find(path, checks.Assets.BoundaryTypes, key, $"{role} boundary type") is { } type && type.Kind != AssetRules.KindOf(role))

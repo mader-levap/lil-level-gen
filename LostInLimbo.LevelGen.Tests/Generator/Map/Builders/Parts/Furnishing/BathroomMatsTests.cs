@@ -20,12 +20,12 @@ public sealed class BathroomMatsTests
   private const float Tolerance = 0.002f;
 
   /// <summary>Build a room with fixtures and mats; the result must be sound.</summary>
-  private static RoomRun Furnish(LilPoint size, long seed, bool hasBath) => RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner =>
+  private static RoomRun Furnish(LilPoint size, long seed, bool hasBath, string era = "modern") => RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner =>
   {
     BathroomFixtures.Place(planner, hasBath);
     BathroomMats.LayAtToilets(planner);
     if (hasBath) BathroomMats.LayAtBath(planner);
-  }), size, seed).AssertSound($"{size}, seed {seed}");
+  }), size, seed, era).AssertSound($"{size}, seed {seed}, {era}");
 
   /// <summary>Where something is drawn, without its height.</summary>
   private static (Vector2 Min, Vector2 Max) Drawn(RoomRun run, LilEntity entity)
@@ -75,6 +75,28 @@ public sealed class BathroomMatsTests
       // Assert: Nearly every toilet has room for one.
       Assert.True(laid > Seeds * 4 / 5, $"{size}: {laid} of {Seeds}.");
     }
+  }
+
+  [Fact]
+  public void LayAtToilets_LaysOneWithACutoutOnlyAroundAFoot()
+  {
+    var laid = (Hung: 0, Standing: 0);
+    foreach (var era in new[] { "modern", "old", "soviet" })
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: Furnish a small toilet.
+        var run = Furnish(new LilPoint(1, 2, 3), seed, false, era);
+        var isHung = run.With(BathroomFixtures.HungToilet).Count > 0;
+        var (all, whole, cutout) = (run.With(BathroomMats.ToiletMat), run.With(BathroomMats.WholeMat), run.With(BathroomMats.CutoutMat));
+        laid = isHung ? laid with { Hung = laid.Hung + all.Count } : laid with { Standing = laid.Standing + all.Count };
+
+        // Assert: Only mats of the right kind.
+        Assert.Equal(all, isHung ? whole : cutout);
+        Assert.Empty(isHung ? cutout : whole);
+      }
+
+    // Assert: Both kinds of toilets had mats.
+    Assert.True(laid is { Hung: > 0, Standing: > 0 }, $"{laid}");
   }
 
   [Fact]

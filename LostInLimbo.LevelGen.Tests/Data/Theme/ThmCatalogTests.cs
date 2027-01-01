@@ -192,6 +192,25 @@ public sealed class ThmCatalogTests
     }
 
     [Fact]
+    public void ColorOfAMaterial_GetsTheSpellingOfItsSet_AndACodeStays()
+    {
+      // Arrange: A material that names its set in capitals, and one with a code.
+      var parts = new TestCatalogs.Valid();
+      parts.Materials["terry"] = Colored("TOWELS");
+      parts.Materials["wood"] = Colored("#aaBBcc");
+
+      // Act: Build the catalog, with its checks.
+      var materials = parts.Create().Assets.Materials;
+
+      // Assert: Spelled like the set; the code as it was. Other parameters stay.
+      Assert.Equal("towels", materials["terry"].Params["color"]);
+      Assert.Equal("#aaBBcc", materials["wood"].Params["color"]);
+      Assert.Equal("TOWELS", materials["terry"].Params["texture"]);
+
+      static ThmMaterial Colored(string color) => new() { Params = new Dictionary<string, string> { ["color"] = color, ["texture"] = "TOWELS" } };
+    }
+
+    [Fact]
     public void Tags_StillMatchExactly()
     {
       // Arrange: A tag in capitals.
@@ -334,6 +353,12 @@ public sealed class ThmCatalogTests
       { "assets", "Id must", () => With(new ThmAssets { Id = null! }) },
       { "assets", "Assets must", () => With(new ThmAssets { Assets = null! }) },
       { "assets", "BoundaryTypes must", () => With(new ThmAssets { BoundaryTypes = null! }) },
+      { "assets", "ColorSets must", () => With(new ThmAssets { ColorSets = null! }) },
+      { "assets", "ColorSets[a] must", () => With(new ThmAssets { ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { ["a"] = null! } }) },
+      {
+        "assets", "ColorSets[a][0].Color must",
+        () => With(new ThmAssets { ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { ["a"] = [new ThmColor { Color = null! }] } })
+      },
       { "assets", "Meta.TriangleBudget must", () => With(new ThmAssets { Meta = new ThmCatalogMeta { TriangleBudget = null! } }) },
       { "assets", "Materials must", () => With(new ThmAssets { Materials = null! }) },
       { "assets", "Assets[a] must", () => With(AssetOf(null!)) },

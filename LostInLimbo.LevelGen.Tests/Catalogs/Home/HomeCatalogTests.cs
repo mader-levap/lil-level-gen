@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme.En;
@@ -157,12 +158,34 @@ public sealed class HomeCatalogTests
   [Fact]
   public void EveryMaterial_HasAColor()
   {
-    // Act: Materials without a color that can be read.
-    var wrong = HomeCatalog.Shared.Assets.Materials
-      .Where(pair => !pair.Value.Params.TryGetValue("color", out var color) || !Regex.IsMatch(color, "^#([0-9A-F]{6}|[0-9A-F]{8})$")).Select(pair => pair.Key);
+    // Act: Materials without a color that can be read, and those with a color set.
+    var assets = HomeCatalog.Shared.Assets;
+    var wrong = assets.Materials.Where(pair => MaterialColorSets.ColorOf(assets, pair.Value, 0) is not { } color
+      || !Regex.IsMatch(color, "^#([0-9A-F]{6}|[0-9A-F]{8})$")).Select(pair => pair.Key);
 
     // Assert: None.
     Assert.Empty(wrong);
+  }
+
+  [Fact]
+  public void AllMats_GetTheirColorFromOneSet_WithTheirRoom()
+  {
+    // Arrange: The mats.
+    var assets = HomeCatalog.Shared.Assets;
+    var mats = assets.Assets.Where(pair => pair.Value.Tags.Contains("t.mat")).ToList();
+    Assert.NotEmpty(mats);
+
+    // Act/Assert: Each has only materials of the set, and shares its color with the other things in its room.
+    Assert.All(mats, pair =>
+    {
+      Assert.Equal(EnVariantScope.Area, pair.Value.VariantScope);
+      Assert.Empty(pair.Value.Variants);
+      Assert.All(pair.Value.MaterialSlots, slot => Assert.Equal("bathmat", MaterialColorSets.SetOf(assets.Materials[slot.Material!])));
+    });
+
+    // Assert: The set has different colors to choose from.
+    var colors = assets.ColorSets["bathmat"];
+    Assert.True(colors.Count > 1 && colors.Select(color => color.Color).Distinct().Count() == colors.Count, "The same color twice, or only one.");
   }
 
   #endregion
@@ -199,6 +222,29 @@ public sealed class HomeCatalogTests
           // Assert: That and nothing else.
           Assert.True(found.SequenceEqual([key]), $"At {path} ({HomeLooks.Text(knobs)}, {degeneration}) found [{string.Join(", ", found)}].");
         }
+    }
+  }
+
+  [Theory]
+  [InlineData("t.paperholder")]
+  [InlineData("t.paperroll.used")]
+  [InlineData("t.paperroll.tube")]
+  [InlineData("t.paperroll")]
+  public void ToiletPaper_IsOnlyInBathroomsAndToilets(string role)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+    {
+      var selector = new ThemeSelector(HomeLooks.ResolverOf(knobs));
+      foreach (var zone in HomeLooks.Zones)
+      {
+        // Act: Ask for it by its role, and for small things of any kind.
+        bool IsFound(string tag) => selector.Candidates(new ThmQuery { Path = HomeLooks.InBlock(zone), Kind = EnThmAssetKind.Entity, Require = [tag] })
+          .Any(candidate => candidate.Entry.Tags.Contains(role));
+
+        // Assert: Both find it there, and nowhere else.
+        var isExpected = zone is "bathroom" or "toilet";
+        Assert.True(IsFound(role) == isExpected && IsFound("t.small") == isExpected, $"{role} in {zone} ({HomeLooks.Text(knobs)}).");
+      }
     }
   }
 

@@ -12,7 +12,7 @@ public sealed class LilEntityTypeTests
   {
     Id = 1, Key = 2, Box = new(-Vector3.One, Vector3.One), InnerBox = new(-Vector3.One / 2, Vector3.One / 2),
     MapCollisions = [new(-Vector3.One, 1.5f * Vector3.One)],
-    Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom, Surfaces = [Top(1f)],
+    Occupancy = EnOccupancy.Body, RestFaces = EnRestFaces.Bottom, Surfaces = [Top(1f)], Holds = [Vector3.UnitY],
   };
 
   /// <summary>An open surface at a height.</summary>
@@ -38,6 +38,9 @@ public sealed class LilEntityTypeTests
     ("another surface", Crate() with { Surfaces = [Top(0.5f)] }),
     ("one more surface", Crate() with { Surfaces = [Top(1f), Top(0.5f)] }),
     ("no surface list", Crate() with { Surfaces = null! }), // deliberately invalid input
+    ("another hold", Crate() with { Holds = [Vector3.UnitX] }),
+    ("no hold", Crate() with { Holds = [] }),
+    ("no hold list", Crate() with { Holds = null! }), // deliberately invalid input
   ];
 
   [Fact]

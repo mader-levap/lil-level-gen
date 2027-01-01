@@ -28,6 +28,7 @@ internal static class AssetFields
     new("InnerBox", asset => asset.InnerBox != null, Entity),
     new("MapCollisions", asset => asset.MapCollisions.Count > 0, Entity),
     new("Surfaces", asset => asset.Surfaces.Count > 0, Entity),
+    new("Holds", asset => asset.Holds.Count > 0, Entity),
     new("RestFaces", asset => asset.RestFaces != null, Entity),
     new("Mount", asset => asset.Mount != EnThmMount.None, Entity),
     new("Clearance", asset => asset.Clearance.Count > 0, Entity),

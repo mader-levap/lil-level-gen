@@ -500,6 +500,13 @@ public enum EnIssueCode : ushort
   /// warning).
   /// </summary>
   MapEntityWallMissing,
+  /// <summary>
+  /// A held entity (<see cref="Result.Map.LilEntity.Hold"/>) isn't exactly where its support holds it or is turned another way, something else is held there
+  /// already, its asset lacks the tag of what the support holds there, or an entity without a support names such a place.
+  /// </summary>
+  MapEntityHoldInvalid,
+  /// <summary>A finish is a material with a color set, but walls and floors need one color.</summary>
+  MapFinishColorSet,
 
   #endregion
 
@@ -590,6 +597,18 @@ public enum EnIssueCode : ushort
   /// base in the space it takes or in its tags.
   /// </summary>
   CatalogWallVersionInvalid,
+  /// <summary>
+  /// A place at which an entity holds another one lies outside its box or takes no valid tag, or an asset with that tag isn't an entity with a body.
+  /// </summary>
+  CatalogHoldInvalid,
+  /// <summary>No asset has the tag of what an entity holds at some place, so nothing is ever held there (a warning).</summary>
+  CatalogHoldUnused,
+  /// <summary>
+  /// A color set has no colors or a text that isn't <c>#rrggbb</c>, or a wall, floor or similar surface uses a material with a color set.
+  /// </summary>
+  CatalogColorSetInvalid,
+  /// <summary>No material names a color set (a warning).</summary>
+  CatalogColorSetUnused,
 
   #endregion
 

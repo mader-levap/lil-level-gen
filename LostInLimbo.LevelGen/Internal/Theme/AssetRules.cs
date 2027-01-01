@@ -68,6 +68,16 @@ internal static class AssetRules
     return takesFirst && takesSecond;
   }
 
+  /// <summary>Whether an asset has a material slot that takes the finish of the wall the entity touches.</summary>
+  /// <param name="asset">The asset.</param>
+  /// <returns>True when it does.</returns>
+  public static bool TakesWallFinish(ThmAsset asset)
+  {
+    foreach (var slot in asset.MaterialSlots)
+      if (slot.From == EnThmMaterialSource.Wall) return true;
+    return false;
+  }
+
   /// <summary>Whether a panel or half panel covers a boundary type, by its key or its kind.</summary>
   /// <param name="panel">The panel.</param>
   /// <param name="typeKey">Key of the boundary type.</param>

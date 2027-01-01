@@ -20,6 +20,19 @@
     "slab.roof": { "kind": "Slab", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.3 },
     "railing.metal": { "kind": "Railing", "flags": "BlocksMovement", "thickness": 0.05 }
   },
+  "colorSets": {
+    "bathmat": [
+      { "color": "#9DB9CC", "weight": 3 },
+      { "color": "#B4B6B8", "weight": 3 },
+      { "color": "#D3A5AC", "weight": 2 },
+      { "color": "#D9CDB4", "weight": 3 },
+      { "color": "#E6E4DE", "weight": 2 },
+      { "color": "#9DB59A", "weight": 2 },
+      { "color": "#A98F76", "weight": 1 },
+      { "color": "#4F6480", "weight": 1 },
+      { "color": "#8A4A50", "weight": 1 }
+    ]
+  },
   "materials": {
     "home.fin.wall.paint.white": {
       "description": "Interior wall painted warm white: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
@@ -297,7 +310,7 @@
       "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed", "wear": "metal" }
     },
     "home.mat.handle.keyhole": {
-      "description": "The dark inside of a keyhole: a plain, matte near-black without images.",
+      "description": "The dark inside of a keyhole, or of another hole too deep to see its end, such as the outlet of a toilet: a plain, matte near-black without images.",
       "tags": ["o.home"],
       "params": { "color": "#0E0D0C" }
     },
@@ -371,20 +384,10 @@
       "tags": ["o.home"],
       "params": { "color": "#F0F0EC", "wear": "cloth" }
     },
-    "home.mat.terry.blue": {
-      "description": "Fluffy terry cloth of a bath mat, pale blue, matte, with short loops.",
+    "home.mat.terry": {
+      "description": "Fluffy terry cloth of a bath mat, matte, with short, dense loops about 4 mm wide that lie in no rows. One plain color, pale or muted, which the mats of a room share; the image itself is light grey and is tinted. It is 0.5 m wide.",
       "tags": ["o.home"],
-      "params": { "color": "#9DB9CC", "wear": "cloth" }
-    },
-    "home.mat.terry.grey": {
-      "description": "The same terry cloth, light grey.",
-      "tags": ["o.home"],
-      "params": { "color": "#B4B6B8", "wear": "cloth" }
-    },
-    "home.mat.terry.pink": {
-      "description": "The same terry cloth, dusty pink.",
-      "tags": ["o.home"],
-      "params": { "color": "#D3A5AC", "wear": "cloth" }
+      "params": { "color": "bathmat", "material": "cloth/terry", "repeat": "0.5", "roughness": "0.95", "wear": "cloth" }
     },
     "home.mat.blind.white": {
       "description": "Lacquered metal slats of a venetian blind, white, satin.",
@@ -411,15 +414,20 @@
       "tags": ["o.home"],
       "params": { "color": "#EEEDE8", "material": "ceramic/glazed", "wear": "ceramic" }
     },
+    "home.mat.tile.mosaic.blue": {
+      "description": "The blue glass mosaic of walls (home.fin.wall.tile.mosaic.blue), for things that are tiled like them: 2.5 cm squares with light grey joints, the same images, which cover 1 m. The colours are in the image, so it is not tinted.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "tile/mosaic", "wear": "ceramic" }
+    },
     "home.mat.enamel.white": {
       "description": "White enamel of a bathtub, smooth and glossy.",
       "tags": ["o.home"],
       "params": { "color": "#F0EFEA", "wear": "metal_paint" }
     },
     "home.mat.iron.painted": {
-      "description": "Cast iron painted dark green, thick paint with small runs.",
+      "description": "Cast iron painted dark green: thick, half glossy paint over a slightly lumpy surface, with small, soft runs downwards.",
       "tags": ["o.home"],
-      "params": { "color": "#4F5B4C", "wear": "metal_paint" }
+      "params": { "color": "#4F5B4C", "material": "metal/cast", "wear": "metal_paint" }
     },
     "home.mat.chrome": {
       "description": "Chromed metal of taps, rails and profiles: smooth and shiny, with a barely visible unevenness. Its images are only normal and roughness.",
@@ -441,10 +449,20 @@
       "tags": ["o.home"],
       "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic" }
     },
-    "home.mat.furniture.white": {
-      "description": "Smooth white boards of simple furniture.",
+    "home.mat.toiletseat.wood": {
+      "description": "Brown varnished wood of old toilet seats and lids, satin: fine, straight grain from front to back in lighter and darker bands, with short dark pores and no knots.",
       "tags": ["o.home"],
-      "params": { "color": "#E8E6DF", "wear": "wood_paint" }
+      "params": { "color": "#7A4E2E", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.water": {
+      "description": "Clean, still water, as in the bowl of a toilet: clear, with a faint cool tint and a smooth surface that reflects. It has no images, and doesn't wear out.",
+      "tags": ["o.home"],
+      "params": { "color": "#C3D6D6", "material": "glass/water", "opacity": "0.3", "roughness": "0.04" }
+    },
+    "home.mat.furniture.white": {
+      "description": "Smooth white boards of simple furniture, painted with a roller, satin, like white doors.",
+      "tags": ["o.home"],
+      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint" }
     },
     "home.mat.furniture.brown": {
       "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",
@@ -507,9 +525,14 @@
       "params": { "color": "#B08D5B" }
     },
     "home.mat.paper.white": {
-      "description": "Soft white paper.",
+      "description": "Soft white paper of a toilet roll, matte, with a pressed pattern of small, soft dots in slanted rows about 5 mm apart. Its image is 0.25 m wide.",
       "tags": ["o.home"],
-      "params": { "color": "#F2F0EA" }
+      "params": { "color": "#F2F0EA", "material": "paper/soft", "repeat": "0.25", "roughness": "0.95", "wear": "paper" }
+    },
+    "home.mat.cardboard": {
+      "description": "Thin grey-brown cardboard, such as the tube in a roll of paper, matte, with fine fibres and darker specks. It is wound from a strip: its seam, a thin dark line with a slight step, runs around the tube as a spiral. Its image is 0.25 m wide and fits together every 0.125 m, which is once around a tube 4 cm thick.",
+      "tags": ["o.home"],
+      "params": { "color": "#A48C6C", "material": "paper/cardboard", "repeat": "0.25", "roughness": "0.95", "wear": "cardboard" }
     },
     "home.mat.marker.start": {
       "description": "Plain, evenly bright colour of the marker of the start. Not a real material.",
@@ -1260,25 +1283,56 @@
     },
     "home.bath.toilet": {
       "kind": "Entity",
-      "description": "Toilet with its bowl on the floor and a low cistern behind it, lid closed. The cistern touches the wall.",
-      "topDown": "rect -0.19 -0.35 0.19 -0.17 r0.04; rect -0.18 -0.17 0.18 0.35 r0.03/0.18",
+      "description": "Toilet in one piece with a low ceramic cistern: a bowl on a waisted foot that stands on the floor, wide and flat behind the seat, where the cistern stands on it. The cistern has rounded corners, a ceramic lid with a small overhang and on it a round chromed knob to pull. It is finished on all sides, so it can stand anywhere. White plastic seat. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.175 r0.03; ellipse -0.02 -0.285 0.02 -0.245; rect -0.183 -0.104 0.183 0.35 r0.05/0.18",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] },
       "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" },
+        { "slot": "knob", "from": "Fixed", "material": "home.mat.chrome" },
+        { "slot": "hole", "from": "Fixed", "material": "home.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "home.mat.water" }
+      ],
       "model": "props/home/toilet",
+      "movingParts": [{ "asset": "home.bath.toilet.lid", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 97 }],
       "occupancy": "Body",
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
+    "home.bath.toilet.lid": {
+      "kind": "EntityPart",
+      "description": "Lid of a toilet, of white plastic: as wide as the seat, rounded in front like it, slightly arched on top and hollow below, with two short round barrels at the back in which it turns. Open, it leans back a little.",
+      "tags": ["o.home", "t.toilet.lid", "t.sanitary"],
+      "box": { "min": [-0.183, -0.0105, -0.011], "max": [0.183, 0.46, 0.016] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.plastic.white" }],
+      "model": "props/home/toilet_lid"
+    },
+    "home.bath.toilet.lid.wood": {
+      "kind": "EntityPart",
+      "description": "Lid of an old toilet: a flat, varnished wooden board with rounded edges, as wide as the seat and rounded in front like it, with two metal barrels at the back in which it turns.",
+      "tags": ["o.home", "t.toilet.lid", "t.sanitary", "c.old"],
+      "box": { "min": [-0.183, -0.0105, -0.011], "max": [0.183, 0.46, 0.0105] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.toiletseat.wood" }, { "slot": "metal", "from": "Fixed", "material": "home.mat.handle.metal" }],
+      "model": "props/home/toilet_lid_wood"
+    },
     "home.bath.toilet.highcistern": {
       "kind": "Entity",
-      "description": "Old toilet for a place without a wall behind it: a bowl on the floor and an iron cistern high up behind it, on an iron post that stands on the floor behind the bowl, with a pipe between cistern and bowl and a chain to pull. The same with a wall behind it is an asset of its own.",
-      "topDown": "rect -0.18 -0.25 0.18 0.35 r0.06/0.18; rect -0.16 -0.35 0.16 -0.15 r0.02",
+      "description": "Old toilet for a place without a wall behind it: a ceramic bowl on a waisted foot with a wider plinth, and high up behind it a cast iron cistern with a flat lid and two raised bands around it. The cistern stands on two slender iron posts with round feet on the floor behind the bowl, joined by two bars. A painted iron pipe runs straight down from it and bends into the back of the bowl. A metal lever on its lid reaches forward over the edge, a little toward +X, and from it hangs a chain with a ceramic handle to pull. Seat of varnished wood on metal hinges. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own. The same with a wall behind it is an asset of its own.",
+      "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.toiletseat.wood" },
+        { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" },
+        { "slot": "metal", "from": "Fixed", "material": "home.mat.handle.metal" },
+        { "slot": "hole", "from": "Fixed", "material": "home.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "home.mat.water" }
+      ],
       "model": "props/home/toilet_highcistern",
+      "movingParts": [{ "asset": "home.bath.toilet.lid.wood", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 104 }],
       "occupancy": "Body",
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
@@ -1287,32 +1341,43 @@
       "kind": "Entity",
       "versionOf": "home.bath.toilet.highcistern",
       "needsWalls": "YMinus",
-      "description": "The old toilet for a place with a wall behind it: a bowl on the floor and an iron cistern high on the wall, with a pipe between them and a chain to pull.",
-      "topDown": "rect -0.18 -0.25 0.18 0.35 r0.06/0.18; rect -0.16 -0.35 0.16 -0.15 r0.02",
+      "description": "The old toilet for a place with a wall behind it: the same as the one without, but the cistern stands on two iron brackets on the wall instead of posts, and two clips hold the pipe to the wall.",
+      "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" }, { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.toiletseat.wood" },
+        { "slot": "iron", "from": "Fixed", "material": "home.mat.iron.painted" },
+        { "slot": "metal", "from": "Fixed", "material": "home.mat.handle.metal" },
+        { "slot": "hole", "from": "Fixed", "material": "home.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "home.mat.water" }
+      ],
       "model": "props/home/toilet_highcistern_back",
+      "movingParts": [{ "asset": "home.bath.toilet.lid.wood", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 104 }],
       "occupancy": "Body",
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.toilet.enclosed": {
       "kind": "Entity",
-      "description": "Modern toilet: a bowl hung on a slim box that hides the cistern, with a flush plate on its front and a ledge on top.",
-      "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.18 -0.2 0.18 0.35 r0.03/0.18",
-      "tags": ["o.home", "t.toilet", "t.sanitary", "c.modern"],
-      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] },
-      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
+      "description": "Modern toilet: a smooth bowl hung on a slim box that hides the cistern, with free space below the bowl. The box is covered on all sides and on top with the tiles or whatever else is on the wall behind it, without a board or lid. Where no wall is behind it, that is blue glass mosaic, of which no tile is cut. A little below its upper edge it has a chromed flush plate on its front, 17 cm wide and 11 cm high, with a large button on the left and a small one on the right, seen from the front. Both lie in a cutout of the plate, level with its surface, with a narrow, dark groove around each. It stands on the floor and is closed on all sides, so it can stand anywhere. White plastic seat. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.183 -0.2 0.183 0.35 r0.03/0.18",
+      "tags": ["o.home", "t.toilet", "t.toilet.hung", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.2] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] }, { "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1.2] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "home.mat.ceramic.white" },
         { "slot": "seat", "from": "Fixed", "material": "home.mat.plastic.white" },
-        { "slot": "box", "from": "Fixed", "material": "home.mat.furniture.white" },
-        { "slot": "plate", "from": "Fixed", "material": "home.mat.chrome" }
+        { "slot": "box", "from": "Wall", "material": "home.mat.tile.mosaic.blue" },
+        { "slot": "plate", "from": "Fixed", "material": "home.mat.chrome" },
+        { "slot": "hole", "from": "Fixed", "material": "home.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "home.mat.water" }
       ],
       "model": "props/home/toilet_enclosed",
+      "movingParts": [{ "asset": "home.bath.toilet.lid", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 97 }],
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1] }],
+      "surfaces": [{ "min": [-0.2, -0.35, 1.2], "max": [0.2, -0.2, 1.2] }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
@@ -1846,13 +1911,43 @@
     },
     "home.bath.paperholder": {
       "kind": "Entity",
-      "description": "Holder with a half-used roll of toilet paper.",
-      "tags": ["o.home", "t.small", "t.paperholder"],
-      "box": { "min": [-0.07, 0, -0.07], "max": [0.07, 0.12, 0.07] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }, { "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }],
+      "description": "Chromed holder for toilet paper: a plate on the wall, a curved flap that covers a roll from above, and below it a round rod, 1 cm thick, on which the roll hangs. It comes out of the plate on the right, seen from the front, through a small round flange, and is bent to a level bar in front. On the left the bar ends freely with a rounded tip, so that a roll can be put on. The roll, or the tube of a used up one, is an asset of its own; without one the bar is bare.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperholder"],
+      "box": { "min": [-0.07, 0, -0.012], "max": [0.07, 0.12, 0.07] },
+      "holds": [{ "position": [0, 0.06, -0.009], "takes": "t.paperroll.hung" }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.chrome" }],
       "model": "props/home/paperholder",
       "occupancy": "Surface",
       "mount": "Wall"
+    },
+    "home.bath.paperroll.hung": {
+      "kind": "Entity",
+      "description": "A half-used roll of white toilet paper that hangs on the bar of a holder, its axis level. The cardboard tube goes through its middle, open at both ends. The last sheet comes over the top from behind and hangs down in front.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.used"],
+      "box": { "min": [-0.051, -0.048, -0.061], "max": [0.051, 0.048, 0.048] },
+      "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "home.mat.cardboard" }],
+      "model": "props/home/paperroll_hung",
+      "occupancy": "Body"
+    },
+    "home.bath.paperroll.tube": {
+      "kind": "Entity",
+      "description": "The bare cardboard tube of a used up roll of toilet paper, without any paper left on it. It hangs on the bar of a holder, its axis level, open at both ends, with a thin wall.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.tube"],
+      "box": { "min": [-0.051, -0.021, -0.021], "max": [0.051, 0.021, 0.021] },
+      "materialSlots": [{ "slot": "tube", "from": "Fixed", "material": "home.mat.cardboard" }],
+      "model": "props/home/paperroll_tube",
+      "occupancy": "Body"
+    },
+    "home.bath.paperroll": {
+      "kind": "Entity",
+      "description": "A full roll of white toilet paper that stands upright on one of its ends. Seen from above, the cardboard tube goes through its middle, open at both ends. The loose end of the paper lies flat on the roll, with its edge straight up and down at the back.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll"],
+      "box": { "min": [-0.055, -0.055, 0], "max": [0.055, 0.055, 0.1] },
+      "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "home.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "home.mat.cardboard" }],
+      "model": "props/home/paperroll",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
     },
     "home.bath.mat": {
       "kind": "Entity",
@@ -1860,11 +1955,7 @@
       "topDown": "rect -0.35 -0.22 0.35 0.22 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
       "box": { "min": [-0.35, -0.22, 0], "max": [0.35, 0.22, 0.01] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
-      "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
-      ],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/bathmat",
       "occupancy": "Surface",
       "mount": "Floor"
@@ -1875,42 +1966,52 @@
       "topDown": "ellipse -0.25 -0.25 0.25 0.25",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
       "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
-      "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
-      ],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/bathmat_round",
       "occupancy": "Surface",
       "mount": "Floor"
     },
     "home.bath.mat.toilet": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet.",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet.",
       "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
-      "tags": ["o.home", "t.mat", "t.mat.toilet"],
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
       "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
-      "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
-      ],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat",
       "occupancy": "Surface",
       "mount": "Floor"
     },
     "home.bath.mat.toilet.narrow": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and a cutout at the back, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
       "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
-      "tags": ["o.home", "t.mat", "t.mat.toilet"],
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
       "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry.blue" }],
-      "variants": [
-        { "tags": ["c.modern"], "materials": { "body": "home.mat.terry.grey" } },
-        { "tags": ["c.old"], "materials": { "body": "home.mat.terry.pink" } }
-      ],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat_narrow",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.whole": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot.",
+      "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat_whole",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.whole.narrow": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot; as narrow as the toilet itself, for tight rooms.",
+      "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat_whole_narrow",
       "occupancy": "Surface",
       "mount": "Floor"
     },

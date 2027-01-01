@@ -22,7 +22,8 @@ internal static partial class TestCatalogs
       .SelectMany(type => type.GetProperties()).Select(property => property.Name)
       .Concat(types.Where(type => type.IsEnum).SelectMany(Enum.GetNames))
       .Concat(catalog.Assets.Assets.Values.SelectMany(asset => asset.MaterialSlots).Select(slot => slot.Slot)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-    var known = catalog.Assets.Assets.Keys.Concat(catalog.Assets.Materials.Keys).Concat(catalog.Assets.BoundaryTypes.Keys).Concat(ofThemes)
+    var known = catalog.Assets.Assets.Keys.Concat(catalog.Assets.Materials.Keys).Concat(catalog.Assets.BoundaryTypes.Keys)
+      .Concat(catalog.Assets.ColorSets.Keys).Concat(ofThemes)
       .Where(key => !names.Contains(key)).ToHashSet();
     keys = known.ToList();
 

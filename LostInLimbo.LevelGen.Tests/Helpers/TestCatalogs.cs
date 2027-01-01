@@ -33,9 +33,13 @@ internal static partial class TestCatalogs
     BoundaryTypes = Map(reversed,
       ("wall.a", new ThmBoundaryType { Kind = EnBoundaryKind.Wall, Flags = EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.Mountable, Thickness = 0.12f }),
       ("Wall.b", new ThmBoundaryType { Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f })),
+    ColorSets = Map<string, IReadOnlyList<ThmColor>>(reversed,
+      ("cloth", List(new ThmColor { Color = "#a0B0c0", Weight = 2.5f }, new ThmColor { Color = "#FFFFFF", Weight = 0.5f })),
+      ("Towel", List(new ThmColor()))),
     Materials = Map(reversed,
       ("paint.b", new ThmMaterial { Description = "Flat paint.", Tags = List("t.paint", "c.cheap"), Params = Map(reversed, ("texture", "paint_b"), ("color", "#102030")) }),
-      ("paint.a", new ThmMaterial())),
+      ("paint.a", new ThmMaterial()),
+      ("terry", new ThmMaterial { Params = Map(reversed, ("repeat", "0.5"), ("color", "cloth")) })),
     Assets = Map(reversed, ("test.full", FullAsset(reversed)), ("test.empty", new ThmAsset())),
   };
 
@@ -152,6 +156,7 @@ internal static partial class TestCatalogs
     InnerBox = new(new Vector3(-0.4f, 0.15f, 0.3f), new Vector3(0.4f, 0.35f, 2f)),
     MapCollisions = List(new LilMapCollision(new Vector3(-0.7f, 0f, 0f), new Vector3(0.7f, 0.6f, 2.4f), true)),
     Surfaces = List(new ThmSurface { Min = new Vector3(-0.3f, 0.2f, 1f), Max = new Vector3(0.3f, 0.3f, 1.1f), Face = EnRestFaces.Top }),
+    Holds = List(new ThmHold { Position = new Vector3(0.1f, 0.2f, 0.3f), Takes = "t.held" }),
     RestFaces = EnRestFaces.Bottom | EnRestFaces.YPlus,
     Mount = EnThmMount.Wall,
     Clearance = List(new ThmClearance { Box = new(new Vector3(-1f, 0.4f, 0.1f), new Vector3(1f, 1.4f, 2f)), Occupancy = EnOccupancy.Surface }),

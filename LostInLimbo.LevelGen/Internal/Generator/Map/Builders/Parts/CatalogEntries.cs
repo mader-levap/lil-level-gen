@@ -16,7 +16,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 /// </summary>
 internal static class CatalogEntries
 {
-  /// <summary>Add an entity asset as an entity type: its boxes, slots, surfaces and resolved rest faces.</summary>
+  /// <summary>Add an entity asset as an entity type: its boxes, slots, surfaces, holds and resolved rest faces.</summary>
   /// <param name="editor">Editor of the map.</param>
   /// <param name="catalog">The catalog.</param>
   /// <param name="key">Key of the asset.</param>
@@ -35,6 +35,7 @@ internal static class CatalogEntries
       MapCollisions = asset.MapCollisions,
       Occupancy = asset.Occupancy,
       Surfaces = asset.Surfaces.Select(surface => new LilEntitySurface(surface.Min, surface.Max, surface.Face)).ToArray(),
+      Holds = asset.Holds.Select(hold => hold.Position).ToArray(),
       RestFaces = AssetRules.RestFacesOf(asset),
     });
   }

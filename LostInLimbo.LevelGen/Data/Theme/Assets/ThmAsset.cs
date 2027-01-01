@@ -111,6 +111,12 @@ public sealed record ThmAsset
   public IReadOnlyList<ThmSurface> Surfaces { get; init; } = [];
 
   /// <summary>
+  /// Places at which the entity holds another one, e.g. the bar of a paper holder; not null. Needs no <see cref="EnOccupancy.Body"/>, so also something flat on a
+  /// wall can have them. <see cref="EnThmAssetKind.Entity"/> only.
+  /// </summary>
+  public IReadOnlyList<ThmHold> Holds { get; init; } = [];
+
+  /// <summary>
   /// Faces the entity may rest on when carried. Null means not set: <see cref="EnRestFaces.Bottom"/> with the tag
   /// <c>t.tabletop</c>, otherwise none. <see cref="EnThmAssetKind.Entity"/> only.
   /// </summary>

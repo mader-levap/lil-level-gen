@@ -19,6 +19,7 @@ public sealed class AssetFieldsTests
     ["MapCollisions"] = (asset => asset with { MapCollisions = [new(Vector3.Zero, Vector3.One)] }, [Entity]),
     ["InnerBox"] = (asset => asset with { InnerBox = new(Vector3.Zero, Vector3.One) }, [Entity]),
     ["Surfaces"] = (asset => asset with { Surfaces = [new ThmSurface { Max = Vector3.One }] }, [Entity]),
+    ["Holds"] = (asset => asset with { Holds = [new ThmHold { Takes = "t.towel" }] }, [Entity]),
     ["RestFaces"] = (asset => asset with { RestFaces = EnRestFaces.Bottom }, [Entity]),
     ["Mount"] = (asset => asset with { Mount = EnThmMount.Floor }, [Entity]),
     ["Clearance"] = (asset => asset with { Clearance = [new ThmClearance { Box = new(Vector3.Zero, Vector3.One) }] }, [Entity]),

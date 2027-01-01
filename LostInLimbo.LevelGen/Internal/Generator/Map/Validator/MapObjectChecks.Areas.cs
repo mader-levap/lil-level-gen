@@ -320,6 +320,7 @@ internal static partial class MapObjectChecks
   {
     var poiOwners = new Dictionary<Guid, int>();
     var poiLeaves = PoiLeaves(map);
+    var held = new Dictionary<(int Support, int Hold), int>();
     foreach (var entity in MapObjects.Live(map.Entities))
     {
       cancellationToken.ThrowIfCancellationRequested();
@@ -369,7 +370,7 @@ internal static partial class MapObjectChecks
           : Invariant($"Entity {entity.Id} Position {entity.Position} lies outside its own footprint (it is carried)."), subject);
 
       CheckEntityAnchor(map, entity, subject, issues);
-      CheckEntitySupport(map, entity, subject, issues);
+      CheckEntitySupport(map, entity, held, subject, issues);
       if (!mountDefined || entity.Mount == EnMount.None) continue;
       if (finite && !MapRules.IsOnMountPlane(entity.Position, entity.Anchor, entity.Mount))
         issues.Error(EnIssueCode.MapEntityMountOffPlane,
@@ -563,11 +564,14 @@ internal static partial class MapObjectChecks
   /// <summary>
   /// The support and pose of a carried entity: <see cref="EnIssueCode.MapEntitySupportInvalid"/> (subjects: the entity,
   /// the support), else, when both entities' placement is checkable and both types' stacking data valid,
-  /// <see cref="EnIssueCode.MapEntityNotOnSurface"/>.
+  /// <see cref="EnIssueCode.MapEntityNotOnSurface"/>, or for a held entity <see cref="EnIssueCode.MapEntityHoldInvalid"/>,
+  /// also when an earlier one is held there (<paramref name="held"/>) or there is no support.
   /// The support is known to be a live entity (stage 2).
   /// </summary>
-  private static void CheckEntitySupport(LilMap map, LilEntity entity, LilIssueSubject subject, IssueCollector issues)
+  private static void CheckEntitySupport(LilMap map, LilEntity entity, Dictionary<(int Support, int Hold), int> held, LilIssueSubject subject, IssueCollector issues)
   {
+    if (entity.Support == 0 && entity.Hold is { } none)
+      issues.Error(EnIssueCode.MapEntityHoldInvalid, Invariant($"Entity {entity.Id} has Hold {none}, but no support that could hold it."), subject);
     if (entity.Support == 0 || entity.Type == 0) return;
     var type = map.EntityTypes[entity.Type];
     var supportSubject = LilIssueSubject.Entity(entity.Support);
@@ -580,13 +584,24 @@ internal static partial class MapObjectChecks
     var supportType = map.EntityTypes[support.Type];
     if (!IsPlacementCheckable(map, entity) || !IsPlacementCheckable(map, support)) return;
     if (HasStackingProblem(type) || HasStackingProblem(supportType)) return; // reported by the table checks
+    if (entity.Hold is { } hold)
+    {
+      if (StackingRules.HoldProblem(map, entity, type, support, supportType) is { } holdProblem)
+        issues.Error(EnIssueCode.MapEntityHoldInvalid, Invariant($"Entity {entity.Id} isn't where it is held: {holdProblem}."), subject, supportSubject);
+      else if (!held.TryAdd((support.Id, hold), entity.Id))
+        issues.Error(EnIssueCode.MapEntityHoldInvalid,
+          Invariant($"Entity {entity.Id} is held at hold {hold} of entity {support.Id}, as entity {held[(support.Id, hold)]} is."), subject, supportSubject,
+          LilIssueSubject.Entity(held[(support.Id, hold)]));
+      return;
+    }
     if (StackingRules.PoseProblem(map, entity, type, support, supportType) is { } poseProblem)
       issues.Error(EnIssueCode.MapEntityNotOnSurface, Invariant($"Entity {entity.Id} doesn't rest on its support: {poseProblem}."), subject, supportSubject);
   }
 
-  /// <summary>Whether an entity type's stacking data (surfaces, rest faces) is invalid.</summary>
+  /// <summary>Whether an entity type's stacking data (surfaces, rest faces, holds) is invalid.</summary>
   private static bool HasStackingProblem(LilEntityType type) =>
-    StackingRules.TypeProblem(type.Box.Min, type.Box.Max, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null;
+    StackingRules.TypeProblem(type.Box.Min, type.Box.Max, type.Occupancy, type.Surfaces, type.RestFaces, isEntryZero: type.Id == 0) is not null
+    || StackingRules.HoldsProblem(type.Box.Min, type.Box.Max, type.Holds, isEntryZero: type.Id == 0) is not null;
 
   /// <summary>
   /// The root of a carried entity that takes part in collision: its support is fit, and the placement of both its

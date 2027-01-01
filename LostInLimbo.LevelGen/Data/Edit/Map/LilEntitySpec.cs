@@ -38,9 +38,15 @@ public sealed record LilEntitySpec
   public EnMount Mount { get; init; }
 
   /// <summary>
-  /// Id of the live entity this one stands on (its support), 0 = none (on the grid). See <see cref="LilEntity.Support"/>.
+  /// Id of the live entity that carries this one (its support), 0 = none (on the grid). See <see cref="LilEntity.Support"/>.
   /// </summary>
   public int Support { get; init; }
+
+  /// <summary>
+  /// Index of the place at which the support holds it, at least 0; <see langword="null"/> = it stands on the support. Only with a <see cref="Support"/>. See
+  /// <see cref="LilEntity.Hold"/>.
+  /// </summary>
+  public int? Hold { get; init; }
 
   /// <summary>Graph POI this entity realizes; set exactly when <see cref="Kind"/> is <see cref="EnEntityKind.Poi"/>, unique among live entities.</summary>
   public Guid? PoiId { get; init; }

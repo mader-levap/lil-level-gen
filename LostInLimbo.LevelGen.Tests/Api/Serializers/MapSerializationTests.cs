@@ -123,6 +123,7 @@ public sealed class MapSerializationTests
       writer.Write((byte)0); // rest faces
       writer.Write(index + 1);
       writer.Write(0);       // surfaces
+      writer.Write(0);       // holds
     }
     writer.Write(1);          // spaces
     writer.Write((byte)0);    // removed
@@ -755,13 +756,13 @@ public sealed class MapSerializationTests
     [Fact]
     public void Read_UndefinedHiddenSides_AreRejected()
     {
-      // Arrange: A saved map with one piece whose finishes are recognizable; the hidden sides follow them.
+      // Arrange: A saved map with one piece whose finishes are recognizable; the color seed and the hidden sides follow them.
       const ushort marker = 0x5A6B;
       var map = new LilMap();
-      map.Pieces.Add(new LilPiece { Materials = LilPieceMaterials.All(marker), HiddenSides = EnPieceSides.All });
+      map.Pieces.Add(new LilPiece { Materials = LilPieceMaterials.All(marker), ColorSeed = 7, HiddenSides = EnPieceSides.All });
       var data = Save(map);
       byte[] markerBytes = [0x6B, 0x5A, 0x6B, 0x5A, 0x6B, 0x5A];
-      var sidesAt = Enumerable.Range(0, data.Length - 6).Single(index => data.AsSpan(index, 6).SequenceEqual(markerBytes)) + 6;
+      var sidesAt = Enumerable.Range(0, data.Length - 6).Single(index => data.AsSpan(index, 6).SequenceEqual(markerBytes)) + 6 + sizeof(int);
       Assert.True(data[sidesAt] == (byte)EnPieceSides.All, $"Byte {data[sidesAt]} should be the hidden sides.");
 
       // Act: Set an undefined bit.

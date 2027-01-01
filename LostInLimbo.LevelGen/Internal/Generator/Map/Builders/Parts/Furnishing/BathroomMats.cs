@@ -19,10 +19,16 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 internal static class BathroomMats
 {
   /// <summary>
-  /// Role of a mat with a cutout for the foot of a toilet. Its pivot belongs under the middle of the toilet's front edge, so what lies
+  /// Role of a mat that lies at a toilet. Its pivot belongs under the middle of the toilet's front edge, so what lies
   /// behind it is under the bowl.
   /// </summary>
   public const string ToiletMat = "t.mat.toilet";
+
+  /// <summary>Tag of a <see cref="ToiletMat"/> with a cutout for the foot of a toilet.</summary>
+  public const string CutoutMat = "t.mat.toilet.cutout";
+
+  /// <summary>Tag of a <see cref="ToiletMat"/> without a cutout, for toilets that have no foot.</summary>
+  public const string WholeMat = "t.mat.toilet.whole";
 
   /// <summary>Role of a mat to step on, wet; its pivot is in its middle.</summary>
   public const string BathMat = "t.mat.bath";
@@ -30,16 +36,20 @@ internal static class BathroomMats
   /// <summary>Space between a bath and the mat in front of it, meters.</summary>
   private const float BathGap = 0.05f;
 
-  /// <summary>Lay a mat around the foot of each toilet, all alike where they fit.</summary>
+  /// <summary>
+  /// Lay a mat at each toilet: around its foot, or one without a cutout where it hangs on a wall. Those for the same kind of toilet are alike where
+  /// they fit.
+  /// </summary>
   /// <param name="planner">Planner of the area.</param>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
   public static void LayAtToilets(PlacementPlanner planner)
   {
     if (planner is null) throw new ArgumentNullException(nameof(planner));
-    var toilets = planner.Find(BathroomFixtures.Toilet);
-    if (toilets.Count == 0) return;
-    var choice = planner.Choose([ToiletMat]);
-    foreach (var (toilet, asset) in toilets) LayBefore(planner, toilet, asset, choice, _ => 0f, toilet.Id);
+    foreach (var kind in planner.Find(BathroomFixtures.Toilet).GroupBy(found => found.Asset.Tags.Contains(BathroomFixtures.HungToilet)))
+    {
+      var choice = planner.Choose([ToiletMat, kind.Key ? WholeMat : CutoutMat]);
+      foreach (var (toilet, asset) in kind) LayBefore(planner, toilet, asset, choice, _ => 0f, toilet.Id);
+    }
   }
 
   /// <summary>Lay a mat in front of each bath and shower where one fits.</summary>

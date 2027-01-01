@@ -88,6 +88,18 @@ internal sealed class PieceVariants
   /// <returns>The number; 0, the base look, when the asset has none with it.</returns>
   public static int Shared(ThmAsset asset, int look) => look >= 0 && look <= asset.Variants.Count ? look : 0;
 
+  /// <summary>The number that decides colors from color sets.</summary>
+  /// <param name="scope">The area that decides.</param>
+  /// <param name="variants">Whether everything in the area shares it, or every piece has its own.</param>
+  /// <param name="source">Tells pieces of one area apart; counts only for <see cref="EnVariantScope.Piece"/>.</param>
+  /// <returns>The number; never 0, which stands for none.</returns>
+  public static int ColorSeed(LookScope scope, EnVariantScope variants, long source)
+  {
+    var seed = SeedDerivation.Derive(scope.Seed, SeedChannels.Color);
+    if (variants == EnVariantScope.Piece) seed = SeedDerivation.Derive(seed, source);
+    return unchecked((int)(seed >>> 32)) is not 0 and var number ? number : 1;
+  }
+
   /// <summary>Seed of an asset's look in an area.</summary>
   private static long SeedOf(string key, LookScope scope) => SeedDerivation.Derive(scope.Seed, SeedChannels.Variant, SeedDerivation.FromText(CatalogKeys.Normalize(key)));
 

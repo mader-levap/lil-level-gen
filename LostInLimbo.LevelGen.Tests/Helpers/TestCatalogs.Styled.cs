@@ -54,6 +54,7 @@ internal static partial class TestCatalogs
         {
           Id = "tests.styled",
           BoundaryTypes = new Dictionary<string, ThmBoundaryType>(debug.Assets.BoundaryTypes.Concat(valid.BoundaryTypes)),
+          ColorSets = valid.ColorSets,
           Materials = new Dictionary<string, ThmMaterial>(debug.Assets.Materials.Concat(valid.Materials)),
           Assets = assets,
         },

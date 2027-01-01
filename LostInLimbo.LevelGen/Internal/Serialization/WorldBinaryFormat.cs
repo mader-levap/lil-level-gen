@@ -109,8 +109,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized finish: key.</summary>
   public const int FinishSize = IntSize;
 
-  /// <summary>Smallest serialized entity type: box, inner box, map collision count, occupancy, rest faces, key, surface count.</summary>
-  public const int MinEntityTypeSize = Vector3Size * 4 + EnumSize * 2 + IntSize + CountSize * 2;
+  /// <summary>Smallest serialized entity type: box, inner box, map collision count, occupancy, rest faces, key, surface count, hold count.</summary>
+  public const int MinEntityTypeSize = Vector3Size * 4 + EnumSize * 2 + IntSize + CountSize * 3;
 
   /// <summary>Serialized map collision box: min and max corner, clear flag.</summary>
   public const int MapCollisionSize = Vector3Size * 2 + FlagSize;
@@ -155,8 +155,8 @@ internal static class WorldBinaryFormat
   /// <summary>Serialized portal: removed, two ends, turn, direction.</summary>
   public const int PortalSize = FlagSize + PortalEndSize * 2 + EnumSize * 2;
 
-  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, support, POI and variant presence.</summary>
-  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + IntSize + FlagSize * 2;
+  /// <summary>Smallest serialized entity: removed, kind, type, space, position, rotation, anchor, mount, support, hold, POI and variant presence.</summary>
+  public const int MinEntitySize = FlagSize + EnumSize + UShortSize + IntSize + Vector3Size + QuaternionSize + PointSize + EnumSize + IntSize + FlagSize * 3;
 
   /// <summary>Serialized object reference: object kind, id.</summary>
   public const int ObjectRefSize = EnumSize + IntSize;
@@ -166,9 +166,9 @@ internal static class WorldBinaryFormat
 
   /// <summary>
   /// Smallest serialized piece: asset key, variant, space, position, rotation, scale, and its source
-  /// (kind, box and rect presence flags, id), then its three finishes and hidden sides.
+  /// (kind, box and rect presence flags, id), then its three finishes, color seed and hidden sides.
   /// </summary>
-  public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize + UShortSize * 3 + EnumSize;
+  public const int MinPieceSize = IntSize * 3 + Vector3Size + QuaternionSize + Vector3Size + EnumSize + FlagSize * 2 + IntSize + UShortSize * 3 + IntSize + EnumSize;
 
   /// <summary>Serialized cell: fill, shape, material, feature.</summary>
   public const int CellSize = EnumSize + EnumSize + UShortSize + IntSize;

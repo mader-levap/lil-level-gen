@@ -2,6 +2,7 @@ using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Internal.Theme;
 using LostInLimbo.LevelGen.Internal.Theme.Selection;
 
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
@@ -12,6 +13,7 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// (<see cref="LilEntity.Support"/>) takes its root's shift instead, so it moves with what it stands on. Deterministic.
 /// </summary>
 /// <remarks>
+/// A slot that takes the finish of a wall gets that of the wall the entity touches (<see cref="WallContact.TouchedFace"/>), as the wall itself shows it.
 /// The look is the entity's own when it names one, otherwise that of the area owning its anchor. A type the catalog lacks
 /// keeps its key, in the base look, and so does a look the asset lacks.
 /// </remarks>
@@ -80,15 +82,28 @@ internal sealed class EntityPieces
     IsRealizable(map, entity, out var root);
     var shift = DrawnFit.Of(map, root).Shift;
     var asset = _context.Assets.Of(map.EntityTypes[entity.Type].Key);
-    _context.Add(new PieceData(asset.KeyId, LookOf(entity, asset), entity.Position + shift, entity.Rotation, Vector3.One, default), entity.SpaceId,
+    var look = LookOf(entity, asset);
+    var colorSeed = _context.ColorSeedOf(asset, look, AreaOf(entity), PieceContext.SourceOf(entity.Id, 0));
+    _context.Add(new PieceData(asset.KeyId, look, entity.Position + shift, entity.Rotation, Vector3.One, MaterialsOf(entity, asset), colorSeed), entity.SpaceId,
       new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id));
   }
+
+  /// <summary>The materials of an entity: none, except for one that takes the finish of the wall it touches.</summary>
+  private LilPieceMaterials MaterialsOf(LilEntity entity, PieceAsset asset)
+  {
+    if (asset.Asset is not { } found || !AssetRules.TakesWallFinish(found) || WallContact.TouchedFace(_context.Map, entity) is not var (face, side)) return default;
+    var finish = _context.FacesOf(entity.SpaceId).FinishOf(face, _context.Map.Spaces[entity.SpaceId - 1].GetFace(face), side);
+    return new LilPieceMaterials(finish, 0, 0);
+  }
+
+  /// <summary>The area that decides how an entity looks; null for none.</summary>
+  private LookScope? AreaOf(LilEntity entity) => _context.FacesOf(entity.SpaceId).AreaAt(entity.Anchor)?.Leaf;
 
   /// <summary>The look of an entity.</summary>
   private int LookOf(LilEntity entity, PieceAsset asset)
   {
     if (asset.Asset is not { } found) return 0;
     if (entity.Variant is { } own) return PieceVariants.Shared(found, own);
-    return _context.LookOf(asset, _context.FacesOf(entity.SpaceId).AreaAt(entity.Anchor)?.Leaf, PieceContext.SourceOf(entity.Id, 0));
+    return _context.LookOf(asset, AreaOf(entity), PieceContext.SourceOf(entity.Id, 0));
   }
 }

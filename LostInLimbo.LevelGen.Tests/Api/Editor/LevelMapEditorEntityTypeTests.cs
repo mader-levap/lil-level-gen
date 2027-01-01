@@ -99,7 +99,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Assert.Equal(2, editor.Map.EntityTypes.Count);
     }
 
-    /// <summary>Specs under the lamp's key that differ from it in one field: box, occupancy, rest faces, inner box or surfaces.</summary>
+    /// <summary>Specs under the lamp's key that differ from it in one field: box, occupancy, rest faces, inner box, surfaces or holds.</summary>
     public static TheoryData<LilEntityTypeSpec> ConflictingSpecs => new()
     {
       Lamp with { Box = Lamp.Box with { Max = new Vector3(0.2f, 0.2f, 1.8f) } },
@@ -113,6 +113,7 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { MapCollisions = [new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 1.9f))] },
       Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max)] },
       Lamp with { Surfaces = [new LilEntitySurface(new Vector3(-0.2f, -0.2f, 1.7f), new Vector3(0.2f, 0.2f, 1.7f))] },
+      Lamp with { Holds = [new Vector3(0f, 0f, 1f)] },
     };
 
     [Fact]
@@ -129,6 +130,22 @@ public sealed class LevelMapEditorEntityTypeTests
       // Assert: Surfaces compare by value; the stored entry holds them.
       Assert.True(first == second, "Equal surfaces deduplicate.");
       Assert.True(editor.Map.EntityTypes[first].Surfaces.SequenceEqual([top]), "The surface is stored.");
+    }
+
+    [Fact]
+    public void AddEntityType_SameHoldsInNewList_ReturnsSameIndex()
+    {
+      // Arrange: A lamp on the wall, without a body, that holds something at a corner of its box.
+      var flat = Lamp with { Occupancy = EnOccupancy.Surface, Holds = [Lamp.Box.Max] };
+      var editor = new LevelMapEditor(new LilMap(), 0);
+      var first = editor.AddEntityType(flat);
+
+      // Act: Add it again with an equal hold in another list.
+      var second = editor.AddEntityType(flat with { Holds = new List<Vector3> { Lamp.Box.Max } });
+
+      // Assert: Holds compare by value; the stored entry has them.
+      Assert.True(first == second, "Equal holds deduplicate.");
+      Assert.Equal([Lamp.Box.Max], editor.Map.EntityTypes[first].Holds);
     }
 
     [Theory]
@@ -195,6 +212,9 @@ public sealed class LevelMapEditorEntityTypeTests
       Lamp with { MapCollisions = [null!] },                                 // null entry (deliberately invalid input)
       Lamp with { MapCollisions = [new(Lamp.Box.Min, Lamp.Box.Max), new(Lamp.Box.Min, new Vector3(0.2f, 0.2f, 2.8f), true)] }, // the second is bad
       Lamp with { Surfaces = null! },                                        // null list (deliberately invalid input)
+      Lamp with { Holds = null! },                                           // null list (deliberately invalid input)
+      Lamp with { Holds = [Vector3.Zero, new Vector3(0f, 0f, 1.8f)] },       // the second is above the box
+      Lamp with { Holds = [new Vector3(0f, float.NaN, 0f)] },
       Lamp with { RestFaces = (EnRestFaces)0x40 },                           // undefined rest-face bit
       Lamp with { Surfaces = [Surface(new Vector3(float.NaN, -0.2f, 1f), new Vector3(0.2f, 0.2f, 1f))] },          // non-finite
       Lamp with { Surfaces = [Surface(new Vector3(0.1f, -0.2f, 1f), new Vector3(-0.1f, 0.2f, 1f))] },              // min > max on X

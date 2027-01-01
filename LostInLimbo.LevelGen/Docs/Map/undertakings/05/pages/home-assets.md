@@ -335,10 +335,11 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
-| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern`; keeps the space of a sitting person clear *(2026-12-27)* |
-| `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old`, `t.cistern` |
-| `home.bath.toilet.highcistern.back` | 0.4 × 0.7 × 1.9 | C | the version with a wall behind it, on which the cistern hangs; the other one has a post for it *(2026-12-31, user)* |
-| `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.0 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, with a ledge on top; space for a person as above *(2026-12-27)* |
+| `home.bath.toilet` | 0.4 × 0.7 × 0.8 | C | against a wall; clearance in front; `t.cistern`; keeps the space of a sitting person clear *(2026-12-27)*; its lid opens *(2026-12-31, user)* |
+| `home.bath.toilet.highcistern` | 0.4 × 0.7 × 1.9 | C | `old`, `t.cistern`; its lid opens |
+| `home.bath.toilet.highcistern.back` | 0.4 × 0.7 × 1.9 | C | the version with a wall behind it, on which the cistern hangs; the other one has two posts for it *(2026-12-31, user)* |
+| `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.2 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, covered also on top, where things can stand, with the finish of the wall it touches, or blue mosaic where it stands free *(2027-01-01, user)*; space for a person as above *(2026-12-27)*; its lid opens |
+| `home.bath.toilet.lid`, `.lid.wood` | 0.37 × 0.47 × 0.03 | - | the lids, `EntityPart`: moving parts that turn about X at the hinges; plastic for `toilet` and `.enclosed`, wood for the high cistern *(2026-12-31, user)* |
 | `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall); keeps 0.4 m in front clear for a person, 1 to 1.8 m high, as all sinks *(2026-12-27)* |
 | `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
 | `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
@@ -357,10 +358,14 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.wallcabinet` | 0.4 × 0.15 × 0.5 | M: Wall | |
 | `home.bath.wallshelf` | 0.5 × 0.18 × 0.2 | M: Wall | |
 | `home.bath.wallshelf.narrow` | 0.4 × 0.18 × 0.2 | M: Wall | also fits over a toilet next to the mirror of a hand basin *(2026-12-27)* |
-| `home.bath.paperholder` | 0.14 × 0.12 × 0.14 | M: Wall, Surface | near the toilet |
+| `home.bath.paperholder` | 0.14 × 0.12 × 0.08 | M: Wall, Surface | near the toilet; holds a `t.paperroll.hung`: a half-used roll with a chance of 0.83 (`RoomTuning.PaperOnHolderChance`), an empty tube with one of 0.02 (`PaperTubeChance`), otherwise nothing *(2027-01-01, user)* |
+| `home.bath.paperroll.hung` | 0.1 × 0.1 × 0.11 | Body, only held | `t.paperroll.hung`, `t.paperroll.used`: a half-used roll on the bar of a paper holder; its pivot is the middle of its tube *(2027-01-01, user)* |
+| `home.bath.paperroll.tube` | 0.1 × 0.04 × 0.04 | Body, only held | `t.paperroll.hung`, `t.paperroll.tube`: the bare cardboard tube of a used up roll; its pivot is as above *(2027-01-01, user)* |
+| `home.bath.paperroll` | 0.11 × 0.11 × 0.1 | Body, rests on its bottom | `t.paperroll`: a full roll that stands on the box of the modern toilet, with a chance of 0.5 (`RoomTuning.PaperRollChance`), but not under a cabinet or shelf, where it is too high *(2027-01-01, user)* |
 | `home.bath.laundrybasket` | 0.4 × 0.3 × 0.55 | | 0.35 m above kept clear, to open the lid |
 | `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |
-| `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
+| `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`, `t.mat.toilet.cutout`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
+| `home.bath.mat.toilet.whole`, `.whole.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`, `t.mat.toilet.whole`: without a cutout, at toilets with the tag `t.toilet.hung`, which have no foot; its pivot as above *(2027-01-01, user)*. All mats have the material `home.mat.terry`, whose color comes from the color set `bathmat`, one per room |
 | `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |
 | tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | P2.3 |
 

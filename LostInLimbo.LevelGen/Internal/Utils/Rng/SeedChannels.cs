@@ -27,6 +27,9 @@ internal static class SeedChannels
   /// <summary>Salt for the look drawn for an asset (derived from an area's seed).</summary>
   public const long Variant = 0x76617269616E74L; // "variant"
 
+  /// <summary>Salt for the colors that things in an area draw from color sets (derived from the area's seed).</summary>
+  public const long Color = 0x636F6C6F72L; // "color"
+
   /// <summary>Salt for whether a component of an opening has a look of its own (derived from an area's seed).</summary>
   public const long Mismatch = 0x6D69736D61746368L; // "mismatch"
 

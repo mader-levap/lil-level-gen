@@ -33,6 +33,12 @@ public sealed record ThmAssets
   /// <summary>Structure of walls, slabs and railings, by key; not null.</summary>
   public IReadOnlyDictionary<string, ThmBoundaryType> BoundaryTypes { get; init; } = new Dictionary<string, ThmBoundaryType>();
 
+  /// <summary>
+  /// Colors with weights, by key; not null. A material whose parameter <c>color</c> doesn't start with <c>#</c> names one of these sets, and
+  /// every piece gets one of its colors (<see cref="Api.Map.MaterialColorSets"/>).
+  /// </summary>
+  public IReadOnlyDictionary<string, IReadOnlyList<ThmColor>> ColorSets { get; init; } = new Dictionary<string, IReadOnlyList<ThmColor>>();
+
   /// <summary>Surface looks, by key; not null. A finish in a map names one of these.</summary>
   public IReadOnlyDictionary<string, ThmMaterial> Materials { get; init; } = new Dictionary<string, ThmMaterial>();
 

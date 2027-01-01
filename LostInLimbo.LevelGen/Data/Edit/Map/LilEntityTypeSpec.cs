@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
@@ -48,6 +49,12 @@ public sealed record LilEntityTypeSpec
   /// </summary>
   public IReadOnlyList<LilEntitySurface> Surfaces { get; init; } = [];
 
-  /// <summary>Faces the type may rest on when carried; only defined flags. Defaults to <see cref="EnRestFaces.Bottom"/> (upright).</summary>
+  /// <summary>
+  /// Places at which the type holds another entity, as where the pivot of that one is, meters, relative to the own pivot; not null. Each must be finite and lie
+  /// within the box.
+  /// </summary>
+  public IReadOnlyList<Vector3> Holds { get; init; } = [];
+
+  /// <summary>Faces the type may rest on when it stands on another; only defined flags. Defaults to <see cref="EnRestFaces.Bottom"/> (upright).</summary>
   public EnRestFaces RestFaces { get; init; } = EnRestFaces.Bottom;
 }

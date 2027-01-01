@@ -203,7 +203,7 @@ internal static class MapIntegrity
       if (entry.Id != index)
         issues.Error(EnIssueCode.MapIdNotDense, Invariant($"Entity type at index {index} has id {entry.Id}."), LilIssueSubject.EntityType(index));
       foreach (var (name, value) in new (string, object?)[]
-        { ("Box", entry.Box), ("InnerBox", entry.InnerBox), ("MapCollisions", entry.MapCollisions), ("Surfaces", entry.Surfaces) })
+        { ("Box", entry.Box), ("InnerBox", entry.InnerBox), ("MapCollisions", entry.MapCollisions), ("Surfaces", entry.Surfaces), ("Holds", entry.Holds) })
       {
         if (value is null) issues.Error(EnIssueCode.MapListNull, Invariant($"Entity type {index} {name} is null."), LilIssueSubject.EntityType(index));
       }

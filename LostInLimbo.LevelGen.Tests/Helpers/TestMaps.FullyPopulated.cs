@@ -207,14 +207,22 @@ internal static partial class TestMaps
         Kind = EnEntityKind.Prop, Type = cup, SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 1f),
         Rotation = new Quaternion(0f, 0f, 0.70710677f, 0.70710677f), Support = bed,
       });
+      editor.AddEntity(new LilEntitySpec
+      {
+        Kind = EnEntityKind.Prop, Type = cup, SpaceId = MainSpace, Anchor = new LilPoint(-3, 0, 0), Position = new Vector3(-2.5f, 0.5f, 0.5f) + BedHold, Support = bed, Hold = 1,
+      });
     }
 
-    /// <summary>The bed's type: the default entity box with its whole top as an open surface.</summary>
+    /// <summary>The second of the two places at which the bed holds something.</summary>
+    private static readonly Vector3 BedHold = new(0.15f, 0.1f, 0.2f);
+
+    /// <summary>The bed's type: the default entity box with its whole top as an open surface, and two holds.</summary>
     private static ushort BedType(LevelMapEditor editor) =>
       editor.AddEntityType(new LilEntityTypeSpec
       {
         Key = "prop.bed", Box = new(DefaultEntityBox.Min, DefaultEntityBox.Max), Occupancy = EnOccupancy.Body,
         Surfaces = [new LilEntitySurface(new Vector3(-0.25f, -0.25f, 0.5f), new Vector3(0.25f, 0.25f, 0.5f))],
+        Holds = [Vector3.Zero, BedHold],
       });
 
     /// <summary>One removed object of every kind, made by the removal helpers.</summary>
@@ -257,7 +265,8 @@ internal static partial class TestMaps
       {
         Key = asset, Variant = 2, SpaceId = MainSpace, Position = new Vector3(-3f, -1f, 0f), Rotation = new Quaternion(0f, 0f, 1f, 0f),
         Scale = new Vector3(1f, 2f, 1f), Source = new LilPieceSource(EnPieceSource.Cells, Box(-3, -1, 0, -3, -1, 1), null, 0),
-        Materials = new LilPieceMaterials(plasterFinish, plasterFinish, plasterFinish), HiddenSides = EnPieceSides.MinX | EnPieceSides.MaxZ,
+        Materials = new LilPieceMaterials(plasterFinish, plasterFinish, plasterFinish), ColorSeed = -123456789,
+        HiddenSides = EnPieceSides.MinX | EnPieceSides.MaxZ,
       });
       editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Faces, null, WindowRect, 0) });
       editor.AddPiece(new LilPieceSpec { Key = asset, SpaceId = MainSpace, Source = new LilPieceSource(EnPieceSource.Opening, null, null, 1) });

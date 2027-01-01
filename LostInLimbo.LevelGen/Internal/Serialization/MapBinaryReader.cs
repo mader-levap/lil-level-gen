@@ -74,6 +74,7 @@ internal static class MapBinaryReader
         Key = reader.ReadInt32(),
         Surfaces = ReadList(reader, "entity surface", EntitySurfaceSize, itemReader =>
           new LilEntitySurface(ReadVector3(itemReader), ReadVector3(itemReader), ReadFlags<EnRestFaces>(itemReader, "entity surface face"))),
+        Holds = ReadList(reader, "entity hold", Vector3Size, ReadVector3),
       });
     }
 
@@ -282,6 +283,7 @@ internal static class MapBinaryReader
       Anchor = ReadPoint(reader),
       Mount = ReadEnum<EnMount>(reader, "entity mount"),
       Support = reader.ReadInt32(),
+      Hold = ReadFlag(reader, "entity hold presence") ? reader.ReadInt32() : null,
       PoiId = ReadFlag(reader, "entity POI presence") ? ReadGuid(reader) : null,
       Variant = ReadFlag(reader, "entity variant presence") ? reader.ReadInt32() : null,
     };
@@ -321,6 +323,7 @@ internal static class MapBinaryReader
     LilFaceRect? rect = ReadFlag(reader, "piece source rect presence") ? ReadFaceRect(reader) : null;
     piece.Source = new LilPieceSource(kind, box, rect, reader.ReadInt32());
     piece.Materials = new LilPieceMaterials(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
+    piece.ColorSeed = reader.ReadInt32();
     piece.HiddenSides = ReadFlags<EnPieceSides>(reader, "piece hidden sides");
     return piece;
   }

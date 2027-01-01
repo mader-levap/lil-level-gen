@@ -311,8 +311,8 @@ public sealed class BathroomBuilderTests
           people++;
           foreach (var other in props.Where(other => other.Id != fixture.Id))
           {
-            var (min, max) = DrawnBoxOf(run, other);
-            Assert.False(Overlaps(min, max, Vector3.Min(a, b) + drawn, Vector3.Max(a, b) + drawn), $"{what}: {run.KeyOf(other)} before {run.KeyOf(fixture)}.");
+            foreach (var (min, max) in SolidBoxesOf(run, other))
+              Assert.False(Overlaps(min, max, Vector3.Min(a, b) + drawn, Vector3.Max(a, b) + drawn), $"{what}: {run.KeyOf(other)} before {run.KeyOf(fixture)}.");
           }
         }
 
@@ -336,6 +336,24 @@ public sealed class BathroomBuilderTests
     var subtheme = new ThmSubtheme { Weight = 100_000f, Context = new ThmContext { Prefer = new Dictionary<string, float> { ["c.luxury"] = factor } } };
     var subthemes = new Dictionary<string, ThmSubtheme>(theme.Subthemes) { ["villa"] = subtheme };
     return ThmCatalog.Create(home.Assets, home.Degeneration, [theme with { Subthemes = subthemes }]);
+  }
+
+  /// <summary>
+  /// The parts of an entity that are really there, as they are drawn: the box behind a modern toilet reaches higher than its bowl, for example. Its whole
+  /// box when the catalog doesn't tell.
+  /// </summary>
+  private static IEnumerable<(Vector3 Min, Vector3 Max)> SolidBoxesOf(RoomRun run, LilEntity entity)
+  {
+    var type = run.Map.EntityTypes[entity.Type];
+    var (drawnMin, drawnMax) = DrawnBoxOf(run, entity);
+    var solid = type.MapCollisions.Where(collision => !collision.Clear).ToList();
+    if (solid.Count == 0) return [(drawnMin, drawnMax)];
+    var place = drawnMin - EntityFootprint.WorldBox(entity, type).Min + entity.Position;
+    return solid.Select(box =>
+    {
+      var (a, b) = (Vector3.Transform(box.Min, entity.Rotation), Vector3.Transform(box.Max, entity.Rotation));
+      return (Vector3.Min(a, b) + place, Vector3.Max(a, b) + place);
+    });
   }
 
   /// <summary>Whether two boxes share space.</summary>

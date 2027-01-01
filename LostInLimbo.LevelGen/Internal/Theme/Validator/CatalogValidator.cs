@@ -24,6 +24,8 @@ internal static class CatalogValidator
     OpeningChecks.Check(checks);
     MovingPartChecks.Check(checks);
     WallVersionChecks.Check(checks);
+    HoldChecks.Check(checks);
+    ColorSetChecks.Check(checks);
     DegenerationChecks.Check(checks);
     ThemeChecks.Check(checks);
     DefaultsChecks.Check(checks);

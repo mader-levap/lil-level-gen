@@ -34,6 +34,9 @@ public sealed record LilPieceSpec
   /// <summary>Materials the asset's slots read from the piece; each 0 (none) or an index into the map's finishes.</summary>
   public LilPieceMaterials Materials { get; init; }
 
+  /// <summary>Decides its colors from color sets; any number, 0 for none (see <see cref="LilPiece.ColorSeed"/>).</summary>
+  public int ColorSeed { get; init; }
+
   /// <summary>
   /// Sides that are completely covered and need not be drawn, per local axis; none by default, and always none for a
   /// feature or entity source (see <see cref="LilPiece.HiddenSides"/>).

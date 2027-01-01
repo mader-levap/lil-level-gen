@@ -71,8 +71,13 @@ internal sealed class OpeningPieces
   #region Models
 
   /// <summary>The asset's own model: on the outline, never scaled.</summary>
-  private static PieceData OwnModel(OpeningLayout layout, PieceAsset asset, ThmAsset model) =>
-    new(asset.KeyId, layout.Look, layout.PositionAt(model.Place, null), PanelFrame.Rotation(layout.Normal, layout.IsTurnedAt(model.Place)), Vector3.One, default);
+  private PieceData OwnModel(OpeningLayout layout, PieceAsset asset, ThmAsset model) =>
+    new(asset.KeyId, layout.Look, layout.PositionAt(model.Place, null), PanelFrame.Rotation(layout.Normal, layout.IsTurnedAt(model.Place)), Vector3.One, default,
+      ColorSeedOf(layout, asset, layout.Look));
+
+  /// <summary>What decides the colors of a part of an opening: the same for all of them, as the opening's own asset says whether others share it.</summary>
+  private int ColorSeedOf(OpeningLayout layout, PieceAsset part, int look) =>
+    _context.ColorSeedOf(part, look, layout.Area?.Leaf, PieceContext.SourceOf(layout.Opening.Id, 0), layout.Model?.VariantScope);
 
   /// <summary>What stands in for a missing asset: a box in the clear area, as deep as the wall.</summary>
   private PieceData Missing(OpeningLayout layout) => Missing(layout, layout.DepthAt(EnOpeningPlace.Middle), layout.IsTurned, 2 * layout.Half);
@@ -92,7 +97,8 @@ internal sealed class OpeningPieces
       return Missing(layout, layout.DepthAt(component.Place), isTurned, isThrough ? 2 * layout.Half : PieceContext.MinDepth);
     var look = layout.Area is { } area ? _context.Variants.OfComponent(asset, layout.Look, area.Leaf, layout.Opening.Id, index) : 0;
     var scale = isThrough ? Vector3.One with { Y = MathF.Max(2 * layout.Half, PieceContext.MinDepth) } : Vector3.One;
-    return new PieceData(part.KeyId, look, layout.PositionOf(component), PanelFrame.Rotation(layout.Normal, isTurned), scale, default);
+    return new PieceData(part.KeyId, look, layout.PositionOf(component), PanelFrame.Rotation(layout.Normal, isTurned), scale, default,
+      ColorSeedOf(layout, part, look));
   }
 
   /// <summary>
@@ -116,9 +122,10 @@ internal sealed class OpeningPieces
     // Along a stretched axis its box starts at the clear area's edge, wherever the pivot is.
     var anchor = asset.Anchor ?? new Vector2(0.5f, 0.5f);
     var share = new Vector2(isWide ? -low.X * scale.X / layout.Clear.SizeU : anchor.X, isHigh ? -low.Z * scale.Z / layout.Clear.SizeV : anchor.Y);
-    var look = _context.LookOf(chosen, layout.Area?.Leaf, PieceContext.SourceOf(opening.Id, isBack ? DressingPart + 1 : DressingPart));
-    return new PieceData(drawn.KeyId, PieceVariants.Shared(asset, look), layout.PositionAt(n, isTurned, share),
-      PanelFrame.Rotation(layout.Normal, isTurned), scale, default);
+    var source = PieceContext.SourceOf(opening.Id, isBack ? DressingPart + 1 : DressingPart);
+    var look = PieceVariants.Shared(asset, _context.LookOf(chosen, layout.Area?.Leaf, source));
+    return new PieceData(drawn.KeyId, look, layout.PositionAt(n, isTurned, share), PanelFrame.Rotation(layout.Normal, isTurned), scale, default,
+      _context.ColorSeedOf(drawn, look, layout.Area?.Leaf, source, chosen.Asset!.VariantScope));
   }
 
   /// <summary>The box of a dressing that has none.</summary>

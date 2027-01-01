@@ -73,7 +73,8 @@ public sealed class RoomBuilderTests
   private static void AssertAccess(RoomRun run, string what)
   {
     var (map, space) = (run.Map, run.Map.Spaces[0]);
-    var held = run.Entities.Where(entity => entity.Kind != EnEntityKind.Reserve && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0)
+    // What something holds, such as paper on the wall, is a body, but takes no floor.
+    var held = run.Entities.Where(entity => entity.Kind != EnEntityKind.Reserve && entity.Hold is null && (map.EntityTypes[entity.Type].Occupancy & EnOccupancy.Body) != 0)
       .SelectMany(entity => EntityFootprint.Cells(entity, map.EntityTypes[entity.Type]).Cells()).ToHashSet();
     var doors = run.DoorCells;
     if (doors.Count == 0) return;

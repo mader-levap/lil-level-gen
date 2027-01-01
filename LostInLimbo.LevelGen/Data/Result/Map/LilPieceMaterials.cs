@@ -2,7 +2,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 
 /// <summary>
 /// Up to three materials of a <see cref="LilPiece"/>, for the material slots of its asset that read from the piece
-/// (<see cref="Theme.En.EnThmMaterialSource.Piece"/>). Each is an index into <see cref="LilMap.Finishes"/>; 0 = none. What a
+/// (<see cref="Theme.En.EnThmMaterialSource.Piece"/>, <see cref="Theme.En.EnThmMaterialSource.Wall"/>). Each is an index into <see cref="LilMap.Finishes"/>; 0 = none. What a
 /// number means depends on the asset's kind:
 /// <list type="bullet">
 /// <item>a panel of a whole wall or slab: <see cref="M0"/> its local −Y side, <see cref="M1"/> its +Y side;</item>
@@ -10,6 +10,7 @@ namespace LostInLimbo.LevelGen.Data.Result.Map;
 /// <item>a filler: its sides perpendicular to local X (<see cref="M0"/>), Y (<see cref="M1"/>) and Z (<see cref="M2"/>);</item>
 /// <item>a seam along an edge: the surfaces on its local −Z (<see cref="M0"/>) and +Z side (<see cref="M1"/>);</item>
 /// <item>a seam that is the threshold of a door: the floors on its local −Y (<see cref="M0"/>) and +Y side (<see cref="M1"/>);</item>
+/// <item>an entity with a slot that takes the finish of a wall: that finish (<see cref="M0"/>), 0 where it touches none;</item>
 /// <item>every other kind has materials of its own, so all are 0.</item>
 /// </list>
 /// </summary>

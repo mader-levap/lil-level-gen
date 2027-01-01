@@ -76,6 +76,21 @@ internal sealed record RoomTuning
   /// <summary>Chance of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
   public ChanceRange MatChance { get; init; } = new(0.35f, 0.7f);
 
+  /// <summary>Chance, from 0 to 1, that the holder for toilet paper at a toilet holds a roll with paper on it.</summary>
+  public float PaperOnHolderChance { get; init; } = 0.83f;
+
+  /// <summary>
+  /// Chance, from 0 to 1, that the holder at a toilet holds the cardboard tube of a used up roll instead. Nothing hangs on the holders that neither
+  /// chance covers, so both together should be at most 1.
+  /// </summary>
+  public float PaperTubeChance { get; init; } = 0.02f;
+
+  /// <summary>
+  /// Chance, from 0 to 1, that a roll of toilet paper stands on a toilet with room for it, such as the box of a hidden cistern. Under a cabinet or shelf
+  /// there is none, so fewer toilets have one.
+  /// </summary>
+  public float PaperRollChance { get; init; } = 0.5f;
+
   /// <summary>Chance, from 0 to 1, that a bathroom that could have a window has one.</summary>
   public float BathroomWindowChance { get; init; } = 0.15f;
 

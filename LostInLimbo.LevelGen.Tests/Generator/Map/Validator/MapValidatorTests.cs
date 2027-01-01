@@ -382,13 +382,13 @@ public sealed class MapValidatorTests
       new(LilIssueSubject.Portal(1), "Portal 1 From.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].From = map.Portals[0].From with { SpaceId = id }),
       new(LilIssueSubject.Portal(1), "Portal 1 To.SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Portals[0].To = map.Portals[0].To with { SpaceId = id }),
       new(LilIssueSubject.Entity(1), "Entity 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Entities[0].SpaceId = id),
-      new(LilIssueSubject.Entity(3), "Entity 3 Support", LilIssueSubject.Entity, 4, (map, id) => map.Entities[2].Support = id, Optional: true),
+      new(LilIssueSubject.Entity(3), "Entity 3 Support", LilIssueSubject.Entity, 5, (map, id) => map.Entities[2].Support = id, Optional: true),
       new(LilIssueSubject.ObjectLink(1), "Object link 1 A", LilIssueSubject.Opening, 4, (map, id) => map.ObjectLinks[0].A = LilMapObjectRef.Opening(id)),
       new(LilIssueSubject.ObjectLink(1), "Object link 1 B", LilIssueSubject.Feature, 3, (map, id) => map.ObjectLinks[0].B = LilMapObjectRef.Feature(id)),
       new(LilIssueSubject.Piece(1), "Piece at index 1 SpaceId", LilIssueSubject.Space, 2, (map, id) => map.Pieces[1].SpaceId = id),
       new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Opening, 4, (map, id) => SetSource(map, EnPieceSource.Opening, id)),
       new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Feature, 3, (map, id) => SetSource(map, EnPieceSource.Feature, id)),
-      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Entity, 4, (map, id) => SetSource(map, EnPieceSource.Entity, id)),
+      new(LilIssueSubject.Piece(2), "Piece at index 2 Source.Id", LilIssueSubject.Entity, 5, (map, id) => SetSource(map, EnPieceSource.Entity, id)),
     }.ToDictionary(field => $"{field.Name} to {field.Target(field.Removed)}");
 
     /// <summary>Names of <see cref="References"/>.</summary>
@@ -874,7 +874,7 @@ public sealed class MapValidatorTests
 
   /// <summary>
   /// Object links in every stage. The fixture holds live link 1 (chest 1 – bed 2) and removed link 2 (removed entity
-  /// 4 – bed 2), which is never checked.
+  /// 5 – bed 2), which is never checked.
   /// </summary>
   public sealed class ObjectLinkTests
   {
@@ -939,16 +939,16 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_LinkEndRemoved_ReportsMapReferenceRemoved()
     {
-      // Arrange: The live link's first end is the removed entity 4.
+      // Arrange: The live link's first end is the removed entity 5.
       var map = ValidMap();
-      map.ObjectLinks[0].A = LilMapObjectRef.Entity(4);
+      map.ObjectLinks[0].A = LilMapObjectRef.Entity(5);
 
       // Act: Validate it.
       var result = Validate(map);
 
       // Assert: The link and the removed entity are the subjects.
       Assert.Contains("link 1 A",
-        IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(4)).Message);
+        IssueAssert.SingleIssue(result, EnIssueCode.MapReferenceRemoved, LilIssueSubject.ObjectLink(1), LilIssueSubject.Entity(5)).Message);
     }
 
     [Theory]
@@ -1047,10 +1047,10 @@ public sealed class MapValidatorTests
     [Fact]
     public void Validate_RemovedLinkToRemovedEntity_IsClean()
     {
-      // Arrange: The fixture as built: removed link 2 names removed entity 4.
+      // Arrange: The fixture as built: removed link 2 names removed entity 5.
       var map = ValidMap();
-      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(4) && map.Entities[3].Removed,
-        "Fixture changed: link 2 no longer names removed entity 4.");
+      Assert.True(map.ObjectLinks[1] is { Removed: true } link && link.A == LilMapObjectRef.Entity(5) && map.Entities[4].Removed,
+        "Fixture changed: link 2 no longer names removed entity 5.");
 
       // Act: Validate it.
       var result = Validate(map);

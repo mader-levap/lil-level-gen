@@ -99,6 +99,7 @@ internal static class MapBinaryWriter
         WriteVector3(itemWriter, surface.Max);
         WriteFlags(itemWriter, surface.Face, "LilEntitySurface.Face");
       });
+      WriteList(writer, Require(entry.Holds, "LilEntityType.Holds"), WriteVector3);
     }
 
     var spaces = Require(map.Spaces, "Map.Spaces");
@@ -289,6 +290,8 @@ internal static class MapBinaryWriter
     WritePoint(writer, entity.Anchor);
     WriteEnum(writer, entity.Mount, "LilEntity.Mount");
     writer.Write(entity.Support);
+    WriteFlag(writer, entity.Hold.HasValue);
+    if (entity.Hold is { } hold) writer.Write(hold);
     WriteFlag(writer, entity.PoiId.HasValue);
     if (entity.PoiId is { } poiId) WriteGuid(writer, poiId);
     WriteFlag(writer, entity.Variant.HasValue);
@@ -328,6 +331,7 @@ internal static class MapBinaryWriter
     writer.Write(piece.Materials.M0);
     writer.Write(piece.Materials.M1);
     writer.Write(piece.Materials.M2);
+    writer.Write(piece.ColorSeed);
     WriteFlags(writer, piece.HiddenSides, "LilPiece.HiddenSides");
   }
 

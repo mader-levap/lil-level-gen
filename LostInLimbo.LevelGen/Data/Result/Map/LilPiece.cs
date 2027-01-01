@@ -37,6 +37,12 @@ public sealed record LilPiece
   public LilPieceMaterials Materials { get; set; }
 
   /// <summary>
+  /// Decides which color the piece gets for a material that names a color set (<see cref="Api.Map.MaterialColorSets.ColorOf"/>). Pieces with the
+  /// same number have the same color of a set, such as all in one room; 0 when none of its asset's own materials names a set, or no area decides.
+  /// </summary>
+  public int ColorSeed { get; set; }
+
+  /// <summary>
   /// Sides of the piece's box, per local axis, that need not be drawn. Filled in by realization; default
   /// <see cref="EnPieceSides.None"/>: draw everything. Only two sorts of pieces have any:
   /// <list type="bullet">

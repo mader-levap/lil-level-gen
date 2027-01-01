@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using System.Threading;
 using LostInLimbo.LevelGen.Api.Map;
@@ -142,15 +143,18 @@ internal sealed partial class MapCatalogChecks
 
   #region Faces and finishes
 
-  /// <summary>Every finish is a material.</summary>
+  /// <summary>Every finish is a material, with one color.</summary>
   private void CheckFinishes()
   {
     // Entry 0 is "none".
     for (var index = 1; index < _map.Finishes.Count; index++)
     {
       var key = _map.Strings[_map.Finishes[index].Key];
-      if (!_catalog.Assets.Materials.ContainsKey(key))
+      if (!_catalog.Assets.Materials.TryGetValue(key, out var material))
         _issues.Error(EnIssueCode.MapFinishUnknown, Invariant($"Finish {index} \"{key}\" is no material of the catalog."), LilIssueSubject.Finish(index));
+      else if (MaterialColorSets.SetOf(material) is { } set)
+        _issues.Error(EnIssueCode.MapFinishColorSet, Invariant($"Finish {index} \"{key}\" has the color set \"{set}\", but walls and floors need one color."),
+          LilIssueSubject.Finish(index));
     }
   }
 
@@ -198,6 +202,11 @@ internal sealed partial class MapCatalogChecks
         _issues.Error(EnIssueCode.MapEntityVariantUnknown,
           Invariant($"Entity {entity.Id} has Variant {variant}, but \"{key}\" has {asset.Variants.Count} besides its base look 0."),
           LilIssueSubject.Entity(entity.Id));
+      if (asset is not null && entity.Hold is { } hold && entity.Support != 0 && HoldsOf(entity.Support) is { } holds && hold >= 0 && hold < holds.Count
+          && !asset.Tags.Contains(holds[hold].Takes))
+        _issues.Error(EnIssueCode.MapEntityHoldInvalid,
+          Invariant($"Entity {entity.Id} \"{key}\" is held at hold {hold} of entity {entity.Support}, which takes only what has the tag {holds[hold].Takes}."),
+          LilIssueSubject.Entity(entity.Id), LilIssueSubject.Entity(entity.Support));
       if (asset is { NeedsWalls: not EnThmSides.None } && (asset.NeedsWalls & ~WallContact.SidesOf(_map, entity)) is var missing and not EnThmSides.None)
         _issues.Warn(EnIssueCode.MapEntityWallMissing,
           Invariant($"Entity {entity.Id} \"{key}\" needs a wall at its side {asset.NeedsWalls}, but touches none at {missing}."), LilIssueSubject.Entity(entity.Id));
@@ -222,6 +231,12 @@ internal sealed partial class MapCatalogChecks
       _issues.Error(EnIssueCode.MapEntityTypeDiffers,
         $"Entity type {entity.Type} \"{key}\" has the map collision boxes [{string.Join(", ", type.MapCollisions)}], " +
           $"its asset [{string.Join(", ", asset.MapCollisions)}].", subjects);
+    if (!AreNear(type.Holds, asset.Holds.Select(hold => hold.Position).ToArray()))
+      _issues.Error(EnIssueCode.MapEntityTypeDiffers,
+        $"Entity type {entity.Type} \"{key}\" has the holds [{string.Join(", ", type.Holds.Select(Text))}], its asset [{string.Join(", ", asset.Holds.Select(hold => Text(hold.Position)))}].",
+        subjects);
+
+    static string Text(Vector3 point) => Invariant($"{point}");
     if (asset.Occupancy != type.Occupancy)
       _issues.Error(EnIssueCode.MapEntityTypeDiffers, $"Entity type {entity.Type} \"{key}\" has occupancy {type.Occupancy}, its asset {asset.Occupancy}.", subjects);
   }
@@ -277,6 +292,9 @@ internal sealed partial class MapCatalogChecks
   /// <summary>An asset of a kind; null when the catalog lacks it or it is of another kind.</summary>
   private ThmAsset? AssetOf(string key, EnThmAssetKind kind) => _catalog.Assets.Assets.TryGetValue(key, out var asset) && asset.Kind == kind ? asset : null;
 
+  /// <summary>The holds of an entity's asset; null when the catalog has none of its key.</summary>
+  private IReadOnlyList<ThmHold>? HoldsOf(int entityId) => AssetOf(_map.Strings[_map.EntityTypes[_map.Entities[entityId - 1].Type].Key], EnThmAssetKind.Entity)?.Holds;
+
   /// <summary>Whether two corners are the same within the tolerance.</summary>
   private static bool IsNear(Vector3 a, Vector3 b) => IsNear(a.X, b.X) && IsNear(a.Y, b.Y) && IsNear(a.Z, b.Z);
 
@@ -286,6 +304,15 @@ internal sealed partial class MapCatalogChecks
     if (a.Count != b.Count) return false;
     for (var index = 0; index < a.Count; index++)
       if (a[index].Clear != b[index].Clear || !IsNear(a[index].Min, b[index].Min) || !IsNear(a[index].Max, b[index].Max)) return false;
+    return true;
+  }
+
+  /// <summary>Whether two lists of points are the same, point by point in their order, within the tolerance.</summary>
+  private static bool AreNear(IReadOnlyList<Vector3> a, IReadOnlyList<Vector3> b)
+  {
+    if (a.Count != b.Count) return false;
+    for (var index = 0; index < a.Count; index++)
+      if (!IsNear(a[index], b[index])) return false;
     return true;
   }
 

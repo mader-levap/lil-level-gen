@@ -308,4 +308,108 @@ public sealed class EntityPiecesTests
       Assert.Equal(lookOf(other, 0), lookOf(0, 0));
     }
   }
+
+  /// <summary>Entities with a slot that takes the finish of the wall they touch.</summary>
+  public sealed class WallFinishTests
+  {
+    /// <summary>Key of the type that takes the finish, and of one like it that doesn't.</summary>
+    private const string Taking = "box.taking", Own = "box.own";
+
+    /// <summary>The test catalog with both.</summary>
+    private static ThmCatalog Catalog()
+    {
+      var catalog = new TestCatalogs.Realizer();
+      var lamp = catalog.Assets[DebugKeys.LampCeiling];
+      catalog.Assets[Own] = lamp;
+      catalog.Assets[Taking] = lamp with { MaterialSlots = lamp.MaterialSlots.Select(slot => slot with { From = EnThmMaterialSource.Wall }).ToArray() };
+      return catalog.Create();
+    }
+
+    /// <summary>The hand-made room, whose walls at −X and −Y have finishes of their own, with a box 0.4 m wide, 0.2 m deep and 1 m high, realized.</summary>
+    /// <param name="key">Its type.</param>
+    /// <param name="position">Its position.</param>
+    /// <param name="turn">Quarter turns around Z.</param>
+    /// <returns>The editor and the id of the box.</returns>
+    private static (LevelMapEditor Editor, int Box) RoomWithBox(string key, Vector3 position, int turn)
+    {
+      var editor = HandMadeRoom();
+      foreach (var inTheWay in new[] { Chair, Wardrobe }) editor.RemoveEntity(inTheWay);
+      foreach (var (axis, finish) in new[] { (EnDimension.X, "atMinusX"), (EnDimension.Y, "atMinusY") }) Paint(editor, axis, finish);
+      var type = AddType(editor, key, new(-0.2f, -0.1f, 0), new(0.2f, 0.1f, 1), EnOccupancy.Body);
+      var anchor = new LilPoint((int)position.X, (int)position.Y, 0);
+      Add(editor, EnEntityKind.Prop, type, position, anchor, EnMount.Floor, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn * MathF.PI / 2));
+      Realize(editor, Catalog());
+      return (editor, editor.Map.Entities.Count);
+    }
+
+    /// <summary>Give the room's side of the wall at 0 of an axis a finish, where there is no opening.</summary>
+    private static void Paint(LevelMapEditor editor, EnDimension axis, string finish)
+    {
+      var index = editor.AddFinish(finish);
+      foreach (var v in new[] { 0, 1 })
+        foreach (var u in new[] { 0, 1, 2 })
+        {
+          var at = new LilFaceRef(axis == EnDimension.X ? new LilPoint(0, u, v) : new LilPoint(u, 0, v), axis);
+          var face = editor.Map.Spaces[0].GetFace(at);
+          if (face.Opening == 0) editor.SetFace(1, at, face with { FinishB = index });
+        }
+    }
+
+    /// <summary>Finish of the box, by key.</summary>
+    private static string FinishOfBox((LevelMapEditor Editor, int Box) room) =>
+      FinishKey(room.Editor.Map, PieceOf(room.Editor.Map, EnPieceSource.Entity, room.Box).Materials.M0);
+
+    [Theory]
+    [InlineData(1.5f, 0.1f, 0, "atMinusY")] // the back touches
+    [InlineData(1.5f, 0.1f, 2, "atMinusY")] // only the front touches
+    [InlineData(0.1f, 2.5f, 3, "atMinusX")] // the back, turned to another wall
+    [InlineData(0.2f, 0.1f, 0, "atMinusY")] // a corner: the one behind it, not the one beside it
+    [InlineData(0.1f, 0.2f, 3, "atMinusX")] // the same corner, turned
+    [InlineData(1.5f, 1.5f, 0, "none")] // free
+    [InlineData(1.5f, 0.3f, 0, "none")] // near a wall, without touching it
+    public void Box_TakesTheFinishOfTheWallItTouches(float x, float y, int turn, string expected)
+    {
+      // Act/Assert
+      Assert.Equal(expected, FinishOfBox(RoomWithBox(Taking, new Vector3(x, y, 0), turn)));
+    }
+
+    [Fact]
+    public void BoxWithMaterialsOfItsOwn_TakesNone()
+    {
+      // Act/Assert: Also right at a wall.
+      Assert.Equal("none", FinishOfBox(RoomWithBox(Own, new Vector3(1.5f, 0.1f, 0), 0)));
+    }
+
+    [Fact]
+    public void RepaintedWall_RepaintsTheBox()
+    {
+      // Arrange: A box at a wall.
+      var room = RoomWithBox(Taking, new Vector3(1.5f, 0.1f, 0), 0);
+
+      // Act: Paint the wall and realize again, only what changed.
+      Paint(room.Editor, EnDimension.Y, "fresh");
+      Realize(room.Editor, Catalog());
+
+      // Assert: The box follows, and the result equals a full realization.
+      Assert.Equal("fresh", FinishOfBox(room));
+      AssertLikeFull(room.Editor.Map, Catalog());
+    }
+
+    [Fact]
+    public void WallWithoutAFinish_GivesThatOfTheTheme_AsOnTheWall()
+    {
+      // Arrange: A box at a wall whose finish is taken away.
+      var room = RoomWithBox(Taking, new Vector3(1.5f, 0.1f, 0), 0);
+      var (map, at) = (room.Editor.Map, new LilFaceRef(new LilPoint(1, 0, 0), EnDimension.Y));
+      room.Editor.SetFace(1, at, map.Spaces[0].GetFace(at) with { FinishB = 0 });
+
+      // Act
+      Realize(room.Editor, Catalog());
+
+      // Assert: The same as on the panel of the wall, on the side of the room, and not none.
+      var panel = Assert.Single(map.Pieces, piece => piece.Source.Rect is { Axis: EnDimension.Y, Plane: 0, MinU: 1, MinV: 0 });
+      Assert.NotEqual("none", FinishOfBox(room));
+      Assert.Contains(FinishOfBox(room), new[] { FinishKey(map, panel.Materials.M0), FinishKey(map, panel.Materials.M1) });
+    }
+  }
 }

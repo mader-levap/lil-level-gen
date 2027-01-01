@@ -65,7 +65,7 @@ public sealed class LevelMapEditorPieceTests
       var second = editor.AddPiece(ValidPiece with
       {
         Variant = 3, Scale = new Vector3(1, 1, 2), Source = new LilPieceSource(EnPieceSource.Faces, null, FloorRect, 0),
-        Materials = new LilPieceMaterials(finish, 0, finish),
+        Materials = new LilPieceMaterials(finish, 0, finish), ColorSeed = -5,
       });
 
       // Assert: Indices 0 and 1, key interned, fields kept.
@@ -73,7 +73,7 @@ public sealed class LevelMapEditorPieceTests
       var piece = editor.Map.Pieces[1];
       Assert.True(editor.Map.Strings[piece.AssetKey] == "debug.ent.marker", "The key should be interned.");
       Assert.True(piece.Variant == 3 && piece.Scale == new Vector3(1, 1, 2) && piece.Source.Rect == FloorRect
-        && piece.Materials == new LilPieceMaterials(finish, 0, finish), $"Piece: {piece}.");
+        && piece.Materials == new LilPieceMaterials(finish, 0, finish) && piece.ColorSeed == -5, $"Piece: {piece}.");
     }
 
     /// <summary>Names of the bad-input cases; <see cref="Bad"/> builds each spec.</summary>

@@ -30,6 +30,9 @@ internal sealed class CatalogChecks
   /// <summary>Path of the boundary types.</summary>
   public const string BoundaryTypesPath = "boundaryTypes";
 
+  /// <summary>Path of the color sets.</summary>
+  public const string ColorSetsPath = "colorSets";
+
   /// <summary>Path of the degeneration data.</summary>
   public const string DegenerationPath = "degeneration";
 

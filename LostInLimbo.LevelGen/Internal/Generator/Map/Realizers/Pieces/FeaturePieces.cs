@@ -125,7 +125,8 @@ internal sealed class FeaturePieces
       var pivot = new Vector3((box.Min.X + box.Max.X) / 2, box.Min.Y, box.Min.Z);
       var look = _context.LookOf(asset, area.Leaf, PieceContext.SourceOf(feature.Id, 0));
       var position = pivot == Vector3.Zero ? point : point - Vector3.Transform(pivot * scale, rotation);
-      piece = piece with { KeyId = asset.KeyId, Variant = look, Position = position, Scale = scale };
+      piece = piece with { KeyId = asset.KeyId, Variant = look, Position = position, Scale = scale,
+        ColorSeed = _context.ColorSeedOf(asset, look, area.Leaf, PieceContext.SourceOf(feature.Id, 0)) };
     }
     _context.Add(piece, feature.SpaceId, new LilPieceSource(EnPieceSource.Feature, null, null, feature.Id));
   }

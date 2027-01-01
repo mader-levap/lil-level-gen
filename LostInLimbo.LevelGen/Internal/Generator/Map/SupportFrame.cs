@@ -16,14 +16,15 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// <list type="bullet">
 /// <item>a root mounted on a floor or a ceiling: the face of its box turned toward that face (none when tilted);</item>
 /// <item>any other root: <see cref="EnRestFaces.Bottom"/>, in its own frame whatever its orientation;</item>
-/// <item>a carried support: the rest face of its type turned against its root's up (none when no such face).</item>
+/// <item>a support that stands on another: the rest face of its type turned against its root's up (none when no such face);</item>
+/// <item>a support that is held: none.</item>
 /// </list>
 /// </remarks>
 internal static class SupportFrame
 {
   /// <summary>
   /// The face an entity rests on while it carries things (see the remarks of <see cref="SupportFrame"/>), or
-  /// <see cref="EnRestFaces.None"/> when it carries nothing: tilted on its mount, a broken chain, or an entity (or root)
+  /// <see cref="EnRestFaces.None"/> when nothing stands on it: tilted on its mount, held itself (<see cref="LilEntity.Hold"/>), a broken chain, or an entity (or root)
   /// whose rotation isn't a finite unit quaternion.
   /// </summary>
   /// <param name="map">The map; the entity's type index must be in range.</param>
@@ -33,6 +34,7 @@ internal static class SupportFrame
   {
     if (!MapRules.IsUnitRotation(entity.Rotation)) return EnRestFaces.None;
     if (entity.Support == 0) return RootFace(entity);
+    if (entity.Hold is not null) return EnRestFaces.None;
     if (StackingRules.RootOf(map, entity, allowRemoved: true) is not { } root || !MapRules.IsUnitRotation(root.Rotation)) return EnRestFaces.None;
     var rootFace = RootFace(root);
     if (rootFace == EnRestFaces.None) return EnRestFaces.None;

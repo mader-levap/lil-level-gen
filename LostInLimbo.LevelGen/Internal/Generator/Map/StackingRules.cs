@@ -17,6 +17,8 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map;
 /// Pure and deterministic; every method that names a problem returns the first one, or null.
 /// </summary>
 /// <remarks>
+/// An entity carried by another either stands on one of its surfaces (<see cref="PoseProblem"/>) or is held by it at one place
+/// (<see cref="LilEntity.Hold"/>, <see cref="HoldProblem"/>).
 /// The root of a carried entity is the entity on the grid at the bottom of its chain of supports. Chains have no
 /// depth limit: supports have lower ids, so they can't loop. Which way is up comes from <see cref="SupportFrame"/>.
 /// An item may overhang an open surface by up to 1 − <see cref="MinContactFraction"/> of its face in contact, at any
@@ -63,6 +65,28 @@ internal static class StackingRules
     return null;
   }
 
+  /// <summary>
+  /// First problem of the places at which an entity type holds others: entry 0 has some; one isn't finite, or lies outside the type's box (within
+  /// <see cref="MapTolerances.PositionEpsilon"/>).
+  /// </summary>
+  /// <param name="boxMin">Minimum corner of the type's box.</param>
+  /// <param name="boxMax">Maximum corner of the type's box.</param>
+  /// <param name="holds">The places; not null.</param>
+  /// <param name="isEntryZero">Whether the type is entry 0 of the table.</param>
+  /// <returns>The problem, or null when the data is valid.</returns>
+  public static string? HoldsProblem(Vector3 boxMin, Vector3 boxMax, IReadOnlyList<Vector3> holds, bool isEntryZero)
+  {
+    if (isEntryZero && holds.Count > 0) return "entry 0 has no holds";
+    var slack = new Vector3(MapTolerances.PositionEpsilon);
+    for (var index = 0; index < holds.Count; index++)
+    {
+      var hold = holds[index];
+      if (!CoordinateLimits.IsPositionInLimits(hold)) return Invariant($"hold {index} ({hold}) is not finite or outside the coordinate limits");
+      if (Vector3.Clamp(hold, boxMin - slack, boxMax + slack) != hold) return Invariant($"hold {index} ({hold}) lies outside the type's box {boxMin}..{boxMax}");
+    }
+    return null;
+  }
+
   /// <summary>Whether a rest-face value is exactly one defined face.</summary>
   /// <param name="face">The value.</param>
   /// <returns><see langword="true"/> for one of the six faces.</returns>
@@ -86,9 +110,9 @@ internal static class StackingRules
 
   /// <summary>
   /// First problem of a carried entity's support: its id is not lower than the entity's; it lies in another space;
-  /// it has no <see cref="EnOccupancy.Body"/> or no surfaces; either end is a
-  /// <see cref="EnEntityKind.Reserve"/>; the entity has a mount or rest faces <see cref="EnRestFaces.None"/>; the
-  /// entity's anchor lies outside the support's footprint. Liveness is not checked (it is a reference rule), so the
+  /// for an entity that stands on it, it has no <see cref="EnOccupancy.Body"/> or no surfaces, for one that is held
+  /// (<see cref="LilEntity.Hold"/>), it has no such hold; either end is a <see cref="EnEntityKind.Reserve"/>; the entity
+  /// has a mount, or stands with rest faces <see cref="EnRestFaces.None"/>; the entity's anchor lies outside the support's footprint. Liveness is not checked (it is a reference rule), so the
   /// answer stays the same while a support and what it carries are being removed together.
   /// </summary>
   /// <param name="map">The map; the support's id and type index are in range.</param>
@@ -101,11 +125,15 @@ internal static class StackingRules
     if (entity.Support >= entity.Id) return Invariant($"its support {entity.Support} has an id not lower than its own");
     if (support.SpaceId != entity.SpaceId) return Invariant($"its support {support.Id} lies in space {support.SpaceId}, not {entity.SpaceId}");
     var supportType = support.Type < map.EntityTypes.Count ? map.EntityTypes[support.Type] : null;
-    if (supportType is null || (supportType.Occupancy & EnOccupancy.Body) == 0 || supportType.Surfaces is not { Count: > 0 })
+    if (entity.Hold is { } hold)
+    {
+      if (supportType?.Holds is not { } holds || hold < 0 || hold >= holds.Count) return Invariant($"its support {support.Id} has no hold {hold}");
+    }
+    else if (supportType is null || (supportType.Occupancy & EnOccupancy.Body) == 0 || supportType.Surfaces is not { Count: > 0 })
       return Invariant($"its support {support.Id} has no Body or no surfaces");
     if (entity.Kind == EnEntityKind.Reserve || support.Kind == EnEntityKind.Reserve) return "a Reserve entity neither carries nor is carried";
     if (entity.Mount != EnMount.None) return $"a carried entity has no mount, but it has {entity.Mount}";
-    if (type.RestFaces == EnRestFaces.None) return $"its type {type.Id} has no rest faces, so it is never carried";
+    if (entity.Hold is null && type.RestFaces == EnRestFaces.None) return $"its type {type.Id} has no rest faces, so it stands on nothing";
     if (!EntityFootprint.CanCompute(support, supportType)) return null; // the support's own problems are reported elsewhere
     var supportCells = EntityFootprint.Cells(support, supportType);
     if (!supportCells.Contains(entity.Anchor)) return Invariant($"its anchor {Format(entity.Anchor)} lies outside the footprint of its support {support.Id}");
@@ -173,7 +201,7 @@ internal static class StackingRules
   #region Pose
 
   /// <summary>
-  /// First problem of a carried entity's pose on its support, tested in the support's rest frame
+  /// First problem of the pose of an entity that stands on its support, tested in the support's rest frame
   /// (<see cref="SupportFrame.Frame"/>, the face it rests on turned down): the support rests on no face
   /// (<see cref="SupportFrame.RestingFace"/>); no rest face of the entity is turned down (its turned outward normal has
   /// Z above −1 + <see cref="MapTolerances.RotationEpsilon"/>); the turned box's bottom is at the height of no surface
@@ -203,9 +231,41 @@ internal static class StackingRules
         ? Invariant($"it rests less than {MinContactFraction:P0} on any surface of its support {support.Id} (resting on {face}) at its height, or pokes ") +
           "out of a compartment"
         : Invariant($"its box bottom is at no surface of its support {support.Id} (resting on {face})");
-    if (support.Support == 0) return null;
+    return CapProblem(map, entity, type, support, Vector3.Transform(Vector3.UnitZ, frame));
+  }
 
-    var up = Vector3.Transform(Vector3.UnitZ, frame);
+  /// <summary>
+  /// First problem of a held entity's pose: it isn't where its support holds it (within <see cref="MapTolerances.PositionEpsilon"/>), it isn't turned like the
+  /// support (within <see cref="MapTolerances.RotationEpsilon"/>), or its top rises above a compartment that the support stands in, like that of something
+  /// standing on it. Whether something else is held there is up to the caller.
+  /// </summary>
+  /// <param name="map">The map (for the chain below the support).</param>
+  /// <param name="entity">The held entity, with a fit support (<see cref="SupportProblem"/>); finite position and unit rotation.</param>
+  /// <param name="type">Its entity type.</param>
+  /// <param name="support">Its support; finite position and unit rotation.</param>
+  /// <param name="supportType">The support's entity type.</param>
+  /// <returns>The problem, or null when the entity is where it is held.</returns>
+  public static string? HoldProblem(LilMap map, LilEntity entity, LilEntityType type, LilEntity support, LilEntityType supportType)
+  {
+    var place = HoldPosition(support, supportType.Holds[entity.Hold!.Value]);
+    var distance = Vector3.Distance(place, entity.Position);
+    if (!(distance <= MapTolerances.PositionEpsilon)) return Invariant($"it is {distance:0.###} m away from hold {entity.Hold} of its support {support.Id}, at {place}");
+    if (MathF.Abs(Quaternion.Dot(entity.Rotation, support.Rotation)) < 1f - MapTolerances.RotationEpsilon)
+      return Invariant($"it isn't turned like its support {support.Id}");
+    var face = SupportFrame.RestingFace(map, support);
+    return face == EnRestFaces.None ? null : CapProblem(map, entity, type, support, SupportFrame.UpOf(support, face));
+  }
+
+  /// <summary>Where something is that an entity holds.</summary>
+  /// <param name="support">The entity that holds it.</param>
+  /// <param name="hold">The hold, in the frame of the entity (one of <see cref="LilEntityType.Holds"/>).</param>
+  /// <returns>Position of the held entity's pivot in the space's frame.</returns>
+  public static Vector3 HoldPosition(LilEntity support, Vector3 hold) => support.Position + Vector3.Transform(hold, support.Rotation);
+
+  /// <summary>The problem of a carried entity whose top rises above a compartment that a support below it stands in; null without one.</summary>
+  private static string? CapProblem(LilMap map, LilEntity entity, LilEntityType type, LilEntity support, Vector3 up)
+  {
+    if (support.Support == 0) return null;
     var cap = SupportFrame.CompartmentCap(map, support, up);
     if (float.IsPositiveInfinity(cap)) return null;
     var top = float.NegativeInfinity;

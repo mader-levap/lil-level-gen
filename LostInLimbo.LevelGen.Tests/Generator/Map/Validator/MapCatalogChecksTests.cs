@@ -11,6 +11,7 @@ using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
+using LostInLimbo.LevelGen.Internal.Generator.Map;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Validator;
 using LostInLimbo.LevelGen.Internal.Theme.Debug;
@@ -350,6 +351,38 @@ public sealed class MapCatalogChecksTests
     }
 
     [Theory]
+    [InlineData("t.held", true)]
+    [InlineData("t.other", false)]
+    public void HeldEntityWithoutTheTagOfItsHold_IsAnError(string tag, bool isTaken)
+    {
+      // Arrange: The chair holds a second chair above its seat; the catalog says what it takes.
+      const int held = 3; // after the chair and a reservation
+      var box = DebugThemeCatalogShared.Assets.Assets[DebugKeys.Chair].Box!;
+      var hold = new Vector3(0f, 0f, box.Max.Z);
+      void Takes(Catalog catalog) => catalog.Change(DebugKeys.Chair, asset => asset with { Tags = [.. asset.Tags, "t.held"], Holds = [new ThmHold { Position = hold, Takes = tag }] });
+      void Put(ThemePlan plan)
+      {
+        var chair = plan.Map.Entities[Chair - 1];
+        plan.Map.EntityTypes[chair.Type].Holds.Add(hold);
+        var id = plan.Editor.AddEntity(new LilEntitySpec
+        {
+          Kind = chair.Kind, Type = chair.Type, SpaceId = chair.SpaceId, Position = StackingRules.HoldPosition(chair, hold), Rotation = chair.Rotation, Anchor = chair.Anchor,
+          Support = chair.Id, Hold = 0,
+        });
+        Assert.Equal(held, id);
+        plan.Realize();
+      }
+
+      // Act/Assert: Only what has the tag may be there.
+      if (isTaken) AssertIssues(Put, Takes);
+      else AssertError(EnIssueCode.MapEntityHoldInvalid, $"Entity {held} \"{DebugKeys.Chair}\" is held at hold 0 of entity {Chair}, which takes only what has the tag {tag}.", Put, Takes);
+
+      // Act/Assert: Without that the asset has a hold, and the type in the map none.
+      AssertError(EnIssueCode.MapEntityTypeDiffers,
+        Invariant($"Entity type 1 \"{DebugKeys.Chair}\" has the holds [], its asset [{hold}]."), _ => { }, Takes);
+    }
+
+    [Theory]
     [InlineData(EnThmSides.None, null)]
     [InlineData(EnThmSides.YMinus, null)]
     [InlineData(EnThmSides.YPlus, EnThmSides.YPlus)]
@@ -402,6 +435,14 @@ public sealed class MapCatalogChecksTests
       plan.Editor.AddFinish("gone.paint");
       plan.Editor.AddFinish(Catalog.Tiles);
     }, null, (EnIssueSeverity.Error, EnIssueCode.MapFinishUnknown, $"Finish {FinishCount()} \"gone.paint\" is no material of the catalog."));
+
+    [Fact]
+    public void FinishWithAColorSet_IsAnError() => AssertIssues(plan => plan.Editor.AddFinish("terry"), catalog =>
+    {
+      catalog.ColorSets["towels"] = [new ThmColor { Color = "#102030" }];
+      catalog.ColorSetMaterials["terry"] = "towels";
+    }, (EnIssueSeverity.Error, EnIssueCode.MapFinishColorSet,
+      $"Finish {FinishCount()} \"terry\" has the color set \"towels\", but walls and floors need one color."));
 
     /// <summary>Number of finishes the house has, so the index of the next one.</summary>
     private static int FinishCount() => House(Catalog.Shared).Map.Finishes.Count;

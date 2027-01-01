@@ -46,9 +46,10 @@
     }
   },
   "assets": [
-    { "tags": ["o.home"], "exclude": ["t.sanitary", "t.washingmachine", "t.lamp.hanging"] },
+    { "tags": ["o.home"], "exclude": ["t.sanitary", "t.toiletpaper", "t.washingmachine", "t.lamp.hanging"] },
     { "tags": ["t.lamp.hanging"], "zones": ["living", "bedroom", "kitchen", "dining", "study"] },
     { "tags": ["t.sanitary"], "zones": ["bathroom", "toilet"] },
+    { "tags": ["t.toiletpaper"], "zones": ["bathroom", "toilet"] },
     { "tags": ["t.washingmachine"], "zones": ["bathroom", "kitchen", "utility", "laundry"] },
     { "tags": ["g.poi.start"] },
     { "tags": ["g.poi.exit"] },

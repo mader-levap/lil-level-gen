@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 
@@ -58,18 +59,25 @@ public sealed record LilEntityType
   public List<LilEntitySurface> Surfaces { get; set; } = new();
 
   /// <summary>
-  /// Faces the type may rest on when carried (<see cref="LilEntity.Support"/>); <see cref="EnRestFaces.None"/> =
-  /// never carried (the default here; <see cref="Edit.Map.LilEntityTypeSpec"/> defaults to
+  /// Places at which the type holds another entity (<see cref="LilEntity.Hold"/>): where the pivot of the held one is, in the same frame as <see cref="Box"/>
+  /// and within it. One entity for each. Any type may have them, also one without <see cref="EnOccupancy.Body"/>. Part of the identity.
+  /// </summary>
+  public List<Vector3> Holds { get; set; } = new();
+
+  /// <summary>
+  /// Faces the type may rest on when it stands on another (<see cref="LilEntity.Support"/>); <see cref="EnRestFaces.None"/> =
+  /// it never does, but it may be held (the default here; <see cref="Edit.Map.LilEntityTypeSpec"/> defaults to
   /// <see cref="EnRestFaces.Bottom"/>). An entity on the grid ignores them. Part of the identity.
   /// </summary>
   public EnRestFaces RestFaces { get; set; }
 
-  /// <summary>Value equality, comparing <see cref="MapCollisions"/> and <see cref="Surfaces"/> element by element (a table entry is a value).</summary>
+  /// <summary>Value equality, comparing <see cref="MapCollisions"/>, <see cref="Surfaces"/> and <see cref="Holds"/> element by element (a table entry is a value).</summary>
   /// <param name="other">The other entry.</param>
   /// <returns>Whether every field is equal.</returns>
   public bool Equals(LilEntityType? other) =>
     other is not null && Id == other.Id && Key == other.Key && Box == other.Box && InnerBox == other.InnerBox
-    && Occupancy == other.Occupancy && RestFaces == other.RestFaces && AreEqual(MapCollisions, other.MapCollisions) && AreEqual(Surfaces, other.Surfaces);
+    && Occupancy == other.Occupancy && RestFaces == other.RestFaces && AreEqual(MapCollisions, other.MapCollisions) && AreEqual(Surfaces, other.Surfaces)
+    && AreEqual(Holds, other.Holds);
 
   /// <summary>Whether two lists have equal elements; a missing list equals only another missing one.</summary>
   private static bool AreEqual<T>(List<T>? first, List<T>? second) =>
@@ -77,5 +85,5 @@ public sealed record LilEntityType
 
   /// <inheritdoc/>
   public override int GetHashCode() =>
-    HashCode.Combine(Id, Key, Box, InnerBox, Occupancy, RestFaces, MapCollisions?.Count ?? -1, Surfaces?.Count ?? -1);
+    HashCode.Combine(Id, Key, Box, InnerBox, Occupancy, RestFaces, MapCollisions?.Count ?? -1, HashCode.Combine(Surfaces?.Count ?? -1, Holds?.Count ?? -1));
 }

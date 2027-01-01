@@ -156,6 +156,8 @@ internal static class MapGeometryChecks
           Invariant($"The map collision boxes of entity type {index} are invalid: {collisionProblem}."), subject);
       if (StackingRules.TypeProblem(entry.Box.Min, entry.Box.Max, entry.Occupancy, entry.Surfaces, entry.RestFaces, isNone) is { } problem)
         issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, Invariant($"Entity type {index} has invalid stacking data: {problem}."), subject);
+      else if (StackingRules.HoldsProblem(entry.Box.Min, entry.Box.Max, entry.Holds, isNone) is { } holdProblem)
+        issues.Error(EnIssueCode.MapEntityTypeStackingInvalid, Invariant($"Entity type {index} has invalid stacking data: {holdProblem}."), subject);
     }
   }
 

@@ -10,8 +10,12 @@ internal static class HandWrittenCatalog
       "boundaryTypes": {
         "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 }
       },
+      "colorSets": {
+        "towel": [ { "color": "#D9CDB4", "weight": 3 }, { "color": "#4F6480" } ]
+      },
       "materials": {
-        "wallpaper.floral.green": { "tags": ["t.wallpaper", "c.floral", "c.cheap"], "params": { "texture": "wp_floral_green", "tiling": "1" } }
+        "wallpaper.floral.green": { "tags": ["t.wallpaper", "c.floral", "c.cheap"], "params": { "texture": "wp_floral_green", "tiling": "1" } },
+        "terry": { "params": { "color": "towel" } }
       },
       "assets": {
         "home.tv.crt": {

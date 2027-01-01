@@ -33,6 +33,9 @@ internal sealed class PlacementPlanner
   /// <summary>Beginning of the type keys of what an opening keeps clear.</summary>
   private const string OpeningClearancePrefix = Clearances.OpeningKeyPrefix;
 
+  /// <summary>Places tried for something on a piece of furniture before it is left out.</summary>
+  private const int StandTries = 8;
+
   /// <summary>Size along X and Y no asset reaches, for queries that only limit the height, meters.</summary>
   private const float AnyWidth = 1000f;
 
@@ -324,6 +327,54 @@ internal sealed class PlacementPlanner
     return null;
   }
 
+  /// <summary>Stand a small item somewhere on a piece of furniture, turned like it, and all of it on one surface.</summary>
+  /// <param name="support">The furniture.</param>
+  /// <param name="item">The item; it has to be able to rest on its bottom.</param>
+  /// <returns>Id of the entity; null when no surface is large and free enough.</returns>
+  public int? StandOn(LilEntity support, ThmCandidate<ThmAsset> item)
+  {
+    var face = SupportFrame.RestingFace(_context.Map, support);
+    if (face == EnRestFaces.None) return null;
+    var (box, type, frame) = (item.Entry.Box!, TypeOf(support), SupportFrame.Frame(support, face));
+    var cells = EntityFootprint.Cells(support, type);
+    for (var index = 0; index < type.Surfaces.Count; index++)
+    {
+      if (type.Surfaces[index].Face != face || Editor.FindSurfaceHeadroom(support.Id, index) < box.Max.Z - box.Min.Z) continue;
+      var (min, max) = SupportFrame.SurfaceBounds(type.Surfaces[index]);
+      var (low, free) = (min - box.Min, max - min - (box.Max - box.Min));
+      if (free.X < 0 || free.Y < 0) continue;
+      for (var attempt = 0; attempt < StandTries; attempt++)
+      {
+        var place = new Vector3(low.X + Random.NextFloat(0f, free.X), low.Y + Random.NextFloat(0f, free.Y), low.Z);
+        var position = support.Position + Vector3.Transform(place, frame);
+        var spec = new LilEntitySpec
+        {
+          Kind = EnEntityKind.Prop, Position = position, Rotation = frame, Anchor = SurfacePlacing.SurfaceAnchor(position, cells), Mount = EnMount.None,
+          Support = support.Id,
+        };
+        if (Add(item.Key, spec) is { } id) return id;
+      }
+    }
+    return null;
+  }
+
+  /// <summary>Put something at a place where an entity holds it, e.g. a roll of paper on its bar: drawn among the assets with the tag that the place takes.</summary>
+  /// <param name="support">The entity that is to hold it.</param>
+  /// <param name="hold">Index of the place (<see cref="ThmAsset.Holds"/>).</param>
+  /// <param name="role">Another tag that it must have, where the place takes things of several kinds; null for any of them.</param>
+  /// <returns>Id of the held entity; null when the area has no such asset, or there is no room for it.</returns>
+  /// <exception cref="ArgumentOutOfRangeException">The entity has no such place.</exception>
+  public int? PutInHold(LilEntity support, int hold, string? role = null)
+  {
+    if (AssetOf(support) is not { } holder || hold < 0 || hold >= holder.Holds.Count) throw new ArgumentOutOfRangeException(nameof(hold), hold, "The entity has no such hold.");
+    if (Choose(role is null ? [holder.Holds[hold].Takes] : [holder.Holds[hold].Takes, role]) is not [var item, ..]) return null;
+    return Add(item.Key, new LilEntitySpec
+    {
+      Kind = EnEntityKind.Prop, Position = StackingRules.HoldPosition(support, holder.Holds[hold].Position), Rotation = support.Rotation, Anchor = support.Anchor,
+      Mount = EnMount.None, Support = support.Id, Hold = hold,
+    });
+  }
+
   /// <summary>The middle of every wall face over a floor cell, in random order.</summary>
   /// <returns>The spots.</returns>
   public IReadOnlyList<WallSpot> ShuffledWallSpots()
@@ -442,7 +493,7 @@ internal sealed class PlacementPlanner
   private static LilEntity EntityOf(LilEntitySpec spec) => new()
   {
     Kind = spec.Kind, Type = spec.Type, SpaceId = spec.SpaceId, Position = spec.Position, Rotation = spec.Rotation, Anchor = spec.Anchor, Mount = spec.Mount,
-    Support = spec.Support,
+    Support = spec.Support, Hold = spec.Hold,
   };
 
   #endregion

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.Degeneration;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
@@ -36,6 +37,9 @@ internal sealed class ThemeCopy
   /// <summary>Spellings of the boundary types' keys, as far as known.</summary>
   private Dictionary<string, string> _boundaryTypes = [];
 
+  /// <summary>Spellings of the color sets' keys, as far as known.</summary>
+  private Dictionary<string, string> _colorSets = [];
+
   /// <summary>Spellings of the materials' keys, as far as known.</summary>
   private Dictionary<string, string> _materials = [];
 
@@ -62,6 +66,7 @@ internal sealed class ThemeCopy
   private void LearnKeysOf(ThmAssets assets)
   {
     _boundaryTypes = KeyTable.SpellingsOf(assets.BoundaryTypes?.Keys ?? []);
+    _colorSets = KeyTable.SpellingsOf(assets.ColorSets?.Keys ?? []);
     _materials = KeyTable.SpellingsOf(assets.Materials?.Keys ?? []);
     _assets = KeyTable.SpellingsOf(assets.Assets?.Keys ?? []);
   }
@@ -99,6 +104,7 @@ internal sealed class ThemeCopy
         TriangleBudget = copy.Exact(meta.TriangleBudget, "Meta.TriangleBudget", (triangles, _) => triangles),
       },
       BoundaryTypes = copy.Map(assets.BoundaryTypes, "BoundaryTypes", (type, _) => type),
+      ColorSets = copy.Map(assets.ColorSets, "ColorSets", (colors, path) => copy.List(colors, path, copy.Color)),
       Materials = copy.Map(assets.Materials, "Materials", copy.Material),
       Assets = copy.Map(assets.Assets, "Assets", copy.Asset),
     };
@@ -148,12 +154,23 @@ internal sealed class ThemeCopy
 
   #region Assets
 
+  /// <summary>Copy a color of a set.</summary>
+  private ThmColor Color(ThmColor source, string path) => source with { Color = Require(source.Color, path + ".Color") };
+
   /// <summary>Copy a material.</summary>
   private ThmMaterial Material(ThmMaterial source, string path) => source with
   {
     Tags = Texts(source.Tags, path + ".Tags"),
-    Params = TextMap(source.Params, path + ".Params"),
+    Params = WithSpelledColorSet(TextMap(source.Params, path + ".Params")),
   };
+
+  /// <summary>Parameters in which the key of a color set is spelled as in its table.</summary>
+  private IReadOnlyDictionary<string, string> WithSpelledColorSet(IReadOnlyDictionary<string, string> parameters)
+  {
+    if (!parameters.TryGetValue(MaterialColorSets.ColorParameter, out var text) || Spelled(_colorSets, text) is var spelled && spelled == text) return parameters;
+    return new ReadOnlyDictionary<string, string>(new SortedDictionary<string, string>(
+      parameters.ToDictionary(pair => pair.Key, pair => pair.Key == MaterialColorSets.ColorParameter ? spelled : pair.Value), StringComparer.Ordinal));
+  }
 
   /// <summary>Copy an asset.</summary>
   private ThmAsset Asset(ThmAsset source, string path) => source with
@@ -163,6 +180,7 @@ internal sealed class ThemeCopy
     Variants = List(source.Variants, path + ".Variants", Variant),
     Light = source.Light is null ? null : Light(source.Light, path + ".Light"),
     Surfaces = List(source.Surfaces, path + ".Surfaces", (surface, _) => surface),
+    Holds = List(source.Holds, path + ".Holds", (hold, itemPath) => hold with { Takes = Require(hold.Takes, itemPath + ".Takes") }),
     MapCollisions = List(source.MapCollisions, path + ".MapCollisions", (collision, _) => collision),
     Clearance = List(source.Clearance, path + ".Clearance", Clearance),
     MovingParts = List(source.MovingParts, path + ".MovingParts", (part, itemPath) => part with { Asset = KeyIn(_assets)(part.Asset, itemPath + ".Asset") }),

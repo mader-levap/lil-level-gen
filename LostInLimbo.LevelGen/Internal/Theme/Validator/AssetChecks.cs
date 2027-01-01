@@ -126,10 +126,14 @@ internal static class AssetChecks
       else if (!names.Add(slot.Slot)) checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, $"the {name} is listed twice.");
       checks.CheckDefined(path, "From", slot.From);
 
-      if (slot.From == EnThmMaterialSource.Fixed)
+      if (slot.From is EnThmMaterialSource.Fixed or EnThmMaterialSource.Wall)
       {
-        if (slot.Material is null) checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, $"the fixed {name} has no material.");
+        var isFixed = slot.From == EnThmMaterialSource.Fixed;
+        if (slot.Material is null)
+          checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, isFixed ? $"the fixed {name} has no material." : $"the {name} has no material for places without a wall.");
         else checks.Find(path, checks.Assets.Materials, slot.Material, "material");
+        if (!isFixed && EnumBytes.IsDefined(asset.Kind) && asset.Kind is not (EnThmAssetKind.None or EnThmAssetKind.Entity))
+          checks.Error(EnIssueCode.CatalogMaterialSlotInvalid, path, $"the {name} takes the finish of a wall, which only entities can, not the kind {asset.Kind}.");
       }
       else if (slot.From == EnThmMaterialSource.Piece)
       {

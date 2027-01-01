@@ -970,6 +970,23 @@ public sealed class MapGeometryChecksTests
     }
 
     [Fact]
+    public void Validate_HoldOutsideTheBoxOrOnEntryZero_ReportsStackingInvalid()
+    {
+      // Arrange: Entry 0 with a hold, and one beside the lamp.
+      var map = Stacking.Create();
+      map.EntityTypes[0].Holds.Add(Vector3.Zero);
+      map.EntityTypes[Stacking.Lamp].Holds.Add(new Vector3(0.2f, 0f, 0f));
+
+      // Act: Validate.
+      var result = Validate(map);
+
+      // Assert: Both reported.
+      IssueAssert.OnlyCode(result, EnIssueCode.MapEntityTypeStackingInvalid, 2);
+      IssueAssert.Contains(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(0));
+      IssueAssert.Contains(result, EnIssueCode.MapEntityTypeStackingInvalid, LilIssueSubject.EntityType(Stacking.Lamp));
+    }
+
+    [Fact]
     public void Validate_EntryZeroWithRestFacesOrUndefinedBits_ReportsStackingInvalid()
     {
       // Arrange: Entry 0 with rest faces, and an undefined rest-face bit on the lamp.

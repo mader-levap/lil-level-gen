@@ -20,7 +20,8 @@ A level has two numbers, both fixed when it is generated. An area may have its o
 ### Mild
 Mild effects that aren't too unusual or unnatural.
 
-- Entities and geometry has worn appearance.
+- Entities and geometry has slightly worn appearance.
+- Slight mismatches, like using toilet mat with cutout for modern toilet that does not need such cutout.
 - Layer of dust or rusty surfaces.
 - Things or geometry missing. For example, missing floor strip or skirting board.
 - Mess in rooms.

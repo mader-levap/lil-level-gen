@@ -36,6 +36,12 @@ internal static partial class TestCatalogs
       ["railing"] = new() { Kind = EnBoundaryKind.Railing, Flags = EnBoundaryFlags.BlocksMovement, Thickness = 0.05f },
     };
 
+    /// <summary>Color sets.</summary>
+    public Dictionary<string, IReadOnlyList<ThmColor>> ColorSets { get; } = new()
+    {
+      ["towels"] = [new ThmColor { Color = "#A0b0C0", Weight = 2f }, new ThmColor { Color = "#405060" }],
+    };
+
     /// <summary>Materials.</summary>
     public Dictionary<string, ThmMaterial> Materials { get; } = new()
     {
@@ -43,6 +49,7 @@ internal static partial class TestCatalogs
       ["paint.red"] = new() { Tags = ["t.paint", "c.old"] },
       ["paint.neon"] = new() { Tags = ["t.paint", "c.modern"] },
       ["wood"] = new() { Tags = ["t.wood"] },
+      ["terry"] = new() { Tags = ["t.cloth"], Params = new Dictionary<string, string> { ["color"] = "towels" } },
     };
 
     /// <summary>Assets.</summary>
@@ -77,7 +84,7 @@ internal static partial class TestCatalogs
     /// <summary>The shared tables.</summary>
     public ThmAssets Tables => new()
     {
-      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, Materials = Materials, Assets = Assets,
+      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, ColorSets = ColorSets, Materials = Materials, Assets = Assets,
     };
 
     /// <summary>Change one asset.</summary>
@@ -129,6 +136,7 @@ internal static partial class TestCatalogs
         InnerBox = new(new Vector3(-0.4f, 0f, 0f), new Vector3(0.4f, 0.4f, 1f)),
         MapCollisions = [new(new Vector3(-0.6f, 0f, 0f), new Vector3(0.6f, 0.7f, 1.3f)), new(new Vector3(0f, 0f, 0f), new Vector3(0.1f, 0.1f, 0.1f), true)],
         Surfaces = [new ThmSurface { Min = new Vector3(-0.4f, 0f, 1f), Max = new Vector3(0.4f, 0.4f, 1f) }],
+        Holds = [new ThmHold { Position = new Vector3(0.5f, 0.2f, 0.9f), Takes = "t.towel" }],
         MovingParts =
         [
           new ThmMovingPart { Asset = "shelf.drawer", Position = new Vector3(0f, 0.4f, 0.1f), Slide = new Vector3(0f, 0.3f, 0f) },
@@ -143,6 +151,7 @@ internal static partial class TestCatalogs
         Surfaces = [new ThmSurface { Min = new Vector3(0.5f, 0f, 0f), Max = new Vector3(0.5f, 0.4f, 1f), Face = EnRestFaces.XMinus }],
       },
       ["vase"] = Box("t.vase", "t.tabletop"),
+      ["towel"] = Box("t.towel"),
       ["rubble"] = Box("t.rubble"),
       ["lamp"] = Box("t.lamp") with
       {

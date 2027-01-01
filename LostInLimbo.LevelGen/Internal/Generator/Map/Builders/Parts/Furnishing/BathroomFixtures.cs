@@ -20,6 +20,9 @@ internal static class BathroomFixtures
   /// <summary>Role of a toilet.</summary>
   public const string Toilet = "t.toilet";
 
+  /// <summary>Tag of a <see cref="Toilet"/> that hangs on a wall or a box, so the floor below it is free.</summary>
+  public const string HungToilet = "t.toilet.hung";
+
   /// <summary>Role of a sink of any size.</summary>
   public const string Sink = "t.sink";
 
@@ -41,8 +44,17 @@ internal static class BathroomFixtures
   /// <summary>Role of a small shelf on a wall.</summary>
   public const string WallShelf = "t.wallshelf";
 
-  /// <summary>Role of a holder for toilet paper.</summary>
+  /// <summary>Role of a holder for toilet paper. It has a place for a roll, which is an entity of its own.</summary>
   public const string PaperHolder = "t.paperholder";
+
+  /// <summary>Role of a roll on a holder that still has paper.</summary>
+  public const string UsedRoll = "t.paperroll.used";
+
+  /// <summary>Role of a used up roll on a holder: only its cardboard tube.</summary>
+  public const string PaperTube = "t.paperroll.tube";
+
+  /// <summary>Role of a roll of toilet paper that stands on something.</summary>
+  public const string PaperRoll = "t.paperroll";
 
   /// <summary>Height of the middle of a mirror or cabinet above the floor's plane, meters.</summary>
   public const float EyeHeight = 1.6f;
@@ -186,7 +198,7 @@ internal static class BathroomFixtures
     return null;
   }
 
-  /// <summary>Hang a paper holder at each toilet: beside it, otherwise on a side wall in front of it.</summary>
+  /// <summary>Hang a paper holder at each toilet: beside it, otherwise on a side wall in front of it. Most hold a roll of paper, a few only its tube.</summary>
   /// <param name="planner">Planner of the area.</param>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
   public static void HangPaper(PlacementPlanner planner)
@@ -194,7 +206,8 @@ internal static class BathroomFixtures
     if (planner is null) throw new ArgumentNullException(nameof(planner));
     foreach (var (toilet, asset) in planner.Find(Toilet))
     {
-      if (planner.WallBehind(toilet) is not { } wall || planner.Choose([PaperHolder]) is not [var holder, ..]) continue;
+      if (planner.WallBehind(toilet) is not { } wall) continue;
+      if (planner.Choose([PaperHolder]) is not [var holder, ..]) continue;
       var root = DrawnFit.Of(planner.Context.Map, toilet).Shift + toilet.Position;
       var width = holder.Entry.Box!.Max.X - holder.Entry.Box.Min.X;
       var middle = DrawnFit.Get(root, WallFrame.Along(wall));
@@ -204,8 +217,23 @@ internal static class BathroomFixtures
       foreach (var side in WallFrame.Walls)
         if (WallFrame.Along(side) != WallFrame.Along(wall) && planner.Room.WallDepth(toilet.Anchor, side) is not null)
           spots.Add(new WallSpot(side, toilet.Anchor, DrawnFit.Get(front, WallFrame.Along(side))));
-      planner.HangAtFirst([holder], spots, PaperHeight);
+      if (planner.HangAtFirst([holder], spots, PaperHeight) is not { } id) continue;
+      var drawn = planner.Random.NextFloat(1f);
+      var role = drawn < planner.Tuning.PaperOnHolderChance ? UsedRoll : drawn < planner.Tuning.PaperOnHolderChance + planner.Tuning.PaperTubeChance ? PaperTube : null;
+      if (role is null) continue;
+      for (var hold = 0; hold < holder.Entry.Holds.Count; hold++) planner.PutInHold(planner.Context.Map.Entities[id - 1], hold, role);
     }
+  }
+
+  /// <summary>Sometimes stand a roll of toilet paper on a toilet; only on those with a surface for it.</summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void StandPaper(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    foreach (var (toilet, asset) in planner.Find(Toilet))
+      if (asset.Surfaces.Count > 0 && planner.Random.NextBool(planner.Tuning.PaperRollChance) && planner.Choose([PaperRoll]) is [var roll, ..])
+        planner.StandOn(toilet, roll);
   }
 
   /// <summary>Hang something in the middle of the wall over each piece of furniture of a role; whether any hangs.</summary>

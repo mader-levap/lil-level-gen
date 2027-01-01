@@ -10,11 +10,13 @@ public sealed record ThmMaterialSlot
 
   /// <summary>
   /// Where the material comes from. Only panels, half panels, fillers and seams may use
-  /// <see cref="EnThmMaterialSource.Piece"/>.
+  /// <see cref="EnThmMaterialSource.Piece"/>, and only entities <see cref="EnThmMaterialSource.Wall"/>.
   /// </summary>
   public EnThmMaterialSource From { get; init; }
 
-  /// <summary>Material key, for <see cref="EnThmMaterialSource.Fixed"/>; otherwise null.</summary>
+  /// <summary>
+  /// Material key, for <see cref="EnThmMaterialSource.Fixed"/>, and for <see cref="EnThmMaterialSource.Wall"/> the one without a wall; otherwise null.
+  /// </summary>
   public string? Material { get; init; }
 
   /// <summary>

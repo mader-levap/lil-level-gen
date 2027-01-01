@@ -170,7 +170,7 @@ public sealed class LargeRoomFurnishingTests
       Assert.True(quarters == 4, $"{style}, seed {seed}: furniture in {quarters} quarters only.");
       var heaters = run.With(Radiators.TowelRail).Count + run.With(Radiators.BathRadiator).Count;
       Assert.True(heaters >= 4, $"{style}, seed {seed}: {heaters} towel rails and radiators.");
-      paperHolders += run.With("t.paperholder").Count;
+      paperHolders += run.With(BathroomFixtures.PaperHolder).Count;
       mirrors += run.With("t.mirror").Count;
     }
 

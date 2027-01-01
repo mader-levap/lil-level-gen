@@ -160,6 +160,8 @@ public sealed class CatalogSerializationTests
       Assert.Equal(EnBoundaryFlags.BlocksMovement | EnBoundaryFlags.BlocksSight | EnBoundaryFlags.Mountable, wall.Flags);
       Assert.Equal(0.12f, wall.Thickness);
       Assert.Equal("wp_floral_green", assets.Materials["wallpaper.floral.green"].Params["texture"]);
+      Assert.Equal([new ThmColor { Color = "#D9CDB4", Weight = 3f }, new ThmColor { Color = "#4F6480", Weight = 1f }], assets.ColorSets["towel"]);
+      Assert.Equal("towel", assets.Materials["terry"].Params["color"]);
       var television = assets.Assets["home.tv.crt"];
       Assert.Equal(EnThmAssetKind.Entity, television.Kind);
       Assert.Equal(new LilLocalBox(new Vector3(-0.3f, 0f, 0f), new Vector3(0.3f, 0.45f, 0.5f)), television.Box);
@@ -472,6 +474,9 @@ public sealed class CatalogSerializationTests
     [InlineData("""{ "mapCollisions": [null] }""", "MapCollisions[0]")]
     [InlineData("""{ "mapCollisions": null }""", "MapCollisions")]
     [InlineData("""{ "movingParts": null }""", "MovingParts")]
+    [InlineData("""{ "holds": null }""", "Holds")]
+    [InlineData("""{ "holds": [null] }""", "Holds[0]")]
+    [InlineData("""{ "holds": [{ "takes": null }] }""", "Holds[0].Takes")]
     [InlineData("""{ "movingParts": [null] }""", "MovingParts[0]")]
     [InlineData("""{ "movingParts": [{ "asset": null }] }""", "MovingParts[0].Asset")]
     public void DeserializeAssets_WithNullForABoxOrPart_ThrowsNamingThePlace(string asset, string path)

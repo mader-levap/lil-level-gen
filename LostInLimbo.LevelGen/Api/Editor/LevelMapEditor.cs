@@ -276,17 +276,20 @@ public sealed partial class LevelMapEditor
     if (spec.Surfaces is null) throw new ArgumentException("Surfaces is null; use an empty list for none.", nameof(spec));
     if (StackingRules.TypeProblem(spec.Box.Min, spec.Box.Max, spec.Occupancy, spec.Surfaces, spec.RestFaces, isEntryZero: false) is { } problem)
       throw new ArgumentException($"Entity type \"{spec.Key}\" has invalid stacking data: {problem}.", nameof(spec));
+    if (spec.Holds is null) throw new ArgumentException("Holds is null; use an empty list for none.", nameof(spec));
+    if (StackingRules.HoldsProblem(spec.Box.Min, spec.Box.Max, spec.Holds, isEntryZero: false) is { } holdProblem)
+      throw new ArgumentException($"Entity type \"{spec.Key}\" has invalid stacking data: {holdProblem}.", nameof(spec));
 
     if (_entityTypesByKey.TryGetValue(spec.Key, out var existing))
     {
       var entry = Map.EntityTypes[existing];
       if (entry.Box == spec.Box && entry.InnerBox == inner && entry.MapCollisions.SequenceEqual(spec.MapCollisions) && entry.Occupancy == spec.Occupancy
-        && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces))
+        && entry.RestFaces == spec.RestFaces && entry.Surfaces.SequenceEqual(spec.Surfaces) && entry.Holds.SequenceEqual(spec.Holds))
         return existing;
       throw new InvalidOperationException(
         Invariant($"Entity type \"{spec.Key}\" already exists with different fields (box {entry.Box}, ") +
           $"inner {entry.InnerBox}, map collisions [{string.Join(", ", entry.MapCollisions)}], " +
-          Invariant($"occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), rest faces {entry.RestFaces})."));
+          Invariant($"occupancy {entry.Occupancy}, {entry.Surfaces.Count} surface(s), {entry.Holds.Count} hold(s), rest faces {entry.RestFaces})."));
     }
 
     CheckTableRoom(Map.EntityTypes.Count, "entity type");
@@ -295,7 +298,7 @@ public sealed partial class LevelMapEditor
     Map.EntityTypes.Add(new LilEntityType
     {
       Id = index, Key = key, Box = spec.Box, InnerBox = inner, MapCollisions = [.. spec.MapCollisions], Occupancy = spec.Occupancy,
-      Surfaces = [.. spec.Surfaces], RestFaces = spec.RestFaces,
+      Surfaces = [.. spec.Surfaces], Holds = [.. spec.Holds], RestFaces = spec.RestFaces,
     });
     _entityTypesByKey.Add(spec.Key, index);
     return index;
