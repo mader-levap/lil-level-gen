@@ -7,8 +7,8 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 
 /// <summary>
-/// A bathroom: toilet, sink, and a bath or a shower; with the tag <see cref="WashingTag"/> also a washing machine, and with
-/// <see cref="GrandTag"/> large on purpose. See <see cref="RoomBuilder"/>.
+/// A bathroom: toilet, sink, and a bath or a shower; with the tag <see cref="WashingTag"/> also a washing machine, in a large one of a rich
+/// home sometimes a bidet, and with <see cref="GrandTag"/> large on purpose. See <see cref="RoomBuilder"/>.
 /// </summary>
 internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
 {
@@ -66,6 +66,7 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   {
     BathroomFixtures.HangMirrors(planner); // before anything else takes the wall over a sink
     if (planner.Brief.Tags.Contains(WashingTag)) PlaceAtWall(planner, BathroomFixtures.WashingMachine);
+    BathroomFixtures.PlaceBidet(planner);
   }
 
   /// <inheritdoc/>

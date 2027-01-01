@@ -37,8 +37,13 @@ internal static class HomeLooks
 
   /// <summary>A style with only this theme, of an era.</summary>
   /// <param name="era">The era.</param>
-  public static CnfStyle StyleOf(string era) =>
-    new() { Themes = [new CnfStyleTheme { Theme = HomeCatalog.ThemeKey, Knobs = new Dictionary<string, string> { [Era] = era } }] };
+  /// <param name="wealth">The wealth; null for any.</param>
+  public static CnfStyle StyleOf(string era, string? wealth = null)
+  {
+    var knobs = new Dictionary<string, string> { [Era] = era };
+    if (wealth is not null) knobs[Wealth] = wealth;
+    return new CnfStyle { Themes = [new CnfStyleTheme { Theme = HomeCatalog.ThemeKey, Knobs = knobs }] };
+  }
 
   /// <summary>Resolves places with some knob values.</summary>
   /// <param name="knobs">The values.</param>

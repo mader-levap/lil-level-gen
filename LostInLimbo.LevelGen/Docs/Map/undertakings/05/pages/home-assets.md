@@ -85,7 +85,7 @@ Walls with relief (panelling, stucco) are half panels of their own and come late
 
 `pattern` can only be what the editor app knows. It has nothing for brick, carpet and terrazzo, so they are drawn plain in their colour for now. *(2026-12-30)* Tiles, lino, textured plaster and paint have patterns made for them; the sizes in their descriptions are those of the images. The blue mosaic, the soviet and the checkered tiles and the patterned lino have colours of their own there, and `color` is only their average.
 
-Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic`, `metal` or `glass`; left out where none fits), and `shape` = `sphere` for the graph markers.
+Material `Params` that the editor app reads: `color`, `pattern`, `patternSize`, `material` (shared material of models), `wear` (how it wears out, for example `wood_paint`, `ceramic`, `metal` or `glass`; left out where none fits), `corruptionFollowsImage` (`true` lets corruption go on around the edges of boards; wood is corrupted side by side without it), and `shape` = `sphere` for the graph markers.
 
 By surface role, with home's default first (`Defaults.Finishes`). Variants of each come from tints and wear.
 
@@ -337,7 +337,7 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 
 ### Bathroom, WC
 
-*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Toilets with a visible cistern have the tag `t.cistern`, which `era = modern` excludes: only old and soviet homes have them *(2026-12-27, user)*. The same goes for the freestanding bathtub with its tag `t.tub.freestanding` *(2026-12-30, user)*. Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
+*(Built in P2.1, 2026-12-27, apart from the rows marked with a later step.)* Toilets with a visible cistern have the tag `t.cistern`, which `era = modern` excludes: only old and soviet homes have them *(2026-12-27, user)*. The same goes for the freestanding bathtub with its tag `t.tub.freestanding` *(2026-12-30, user)*, and for the iron sink with `t.sink.iron` *(2027-01-01, user)*. Bidets (`t.bidet`) are only in rich homes: `wealth = poor` and `middle` exclude them *(2027-01-01, user)*. Included only in the zones `bathroom` and `toilet`; the washing machine also in `kitchen`, `utility` and `laundry`.
 
 | Key | Size (m) | Marks | Notes |
 |---|---|---|---|
@@ -346,9 +346,13 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.toilet.highcistern.back` | 0.4 × 0.7 × 1.9 | C | the version with a wall behind it, on which the cistern hangs; the other one has two posts for it *(2026-12-31, user)* |
 | `home.bath.toilet.enclosed` | 0.4 × 0.7 × 1.2 | C, S | `modern`; the cistern is hidden in a box 0.15 m deep, covered also on top, where things can stand, with the finish of the wall it touches, or blue mosaic where it stands free *(2027-01-01, user)*; space for a person as above *(2026-12-27)*; its lid opens |
 | `home.bath.toilet.lid`, `.lid.wood` | 0.37 × 0.47 × 0.03 | - | the lids, `EntityPart`: moving parts that turn about X at the hinges; plastic for `toilet` and `.enclosed`, wood for the high cistern *(2026-12-31, user)* |
-| `home.bath.sink` | 0.6 × 0.45 × 0.85 | C, S | mirror above (M: Wall); keeps 0.4 m in front clear for a person, 1 to 1.8 m high, as all sinks *(2026-12-27)* |
-| `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.85 | C, S | `modern`; the same with a cabinet below |
-| `home.bath.handbasin` | 0.36 × 0.3 × 0.8 | C | WC; so narrow because toilet and basin must fit side by side into 0.79 m |
+| `home.bath.sink` | 0.6 × 0.45 × 0.97, rim at 0.85 | C, S | on a pedestal; things can stand on the flat places beside the basin; the height of every sink and bidet includes its taps *(2027-01-01)*; mirror above (M: Wall); keeps 0.4 m in front clear for a person, 1 to 1.8 m high, as all sinks *(2026-12-27)* |
+| `home.bath.sink.cabinet` | 0.6 × 0.45 × 0.97, rim at 0.85 | C, S | `modern`; a rectangular basin on a white cabinet, whose doors open *(2027-01-01, user)* |
+| `home.bath.sink.cabinet.back` | 0.6 × 0.45 × 0.97, rim at 0.85 | C, S | the version with a wall behind it: the cabinet has no back, and its drain goes into the wall instead of the floor *(2027-01-01, user)* |
+| `home.bath.sink.cabinet.door.left`, `.door.right` | 0.295 × 0.04 × 0.73 | - | its doors, `EntityPart`: moving parts that turn 85° about Z, so that a wall beside the sink isn't in the way *(2027-01-01, user)* |
+| `home.bath.sink.iron` | 0.6 × 0.45 × 0.95, rim at 0.85 | C, S | `old` and `soviet`, `t.sink.iron`, where it is the most likely one; heavy ceramic with a raised edge at the back, on a frame of cast iron *(2027-01-01, user)* |
+| `home.bath.sink.iron.back` | 0.6 × 0.45 × 0.95, rim at 0.85 | C, S | the version with a wall behind it, into which its drain goes instead of the floor *(2027-01-01, user)* |
+| `home.bath.handbasin` | 0.36 × 0.3 × 0.9, rim at 0.8 | C | one tap with cold water; WC; so narrow because toilet and basin must fit side by side into 0.79 m |
 | `home.bath.tub` | 0.75 × 1.7 × 0.55 | C | 0.35 m above kept clear; needs 2 cells of length; its rim is too narrow for a surface |
 | `home.bath.tub.back`, `.back.left`, `.back.right`, `.back.left.right` | 0.75 × 1.7 × 0.55 | C | the versions with a wall behind the tub and at its ends (left is -X, where the tap is), without an apron there; the one without walls has one on all four sides *(2026-12-31, user)* |
 | `home.bath.tub.freestanding` | 0.8 × 1.7 × 0.6 | C | `old`, `t.tub.freestanding`; cast iron on four feet, without an apron; space above as for the other tub; for homes *(2026-12-30, user)* and later the mansion (P10.1) |
@@ -372,7 +376,8 @@ Desk (S, C), office chair, bookshelves (S, C), filing cabinet (S), reading chair
 | `home.bath.mat`, `.mat.round` | 0.7 × 0.44, 0.5 × 0.5 × 0.01 | Surface | `t.mat.bath`: in front of a bath or shower *(2026-12-27)* |
 | `home.bath.mat.toilet`, `.mat.toilet.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`, `t.mat.toilet.cutout`: around the foot of a toilet; its pivot lies under the toilet's front edge *(2026-12-27)* |
 | `home.bath.mat.toilet.whole`, `.whole.narrow` | 0.5 × 0.5, 0.4 × 0.5 × 0.01 | Surface | `t.mat.toilet`, `t.mat.toilet.whole`: without a cutout, at toilets with the tag `t.toilet.hung`, which have no foot; its pivot as above *(2027-01-01, user)*. All mats have the material `home.mat.terry`, whose color comes from the color set `bathmat`, one per room |
-| `home.bath.bidet` | 0.4 × 0.6 × 0.4 | C | included only for `mansion` (P10.1) |
+| `home.bath.bidet` | 0.36 × 0.6 × 0.5 | C | `t.bidet`; on a foot, at a toilet that has one; rich homes only, in bathrooms larger than usual (`RoomTuning.BidetChance`, up to 0.6), at most one per room, beside the toilet when there is room *(2027-01-01, user)* |
+| `home.bath.bidet.hung` | 0.4 × 0.7 × 0.6 | C, S | `modern`, `t.bidet.hung`; the same at a toilet with the tag `t.toilet.hung`: on a box like that of this toilet, but lower, with the finish of the wall behind it *(2027-01-01, user)* |
 | tabletop: toothbrush cup, soap, bottles, towels | small | tabletop | P2.3 |
 
 ### Storage, utility, boiler, cellar, garage, attic

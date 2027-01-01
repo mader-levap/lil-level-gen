@@ -5,6 +5,8 @@ using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Framework;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
+using LostInLimbo.LevelGen.Internal.Theme.Selection;
+using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Tests.Helpers;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Builders.Parts.Furnishing;
@@ -268,6 +270,8 @@ public sealed class LargeRoomFurnishingTests
   [Fact]
   public void Rows_HoldOneKindEach_InTheMiddleOfCells()
   {
+    // Arrange: A model at a wall may have another key than the same one in the middle of the room.
+    var versions = new WallVersions(HomeCatalog.Shared.Assets.Assets);
     for (var seed = 0; seed < Seeds; seed++)
     {
       // Act: A room with rows either way.
@@ -285,7 +289,7 @@ public sealed class LargeRoomFurnishingTests
       }
 
       // Assert: Hardly any change of the model within the rows of a kind.
-      var sinks = run.With("t.sink").GroupBy(run.KeyOf).Select(group => group.Count()).ToList();
+      var sinks = run.With("t.sink").GroupBy(entity => versions.BaseOf(run.KeyOf(entity))).Select(group => group.Count()).ToList();
       Assert.True(sinks.Max() >= sinks.Sum() * 0.7, $"Seed {seed}: sinks {string.Join(", ", sinks)}.");
     }
   }

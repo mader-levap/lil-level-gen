@@ -546,6 +546,7 @@ public sealed class BathroomFixturesTests
     // Act/Assert: No planner.
     Assert.Throws<ArgumentNullException>(() => BathroomFixtures.Place(null!, true));
     Assert.Throws<ArgumentNullException>(() => BathroomFixtures.HangMirrors(null!));
+    Assert.Throws<ArgumentNullException>(() => BathroomFixtures.PlaceBidet(null!));
     Assert.Throws<ArgumentNullException>(() => BathroomFixtures.HangPaper(null!));
     Assert.Throws<ArgumentNullException>(() => new ShowerSet(null!));
   }

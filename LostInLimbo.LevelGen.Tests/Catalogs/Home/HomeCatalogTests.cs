@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Theme.Themes;
 using LostInLimbo.LevelGen.Internal.Theme;
@@ -326,6 +327,8 @@ public sealed class HomeCatalogTests
   [InlineData("home.bath.shower.curtain", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
   [InlineData("home.bath.tub", "back", "back.left", "back.left.right", "back.right")]
   [InlineData("home.bath.toilet.highcistern", "back")]
+  [InlineData("home.bath.sink.cabinet", "back")]
+  [InlineData("home.bath.sink.iron", "back")]
   public void VersionsForWalls_AreNamedAfterTheirWalls(string key, params string[] expected)
   {
     // Act: All versions of an asset.
@@ -344,9 +347,10 @@ public sealed class HomeCatalogTests
   }
 
   [Fact]
-  public void VersionsForWalls_AreThoseOfShowersTubAndToilet() =>
+  public void VersionsForWalls_AreThoseOfShowersSinksTubAndToilet() =>
     // Act/Assert: No other asset has any, or the test above lacks it.
-    Assert.Equal(["home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.toilet.highcistern", "home.bath.tub"],
+    Assert.Equal(["home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.sink.cabinet", "home.bath.sink.iron", "home.bath.toilet.highcistern",
+      "home.bath.tub"],
       HomeCatalog.Shared.Assets.Assets.Values.Select(asset => asset.VersionOf).OfType<string>().Distinct().Order(StringComparer.Ordinal));
 
   [Theory]
@@ -391,6 +395,48 @@ public sealed class HomeCatalogTests
       if (!isThere) continue;
       var (builtIn, freestanding) = (found.Single(candidate => candidate.Key == expected[0]), found.Single(candidate => candidate.Key == expected[1]));
       Assert.True(freestanding.Weight > builtIn.Weight == isPreferred, $"{HomeLooks.Text(knobs)}: {freestanding.Weight} and {builtIn.Weight}.");
+    }
+  }
+
+  [Theory]
+  [InlineData("modern", false)]
+  [InlineData("old", true)]
+  [InlineData("soviet", true)]
+  public void IronSink_IsOnlyInOlderHomes_AndPreferredThere(string era, bool isThere)
+  {
+    foreach (var knobs in HomeLooks.AllKnobs.Where(knobs => knobs[HomeLooks.Era] == era))
+    {
+      // Act: What a builder may choose from.
+      var found = new ThemeSelector(HomeLooks.ResolverOf(knobs)).Candidates(new ThmQuery
+      {
+        Kind = EnThmAssetKind.Entity, Path = HomeLooks.InBlock("bathroom"), Require = ["t.sink"],
+      });
+      var iron = found.Where(candidate => candidate.Key == "home.bath.sink.iron").ToList();
+
+      // Assert: Not in modern homes; in the others the most likely sink. The one on a pedestal is everywhere.
+      Assert.Contains(found, candidate => candidate.Key == "home.bath.sink");
+      Assert.True(iron.Count == (isThere ? 1 : 0), $"{HomeLooks.Text(knobs)}: {string.Join(", ", found.Select(candidate => candidate.Key))}");
+      Assert.All(iron, it => Assert.Equal(found.Max(candidate => candidate.Weight), it.Weight));
+      Assert.All(iron, it => Assert.Single(found, candidate => candidate.Weight >= it.Weight));
+    }
+  }
+
+  [Fact]
+  public void Bidets_AreOnlyInRichHomes_TheHungOneWhereTheHungToiletIs()
+  {
+    foreach (var knobs in HomeLooks.AllKnobs)
+    {
+      // Act: The bidets and toilets a builder may choose from.
+      IReadOnlyList<ThmAsset> Find(string role) => new ThemeSelector(HomeLooks.ResolverOf(knobs)).Candidates(new ThmQuery
+      {
+        Kind = EnThmAssetKind.Entity, Path = HomeLooks.InBlock("bathroom"), Require = [role],
+      }).Select(candidate => candidate.Entry).ToList();
+      var (bidets, toilets) = (Find("t.bidet"), Find("t.toilet"));
+
+      // Assert: None in other homes; in rich ones there is one to match each toilet.
+      if (knobs[HomeLooks.Wealth] != "rich") Assert.Empty(bidets);
+      else
+        Assert.All(toilets, toilet => Assert.Contains(bidets, bidet => bidet.Tags.Contains("t.bidet.hung") == toilet.Tags.Contains("t.toilet.hung")));
     }
   }
 

@@ -67,6 +67,12 @@ internal sealed record RoomTuning
   /// <summary>Highest chance, from 0 to 1, of a large mirror, however well it suits.</summary>
   public float MostLargeMirrorChance { get; init; } = 0.8f;
 
+  /// <summary>
+  /// Chance that a bathroom has a bidet beside its toilet, where the look has one and there is room. None in one of the usual size, where it would
+  /// take the room of everything else.
+  /// </summary>
+  public ChanceRange BidetChance { get; init; } = new(0f, 0.6f);
+
   /// <summary>Chance that a bathroom has a radiator, where the look has one for bathrooms.</summary>
   public ChanceRange BathRadiatorChance { get; init; } = new(0.35f, 0.6f);
 

@@ -246,10 +246,12 @@ internal sealed class PlacementPlanner
   /// middle of the patch will do as well.
   /// </summary>
   /// <param name="choice">What it may be, the first choice first.</param>
+  /// <param name="suits">Refuses further places, besides those the map doesn't take; null for none.</param>
   /// <returns>Id of the entity; null when nothing fits.</returns>
-  public int? PlaceAtWall(IReadOnlyList<LayoutItem> choice)
+  public int? PlaceAtWall(IReadOnlyList<LayoutItem> choice, Func<LayoutPlace, bool>? suits = null)
   {
-    var place = new FixtureLayout(Room, Tuning.LayoutTries, Random, Accepts, _whole is null ? null : _lines).Find([choice])[0];
+    Func<LayoutPlace, bool> accepts = suits is null ? Accepts : place => suits(place) && Accepts(place);
+    var place = new FixtureLayout(Room, Tuning.LayoutTries, Random, accepts, _whole is null ? null : _lines).Find([choice])[0];
     return place is null ? null : Add(place);
   }
 

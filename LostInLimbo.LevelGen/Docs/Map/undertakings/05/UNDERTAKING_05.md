@@ -539,7 +539,7 @@ An elevator shaft needs no builder in 05: the building makes it (Features). One 
   | size: how much fits | single or double sink |
   | modifier, set by the unit or building builder | which room gets the washing machine (`m.washing`) |
 
-  - A room builder asks for its optional items by role in every home, for example a bathroom for `t.bidet` when there is room. Home includes bidets only for `mansion`, so in a block the query finds nothing and nothing is placed. That is no error for an optional item. Weights can't keep things out: the lowest result is 1 (`SelectionWeights`).
+  - A room builder asks for its optional items by role in every home, for example a bathroom for `t.bidet` when there is room. Home has bidets only for rich homes (`wealth`), so in others the query finds nothing and nothing is placed. That is no error for an optional item. Weights can't keep things out: the lowest result is 1 (`SelectionWeights`).
   - The unit builder gives `m.washing` to exactly one room: the utility room, otherwise the bathroom, otherwise the kitchen.
 - **Test hooks** *(built 2026-12-27, in `Helpers/` of the test project)*.
   - `GraphFixtures`: hand-made graphs — one node; a chain; a hub; with a lock; with a secret node; with a one-way edge; two plain edges between the same nodes, and two with the same lock; a secret loop (A to S and back, both one-way); a group in two parts; a building with several entrance nodes; a node with three POIs.
@@ -881,9 +881,9 @@ The catalog data for home (`home.json`), sketched here. It grows with the phases
     - `Seams`: floor, wall, ceiling, and the threshold under every door without a lower frame;
     - `Features` by shape and kind: the narrow straight stairs, the U-turn for 3 m storeys, the spiral, the attic ladder. Builders name the others.
 - **Includes** (sketch). They decide what exists, since they can be limited to subthemes and zones (Framework, Differences between subthemes):
-  - one broad `{ "tags": ["o.home"], "exclude": ["t.fixture", …] }`, which also excludes everything that only some subthemes or rooms have, such as `t.bidet`;
+  - one broad `{ "tags": ["o.home"], "exclude": ["t.fixture", …] }`, which also excludes everything that only some subthemes or rooms have, such as `t.piano`;
   - zone includes for fixtures: kitchen units only in kitchens (but the one-piece kitchenette, `t.kitchenette`, in living rooms, where only a bedsit asks for it), sanitary ware only in bathrooms and toilets, boilers in boiler rooms and utility rooms;
-  - subtheme includes: bidets, pianos and freestanding tubs for `mansion`;
+  - subtheme includes: pianos and freestanding tubs for `mansion`;
   - degenerated intrusions with ranges, as in 04's example.
 - **First values** *(P1.2, to be tuned)*:
   - `modern` prefers `c.modern` and makes `c.soviet` and `c.old` rare; `soviet` and `old` exclude `c.modern`; `wealth` only shifts the weights of `c.cheap`, `c.luxury` and `w.*`;
@@ -1019,7 +1019,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - every role that a sub-builder asks for has at least one asset;
   - every default is there, so nothing is drawn as `debug.missing`;
   - home's openings so far against a table of typical slots (`pages/home-assets.md`, Openings: walls beside the opening), each in every boundary type it is meant for: each fits where the page says it does. So a data change that breaks a common slot fails here, not as fallbacks in the sweep (F10).
-- **What is missing shows itself:** a test builds the step's rooms, flats or buildings in each era and each subtheme that exists so far, and records every request to the catalog that finds nothing. Each must be on a short list of intended gaps in the test, such as no bidet in a block.
+- **What is missing shows itself:** a test builds the step's rooms, flats or buildings in each era and each subtheme that exists so far, and records every request to the catalog that finds nothing. Each must be on a short list of intended gaps in the test, such as no bidet in a home that isn't rich.
 - **Openings:** a step that brings new openings adds their cases to the tests of `OpeningCutter`: the asset, `Front` and `Mirrored` as Cutting openings says, and that they pass the catalog stage.
 - **Any size** (decision 17): every new builder with sizes far below and far above its normal ones (a room of 1 × 1, 1 × 10 and 40 × 40 cells, one cell high, very tall) gives a valid map or, only when the flow can't be kept, `BuildFailed`, and never an exception.
 - **Many seeds:** from P2.1 on, the seed sweep starts each new builder alone (`--start`, P1.4): no errors and no `debug.missing`; it reports fixtures left out and fallbacks.
@@ -1099,7 +1099,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
   - stage 1 leaves a valid map;
   - selection follows subtheme and era; no builder's code names a subtheme.
 - Tests of these two: one mirror per sink.
-- Not in this step: cup, soap, bottles, towels and air freshener come with `Clutter` (P2.3), so `m.shared` changes nothing here yet; freestanding tub, double sink and bidet come with the mansion (P10.1).
+- Not in this step: cup, soap, bottles, towels and air freshener come with `Clutter` (P2.3), so `m.shared` changes nothing here yet; freestanding tub and double sink come with the mansion (P10.1). The bidet came on 2027-01-01, for rich homes.
 - `room.toilet` sometimes has a small cabinet or a shelf over the toilet *(2026-12-27, user)*: 30% in 1 × 2 m, 73% in 2 × 2 m and 95% from 5 m² on; larger ones may also have the other one elsewhere. Where a high cistern or the mirror leaves no room over the toilet, it goes on another wall. In 1 × 2 m there is none: the space at the door stays free, and so does that of who sits on the toilet or stands at the basin. So there about 20% of the `modern` ones have something, 11% of the `soviet` and 4% of the `old` ones.
 - Bathrooms and toilets sometimes have small mats *(2026-12-27, user)*, `BathroomMats`: one around the foot of the toilet, and in bathrooms one in front of the bath or shower. Each is drawn for itself, 35% to 70%. Nothing but the toilet stands on its mat; where no mat fits, there is none. All mats of a room have the same color *(2027-01-01, user)*, drawn from the color set `bathmat`.
 - They sometimes have a large mirror on a free wall *(2026-12-27, user)*. Its chance is 25% to 60% times the theme's liking for `c.luxury`, at most 80%: 7.5% to 18% in a `block`, 25% to 60% in a `house`, 80% in a `mansion`. So the builder needs to know no subtheme, and `wealth` counts too. A wall for one is free in about half of the bathrooms of 2 × 3 and 3 × 3 m, 9 of 10 at 3 × 4 m and nearly all larger ones.
@@ -1351,10 +1351,10 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 #### P10.1. Mansion rooms
 
 - The mansion's varieties of rooms and `room.conservatory`, each standalone (its glass walls come in P10.3). Each has its own usual size by its tags, such as `m.salon` (P2.1a).
-- The bathroom of the master suite has the tag `m.grand`: the builders know it since P2.1a, but nothing sets it before the mansion. Its freestanding tub, double sink and bidet come here; until then it has one ordinary set and looks rather empty above 20 m².
+- The bathroom of the master suite has the tag `m.grand`: the builders know it since P2.1a, but nothing sets it before the mansion. Its freestanding tub and double sink come here, and it may make bidets more likely than `RoomTuning.BidetChance` does for all rich homes; until then it has one ordinary set and looks rather empty above 20 m².
 - The subtheme `mansion`, which these rooms need. Until P10.3 it names no builder and has a `NodesMin` that no group reaches. So `level` never picks it, and its catalog check still passes.
 - Tests: those of every room, and
-  - a large bathroom in a mansion can have a bidet, one in a block never has;
+  - a large bathroom in a mansion can have a bidet (in a block only a rich home has one, tested since 2027-01-01);
   - `level` never picks a mansion yet.
 
 #### P10.2. Grand hall
@@ -1561,3 +1561,5 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2027-01-01: mats without a cutout for toilets that hang on a wall (user). The tag `t.toilet.hung` of the toilet decides which kind `BathroomMats.LayAtToilets` lays. Both kinds keep the tag `t.mat.toilet`.
 - 2027-01-01: the color of mats (user). The three materials `home.mat.terry.blue`, `.grey` and `.pink` became one, `home.mat.terry`, whose color is drawn from the color set `bathmat` (nine colors), one set for all homes. The mats have no variants any more.
 - 2027-01-01: home's `_assets.json` is split into four files (user); what goes where is in `pages/home-assets.md`. Then the keys of the common file that began with `home.` got `shared.` (user): 22 materials, such as `shared.mat.chrome`, and `shared.marker.lock`. `debug.poi.*` and all tags stayed.
+- 2027-01-01: sinks and bidets (user). New: `home.bath.sink.iron` for old and soviet homes, the doors of `home.bath.sink.cabinet`, and two bidets, one on a foot and one that hangs. `BathroomFixtures.PlaceBidet` places one beside the first toilet of a large bathroom, of the same kind as this toilet, with a chance that grows to 0.6 (`RoomTuning.BidetChance`). Only rich homes have them; before, they were planned for the mansion only. Huge rooms that are furnished in patches have none, because each patch counts as a room of the usual size. Seeds give other sinks in old and soviet homes, and other large bathrooms in rich ones; all other rooms stayed the same.
+- 2027-01-01: `home.bath.sink.cabinet.back` and `home.bath.sink.iron.back` (user), the versions of the modern and the old sink for a wall behind them, whose drains go into the wall. The same seeds give the same rooms, only with these versions at walls.

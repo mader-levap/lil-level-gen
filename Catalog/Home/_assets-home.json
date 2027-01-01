@@ -363,7 +363,7 @@
     "home.mat.furniture.white": {
       "description": "Smooth white boards of simple furniture, painted with a roller, satin, like white doors.",
       "tags": ["o.home"],
-      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint" }
+      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint", "corruptionFollowsImage": "true" }
     },
     "home.mat.furniture.brown": {
       "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",
@@ -1239,44 +1239,199 @@
     },
     "home.bath.sink": {
       "kind": "Entity",
-      "description": "Bathroom sink on a pedestal, with one tap and a flat rim on both sides to put things on.",
-      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.21 -0.11 0.21 0.18; rect -0.02 -0.19 0.02 -0.05",
+      "description": "Bathroom sink on a pedestal, both of white ceramic. The sink is rounded in front and bulges below; its basin is oval, with a flat rim about 9 cm wide on both sides to put things on, and a wide one behind it. There stands one chromed tap with a curved spout and two knobs, one at each side of it: hot, with a red mark, on the left, seen from the front, and cold, with a blue one, on the right. In the back of the basin is a small overflow with a chromed ring, and at its lowest place a round steel cover over the drain. The pedestal is waisted, wider at the foot, and closed also at the back. It hides the pipes.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.2 -0.1 0.2 0.185; rect -0.075 -0.19 0.075 -0.14 r0.02; rect -0.01 -0.165 0.01 -0.02",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
-      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
       "model": "props/home/sink",
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "surfaces": [{ "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.sink.cabinet": {
       "kind": "Entity",
-      "description": "Bathroom sink set into a low cabinet with two plain doors, with one tap and room beside the basin.",
-      "topDown": "rect -0.3 -0.225 0.3 0.225; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.02 -0.19 0.02 -0.05",
+      "description": "Modern bathroom sink: a flat top of white ceramic, 3 cm high, with a rectangular basin whose corners are rounded, and with about 9 cm of room on both sides of it. It lies on a low cabinet of smooth white boards with two plain doors, and reaches over them by 2 cm. Below the doors the cabinet stands back a little. Behind the basin stands one chromed tap with a straight spout and a lever on top. In the back of the basin is a small overflow with a chromed ring, and in its bottom a round steel cover over the drain. The doors open to both sides and are assets of their own. Inside there is one space without a shelf, with the underside of the basin and a white plastic drain with a bottle trap, which goes into the floor of the cabinet. The back is a board like the others, so it can stand anywhere.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.01; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.022 -0.187 0.022 -0.143 r0.02; rect -0.012 -0.165 0.012 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
-      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "pipe", "from": "Fixed", "material": "shared.mat.plastic.white" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
       "model": "props/home/sink_cabinet",
+      "movingParts": [
+        { "asset": "home.bath.sink.cabinet.door.left", "position": [-0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": 85 },
+        { "asset": "home.bath.sink.cabinet.door.right", "position": [0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": -85 }
+      ],
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "surfaces": [{ "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.sink.cabinet.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.sink.cabinet",
+      "needsWalls": "YMinus",
+      "description": "The modern sink on a cabinet for a place with a wall behind it: the same as the one without, but the cabinet has no back, only a narrow board at the top, by which it is fixed to the wall. So the wall is seen inside it, and the drain goes from its bottle trap straight back into the wall, with a flat white collar around the pipe there. Nothing goes into the floor of the cabinet.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.01; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.022 -0.187 0.022 -0.143 r0.02; rect -0.012 -0.165 0.012 -0.03",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "pipe", "from": "Fixed", "material": "shared.mat.plastic.white" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "props/home/sink_cabinet_back",
+      "movingParts": [
+        { "asset": "home.bath.sink.cabinet.door.left", "position": [-0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": 85 },
+        { "asset": "home.bath.sink.cabinet.door.right", "position": [0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": -85 }
+      ],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.sink.cabinet.door.left": {
+      "kind": "EntityPart",
+      "description": "Door of a low cabinet below a sink, at its -X side: a plain, smooth white board, 1.8 cm thick, with slightly broken edges and a small round chromed knob near the upper corner at its free side. Its pivot is at its lower corner at the hinges, in front. It opens by only 85 degrees, so it doesn't reach into a wall beside the cabinet.",
+      "tags": ["o.home", "t.cabinet.door", "t.sanitary", "c.modern"],
+      "box": { "min": [0, -0.018, 0], "max": [0.295, 0.0215, 0.732] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" },
+        { "slot": "knob", "from": "Fixed", "material": "shared.mat.chrome" }
+      ],
+      "model": "props/home/sink_cabinet_door_left"
+    },
+    "home.bath.sink.cabinet.door.right": {
+      "kind": "EntityPart",
+      "description": "The mirrored twin of home.bath.sink.cabinet.door.left, for the +X side.",
+      "tags": ["o.home", "t.cabinet.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.295, -0.018, 0], "max": [0, 0.0215, 0.732] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" },
+        { "slot": "knob", "from": "Fixed", "material": "shared.mat.chrome" }
+      ],
+      "model": "props/home/sink_cabinet_door_right"
+    },
+    "home.bath.sink.iron": {
+      "kind": "Entity",
+      "description": "Old bathroom sink: a heavy rectangular sink of white ceramic with rounded corners, a high front edge and, at the back, an edge that is raised by 10 cm and bends around both corners. It lies on a frame of cast iron, painted dark green, with four slender turned legs on round feet, bars below the sink, and lower down a bar on each side and one at the back. So it stands freely. The basin is oval, with a flat rim about 7 cm wide on both sides. Behind it stand two separate chromed taps, each with a short spout and a cross handle on top with a disc of enamel in its middle: the hot one with a red disc on the left, seen from the front, the cold one with a blue disc on the right. A small overflow is in the back of the basin, and a round steel cover lies over its drain. Below it everything can be seen: an iron drain pipe goes down, through a trap bent like an S, and into the floor.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
+      "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "iron", "from": "Fixed", "material": "shared.mat.iron.painted" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "props/home/sink_iron",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.14, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.14, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.sink.iron.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.sink.iron",
+      "needsWalls": "YMinus",
+      "description": "The old sink on an iron frame for a place with a wall behind it: the same as the one without, but the drain pipe, painted like the frame, bends down and up again below the sink and then goes straight back into the wall, with a flat round collar there. Nothing goes into the floor but the four legs.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
+      "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "iron", "from": "Fixed", "material": "shared.mat.iron.painted" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "props/home/sink_iron_back",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.14, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.14, 0.85] }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.handbasin": {
       "kind": "Entity",
-      "description": "Very small hand basin for a WC, on a thin pedestal, with one cold tap.",
-      "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.12 -0.07 0.12 0.12; rect -0.02 -0.13 0.02 -0.03",
+      "description": "Very small hand basin for a WC, of white ceramic, on a thin pedestal that is waisted and closed on all sides. Rounded in front, with an oval basin and a narrow rim. Behind the basin stands one chromed tap for cold water, with a short spout and a round handle on top with a disc of blue enamel. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain.",
+      "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.135 -0.055 0.135 0.125; ellipse -0.02 -0.122 0.02 -0.082; rect -0.008 -0.102 0.008 -0.015",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
-      "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] },
+      "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.9] },
       "mapCollisions": [{ "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] }, { "min": [-0.18, 0.15, 1], "max": [0.18, 0.55, 1.8], "clear": true }],
-      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
       "model": "props/home/handbasin",
       "occupancy": "Body",
       "mount": "Floor",
-      "clearance": [{ "box": { "min": [-0.18, 1.0, 0.15], "max": [0.18, 1.7, 0.85] }, "occupancy": "Body" }]
+      "clearance": [{ "box": { "min": [-0.18, 1, 0.15], "max": [0.18, 1.7, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.bidet": {
+      "kind": "Entity",
+      "description": "Bidet of white ceramic in one piece, made to match the toilet with the low cistern: the same rim, as high and as wide, on the same waisted foot on the floor, but without a seat, a lid or water. Its basin is oval and shallow. On the wide flat part behind it stands one chromed tap with a curved spout and two knobs: hot, with a red mark, on the left, seen from the front, cold, with a blue one, on the right. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain. It is finished on all sides, so it can stand anywhere.",
+      "topDown": "rect -0.177 -0.295 0.177 0.295 r0.05/0.177; ellipse -0.128 -0.085 0.128 0.245; rect -0.075 -0.21 0.075 -0.16 r0.02; rect -0.01 -0.185 0.01 -0.05",
+      "tags": ["o.home", "t.bidet", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.18, -0.3, 0], "max": [0.18, 0.3, 0.5] },
+      "mapCollisions": [{ "min": [-0.18, -0.3, 0], "max": [0.18, 0.3, 0.5] }, { "min": [-0.25, -0.1, 1], "max": [0.25, 0.3, 1.5], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "props/home/bidet",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.75, 0.15], "max": [0.2, 1.45, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.bidet.hung": {
+      "kind": "Entity",
+      "description": "Modern bidet, made to match the modern toilet: the same smooth bowl with free space below it, hung on a box as wide and as deep as that of the toilet, but only 60 cm high, so that the fronts of both are in line. The box is covered on all sides and on top with the tiles or whatever else is on the wall behind it; where no wall is behind it, that is blue glass mosaic, of which no tile is cut. The bowl has no seat, lid or water, and its basin is oval and shallow. On the flat part behind it stands one chromed tap with a straight spout and a lever on top. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain. The box stands on the floor and is closed on all sides, so it can stand anywhere.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.177 -0.2 0.177 0.346 r0.03/0.177; ellipse -0.128 -0.034 0.128 0.296; rect -0.022 -0.157 0.022 -0.113 r0.02; rect -0.012 -0.135 0.012 0",
+      "tags": ["o.home", "t.bidet", "t.bidet.hung", "t.sanitary", "f.bathroom", "c.modern"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.6] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.6] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.6], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "box", "from": "Wall", "material": "home.mat.tile.mosaic.blue" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "props/home/bidet_hung",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.2, -0.35, 0.6], "max": [0.2, -0.2, 0.6] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
     },
     "home.bath.tub": {
       "kind": "Entity",

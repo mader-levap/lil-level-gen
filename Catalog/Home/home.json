@@ -201,7 +201,7 @@
     "era": {
       "default": "modern",
       "values": {
-        "modern": { "weight": 3, "context": { "prefer": { "c.modern": 3, "c.soviet": 0.3, "c.old": 0.3 } }, "exclude": ["c.unfinished", "t.cistern", "t.tub.freestanding"] },
+        "modern": { "weight": 3, "context": { "prefer": { "c.modern": 3, "c.soviet": 0.3, "c.old": 0.3 } }, "exclude": ["c.unfinished", "t.cistern", "t.tub.freestanding", "t.sink.iron"] },
         "soviet": {
           "weight": 2,
           "context": { "prefer": { "c.soviet": 3, "c.old": 0.7 } },
@@ -219,8 +219,8 @@
     "wealth": {
       "default": "middle",
       "values": {
-        "poor": { "weight": 1, "context": { "prefer": { "c.cheap": 2, "c.luxury": 0.2, "w.worn": 3, "w.broken": 3 } } },
-        "middle": { "weight": 2 },
+        "poor": { "weight": 1, "context": { "prefer": { "c.cheap": 2, "c.luxury": 0.2, "w.worn": 3, "w.broken": 3 } }, "exclude": ["t.bidet"] },
+        "middle": { "weight": 2, "exclude": ["t.bidet"] },
         "rich": { "weight": 1, "context": { "prefer": { "c.cheap": 0.3, "c.luxury": 3, "w.worn": 0.3 } } }
       }
     }

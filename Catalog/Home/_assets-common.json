@@ -46,12 +46,12 @@
       "params": { "color": "#C9CDD0", "material": "metal/chrome", "metal": "1", "wear": "chrome" }
     },
     "shared.mat.fittings": {
-      "description": "What is more than plain chrome on taps and showers, all on one image of 0.25 m: the ribbed metal hose, the satin face of a shower head with rings of dark rubber nozzles, and the sides of tap knobs with a round mark of enamel, red for hot and blue for cold. The rest is chrome. Models take these parts from fixed places on the image (Art/Common/fittings.py).",
+      "description": "What is more than plain chrome on taps and showers, all on one image of 0.25 m: the ribbed metal hose, the satin face of a shower head with rings of dark rubber nozzles, the sides of tap knobs with a round mark of enamel, and the round ends of taps with a larger disc of it, red for hot and blue for cold. The rest is chrome. Models take these parts from fixed places on the image (Art/Common/fittings.py).",
       "tags": ["o.home"],
       "params": { "color": "#C9CDD0", "material": "metal/fittings", "repeat": "0.25", "wear": "chrome" }
     },
     "shared.mat.drain": {
-      "description": "Covers over drains, of satin stainless steel: so far the round one of shower trays, with two rings of slits and a screw in the middle. The slits and the dark in them are only on the image, which is 0.25 m wide. The rest of it is plain steel. Models take a cover from its place on the image (Art/Common/fittings.py).",
+      "description": "Covers over drains, of satin stainless steel: a large round one for shower trays, with two rings of slits, and a small one for sinks and bidets, with one ring, both with a screw in the middle. The slits and the dark in them are only on the image, which is 0.25 m wide. The rest of it is plain steel. Models take a cover from its place on the image (Art/Common/fittings.py).",
       "tags": ["o.home"],
       "params": { "color": "#D2D4D4", "material": "metal/drain", "repeat": "0.25", "wear": "chrome" }
     },

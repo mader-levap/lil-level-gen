@@ -50,16 +50,17 @@ internal sealed record RoomRun(LilWorld World, string? Failure, CatalogRequestRe
   /// <param name="usesGraph">Whether the room takes the graph's POIs.</param>
   /// <param name="catalog">The catalog; null for home's.</param>
   /// <param name="steps">Steps to run, the root's included; fewer leave the room unfinished.</param>
+  /// <param name="wealth">Wealth of its look, only together with an era; null for any.</param>
   /// <returns>The run.</returns>
   public static RoomRun Of(AMapBuilder builder, LilPoint? size = null, long seed = 1, string? era = null, IReadOnlyList<string>? tags = null,
-    LilGraph? graph = null, bool? usesGraph = null, ThmCatalog? catalog = null, int steps = MaxSteps)
+    LilGraph? graph = null, bool? usesGraph = null, ThmCatalog? catalog = null, int steps = MaxSteps, string? wealth = null)
   {
     var defaults = CnfLevelGeneration.Default;
     var config = defaults with
     {
       General = defaults.General with { Seed = seed },
       Map = defaults.Map with { Start = new CnfMapStart { Builder = builder.Name, Size = size, Tags = tags ?? [], UseGraph = usesGraph } },
-      Style = era is null ? defaults.Style : HomeLooks.StyleOf(era),
+      Style = era is null ? defaults.Style : HomeLooks.StyleOf(era, wealth),
     };
     var world = new LilWorld { Meta = new LilWorldMeta { Catalog = catalog ?? HomeCatalog.Shared }, Graph = graph ?? new LilGraph() };
     var requests = new CatalogRequestRecorder();

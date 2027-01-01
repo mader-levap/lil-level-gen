@@ -12,8 +12,8 @@ using LostInLimbo.LevelGen.Internal.Theme.Selection;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// Sanitary ware and what belongs to it: toilet, sink and bath or shower as one layout, then a mirror over each sink, a cabinet and paper
-/// at the toilet. Deterministic for the same map and random sequence.
+/// Sanitary ware and what belongs to it: toilet, sink and bath or shower as one layout, then a mirror over each sink, a bidet, a cabinet and
+/// paper at the toilet. Deterministic for the same map and random sequence.
 /// </summary>
 internal static class BathroomFixtures
 {
@@ -22,6 +22,12 @@ internal static class BathroomFixtures
 
   /// <summary>Tag of a <see cref="Toilet"/> that hangs on a wall or a box, so the floor below it is free.</summary>
   public const string HungToilet = "t.toilet.hung";
+
+  /// <summary>Role of a bidet.</summary>
+  public const string Bidet = "t.bidet";
+
+  /// <summary>Tag of a <see cref="Bidet"/> that hangs like a <see cref="HungToilet"/>.</summary>
+  public const string HungBidet = "t.bidet.hung";
 
   /// <summary>Role of a sink of any size.</summary>
   public const string Sink = "t.sink";
@@ -70,6 +76,12 @@ internal static class BathroomFixtures
 
   /// <summary>Space between a toilet and the paper beside it, meters.</summary>
   private const float PaperGap = 0.05f;
+
+  /// <summary>Space between a toilet and the bidet beside it, meters: the least, and the one it is to have if possible.</summary>
+  private const float LeastBidetGap = 0.15f, BidetGap = 0.25f;
+
+  /// <summary>What another wall than that of the toilet counts for a bidet, as so much more distance, meters.</summary>
+  private const float OtherWall = 100f;
 
   /// <summary>Height of a room the smallest size is worked out for, meters: three cells less the slabs.</summary>
   private const float UsualHeight = 2.7f;
@@ -141,6 +153,36 @@ internal static class BathroomFixtures
   /// <param name="planner">Planner of the area.</param>
   /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
   public static void HangMirrors(PlacementPlanner planner) => HangOver(planner, Sink, Mirror, EyeHeight);
+
+  /// <summary>
+  /// Sometimes place a bidet beside the toilet, of the same kind: one that hangs beside one that hangs, otherwise one with a foot. It stands somewhere else
+  /// when there is no room beside it. A large room with several toilets has at most one bidet, at the first of them: this has to be called after each toilet.
+  /// </summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <returns>Id of the bidet; null when none was drawn, the look has none, or there is no room.</returns>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static int? PlaceBidet(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var chance = planner.Tuning.BidetChance.At(planner.Spaciousness);
+    if (chance <= 0 || planner.Find(Toilet) is not [var (toilet, asset)] || planner.Find(Bidet).Count > 0
+      || planner.WallBehind(toilet) is not { } wall) return null;
+    var candidates = planner.Candidates([Bidet]).Where(candidate => candidate.Entry.Tags.Contains(HungBidet) == asset.Tags.Contains(HungToilet)).ToList();
+    // Nothing is drawn where there can't be one, so those rooms don't change with the chance.
+    if (candidates.Count == 0 || !planner.Random.NextBool(chance)) return null;
+    var toiletWidth = asset.Box!.Max.X - asset.Box.Min.X;
+    return planner.PlaceAtWall(
+      planner.FirstDrawn(candidates).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry) with { Rank = RankOf }).ToList(),
+      place => place.Wall != wall || GapTo(place) >= LeastBidetGap - MapTolerances.PositionEpsilon);
+
+    float GapTo(LayoutPlace place) => Vector3.Distance(place.Position, toilet.Position) - (toiletWidth + place.Item.Width) / 2;
+
+    int RankOf(LayoutPlace place)
+    {
+      const float centimeters = 100f;
+      return (int)MathF.Round((MathF.Abs(GapTo(place) - BidetGap) + (place.Wall == wall ? 0f : OtherWall)) * centimeters);
+    }
+  }
 
   /// <summary>Hang a cabinet over the toilet.</summary>
   /// <param name="planner">Planner of the area.</param>

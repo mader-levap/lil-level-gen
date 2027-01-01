@@ -176,7 +176,7 @@ public sealed class RoomBuilderTests
           run.AssertSound(what);
           AssertFurnished(room, run, what, MostSets(room, x * y));
           AssertAccess(run, what);
-          run.Requests.AssertOnly();
+          run.Requests.AssertOnly(GapsOf(room, "modern")); // the default look
         }
       }
   }
@@ -214,9 +214,16 @@ public sealed class RoomBuilderTests
       }
   }
 
-  /// <summary>What an era has no asset for on purpose: only a modern look has halogen lamps, and a radiator for bathrooms.</summary>
-  private static string[] GapsOf(string room, string era) => era == "modern" ? []
-    : room == BathroomBuilder.BuilderName ? [$"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}"] : [$"Entity {Lighting.Spotlight}"];
+  /// <summary>
+  /// What a look has no asset for on purpose: only a modern one has halogen lamps, and a radiator for bathrooms. Only rich homes, which these rooms aren't,
+  /// have bidets.
+  /// </summary>
+  private static string[] GapsOf(string room, string era)
+  {
+    string[] bidets = room == BathroomBuilder.BuilderName ? [$"Entity {BathroomFixtures.Bidet}"] : [];
+    if (era == "modern") return bidets;
+    return room == BathroomBuilder.BuilderName ? [.. bidets, $"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}"] : [$"Entity {Lighting.Spotlight}"];
+  }
 
   /// <summary>Most sets of furniture in a room that isn't huge: one in an ordinary room, otherwise one per usual floor, up to four.</summary>
   private static int MostSets(string room, int cells) => cells <= 2 * Known[room].Usual ? 1 : Math.Min(4, cells / Known[room].Usual);

@@ -60,28 +60,30 @@ public sealed class BathroomBuilderTests
   [Fact]
   public void Rooms_HaveTheVersionOfEverythingForTheWallsAroundIt()
   {
-    // Arrange: Small rooms, where most things stand in corners, and a large one, where some stand free.
+    // Arrange: Small rooms, where most things stand in corners, and a large one, where some stand free. Old toilets and some sinks have versions.
+    (string Era, LilPoint Size)[] cases = [("old", new(2, 3, 3)), ("old", new(3, 3, 3)), ("old", new(9, 8, 3)), ("modern", new(2, 3, 3)), ("modern", new(3, 3, 3))];
     var seen = new HashSet<string>();
     var versions = new WallVersions(HomeCatalog.Shared.Assets.Assets);
-    foreach (var size in new LilPoint[] { new(2, 3, 3), new(3, 3, 3), new(9, 8, 3) })
+    foreach (var (era, size) in cases)
       for (var seed = 0; seed < Seeds; seed++)
       {
-        // Act: A bathroom of an era with old toilets. The map's own check, too, finds every wall that is needed.
-        var run = RoomRun.Of(Bathroom, size, seed, "old").AssertSound($"{size}, seed {seed}");
+        // Act: A bathroom. The map's own check, too, finds every wall that is needed.
+        var run = RoomRun.Of(Bathroom, size, seed, era).AssertSound($"{era}, {size}, seed {seed}");
 
         // Assert: Whatever has versions is the one for its walls.
         foreach (var entity in run.Entities.Where(entity => entity.Kind == EnEntityKind.Prop && versions.HasVersions(run.KeyOf(entity))))
         {
           var walls = WallContact.SidesOf(run.Map, entity);
-          Assert.True(versions.For(run.KeyOf(entity), walls) == run.KeyOf(entity), $"{size}, seed {seed}: {run.KeyOf(entity)} with walls at {walls}.");
+          Assert.True(versions.For(run.KeyOf(entity), walls) == run.KeyOf(entity), $"{era}, {size}, seed {seed}: {run.KeyOf(entity)} with walls at {walls}.");
           seen.Add(run.KeyOf(entity));
         }
       }
 
-    // Assert: Tubs stood in corners of both hands, and toilets both at a wall and free.
+    // Assert: Tubs stood in corners of both hands, toilets both at a wall and free, and sinks at a wall.
     Assert.Superset(new HashSet<string>
     {
       "home.bath.tub.back.left", "home.bath.tub.back.right", "home.bath.toilet.highcistern", "home.bath.toilet.highcistern.back",
+      "home.bath.sink.cabinet.back", "home.bath.sink.iron.back",
     }, seen);
   }
 
@@ -536,6 +538,75 @@ public sealed class BathroomBuilderTests
         var (min, max) = EntityFootprint.WorldBox(bath, run.Map.EntityTypes[bath.Type]);
         Assert.True((min.X < WallReach || max.X > size.X - WallReach) && (min.Y < WallReach || max.Y > size.Y - WallReach), $"{what}: {min}..{max}.");
       }
+  }
+
+  [Theory]
+  [InlineData("modern")]
+  [InlineData("old")]
+  [InlineData("soviet")]
+  public void Bathroom_Large_MayHaveOneBidet_OfTheKindOfItsToilet(string era)
+  {
+    var builder = new BathroomBuilder(RoomTuning.Default with { BidetChance = ChanceRange.Always(1f) });
+    LilPoint[] sizes = [new(4, 4, 3), new(5, 4, 3), new(6, 6, 3)];
+    var (rooms, bidets, beside) = (0, 0, 0);
+    foreach (var size in sizes)
+      for (var seed = 0; seed < Seeds; seed++)
+      {
+        // Act: A large bathroom of a rich home that always wants a bidet.
+        var what = $"{era}, {size}, seed {seed}";
+        var run = RoomRun.Of(builder, size, seed, era, [BathroomBuilder.GrandTag], wealth: "rich").AssertSound(what);
+        var found = run.With(BathroomFixtures.Bidet);
+        var toilets = run.With(BathroomFixtures.Toilet);
+        rooms++;
+
+        // Assert: Never more than one, also with several toilets; it matches a toilet, and everything needed is still there.
+        Assert.True(found.Count <= 1, $"{what}: {found.Count} bidets.");
+        Assert.True(run.World.Stats.FixturesLeftOut == 0, $"{what}: {run.World.Stats.FixturesLeftOut} left out.");
+        if (found.Count == 0) continue;
+        bidets++;
+        Assert.Contains(toilets, toilet => IsHung(run, toilet, BathroomFixtures.HungToilet) == IsHung(run, found[0], BathroomFixtures.HungBidet));
+        if (toilets.Any(toilet => toilet.Rotation == found[0].Rotation && Vector3.Distance(toilet.Position, found[0].Position) < 1f)) beside++;
+      }
+
+    // Assert: Mostly there is room for one, and mostly beside the toilet.
+    Assert.True(bidets > rooms / 2, $"{era}: {bidets} bidets in {rooms} rooms.");
+    Assert.True(beside > bidets / 2, $"{era}: {beside} of {bidets} beside the toilet.");
+
+    static bool IsHung(RoomRun run, LilEntity entity, string tag) => run.AssetOf(entity)!.Tags.Contains(tag);
+  }
+
+  [Fact]
+  public void Bidets_AreNotInUsualBathrooms_Toilets_OrHomesThatAreNotRich()
+  {
+    var always = RoomTuning.Default with { BidetChance = ChanceRange.Always(1f) };
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A bathroom of the usual size as it is, a large separate toilet, and large bathrooms of other homes that always want one.
+      var usual = RoomRun.Of(Bathroom, seed: seed, era: "modern", wealth: "rich");
+      var toilet = RoomRun.Of(new ToiletBuilder(always), new(4, 4, 3), seed, "modern", wealth: "rich");
+      var others = new[] { "poor", "middle" }.Select(wealth => RoomRun.Of(new BathroomBuilder(always), new(4, 4, 3), seed, "modern", [BathroomBuilder.GrandTag], wealth: wealth));
+
+      // Assert: None has a bidet.
+      Assert.All(others.Append(usual).Append(toilet), run => Assert.Empty(run.AssertSound($"Seed {seed}").With(BathroomFixtures.Bidet)));
+    }
+  }
+
+  [Fact]
+  public void Bathroom_HasABidet_AsOftenAsTheTuningSays()
+  {
+    const int rooms = 200;
+    int Count(RoomTuning tuning) => Enumerable.Range(0, rooms).Sum(seed =>
+      RoomRun.Of(new BathroomBuilder(tuning), new(4, 4, 3), seed, "modern", [BathroomBuilder.GrandTag], wealth: "rich").With(BathroomFixtures.Bidet).Count);
+
+    // Act: Spacious bathrooms of a rich home, that never want one, want one as often as usual, and always.
+    var (never, usual, always) = (Count(RoomTuning.Default with { BidetChance = ChanceRange.Always(0f) }), Count(RoomTuning.Default),
+      Count(RoomTuning.Default with { BidetChance = ChanceRange.Always(1f) }));
+
+    // Assert: The share is the chance, out of the rooms with a place for one.
+    var expected = always * RoomTuning.Default.BidetChance.At(1f);
+    Assert.Equal(0, never);
+    Assert.True(always > rooms / 2, $"Only {always} of {rooms} have a place for one.");
+    Assert.True(MathF.Abs(usual - expected) < rooms * 0.12f, $"{usual} instead of about {expected} of {rooms}.");
   }
 
   [Fact]
