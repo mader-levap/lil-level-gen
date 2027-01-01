@@ -126,6 +126,7 @@ Design background: `MAP-NOTES.md` (D1, D4, D7, D8, D10). The builders that use t
    - Builders that care write a real finish, such as bathroom tiles. Builders that don't leave 0.
 3. **Global tables, theme files select** *(boundary types confirmed global 2026-12-13)*.
    - `_assets.json` holds everything the themes share: assets, materials and boundary types. Boundary types are structure (thickness, flags), not look, so they don't depend on the theme, just as entity types don't.
+   - *(2027-01-01)* It may be split into several files, see Data model, `ThmAssets`.
    - Each theme file says which of them the theme uses, with what weight, and in which subthemes and zones.
    - `_degeneration.json` *(decided 2026-12-13)* holds what degeneration does to every theme: decay preferences, intrusions into all themes, the degeneration curve, and later 07's effects. What degeneration does to one theme stays in that theme's file (see Data model, `ThmDegeneration`).
    - In memory, `ThmCatalog` combines one `ThmAssets`, one `ThmDegeneration` and any number of `ThmTheme`s. It is not a file.
@@ -206,6 +207,8 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 - **Versioning:** `CatalogVersion` exists, but it stays 1 until Early Access (AGENTS.md).
 
 ### `ThmAssets` (`_assets.json`)
+
+**Several files** *(2027-01-01, user's decision)*: beside `_assets.json`, which every catalog has, there may be any number of files `_assets-<name>.json`. All have the format below, every field may be left out, and the result is as if they were one file. So the tables are joined, and a key in two files is an error that names both, as a repeated key in one file is; `Id`, `Description` and `Meta` may be in one file only. `CatalogVersion` may be in each. References may go into other files. `AssetsParts` (`Api/Theme/`) has the rules, so that everybody who reads files follows the same ones: `IsPart` tells the files by name, `Join` puts them together. A saved world holds the joined catalog and knows nothing of files.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -1400,3 +1403,4 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2027-01-01: entities that take the finish of a wall (user's decision), version 0.0.67: the source `Wall` of a material slot. First used by the box of Home's modern toilet, which is tiled like the wall behind it. The realizer writes the finish into `LilPiece.Materials`, so a consumer needs no search for walls. Only a wall that the thing touches all along counts, as for versions; otherwise the slot has the material it names.
 - 2027-01-01: entities that hold others (user's decision), in the same version 0.0.67: `Holds`, and `LilEntity.Hold` in the map. First used by Home's paper holder and the roll on it, which were one model before, so the roll could neither be taken nor be left out without a second model. The rules are under Holding in `MAP-NOTES.md`. Files of maps saved before can't be read any more.
 - 2027-01-01: color sets (user's decision), in the same version 0.0.67: the table `ColorSets` and `LilPiece.ColorSeed`. First used by Home's bathroom mats, which needed one material per color and a list of variants in each of six assets. Decided with the user: things in one room share their color, and the style doesn't change the weights. The seed comes from that of the room with a channel of its own (`SeedChannels.Color`), and the set's key is mixed in, so two sets in one room are drawn independently and nothing else in a level changes. Files of maps saved before can't be read any more.
+- 2027-01-01: `_assets.json` may be split into several files (user's decision), in the same version 0.0.67: `AssetsParts`. Home's had grown to 2,152 lines. Only for easier editing: the joined catalog of Home and the levels from it are the same as before, byte for byte. Rejected: letting a later file overwrite entries of an earlier one, since a key pasted twice would go unnoticed.

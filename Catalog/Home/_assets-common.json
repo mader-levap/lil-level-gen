@@ -1,0 +1,173 @@
+{
+  "materials": {
+    "shared.mat.handle.metal": {
+      "description": "Brushed metal of door and window handles, light grey, slightly shiny, with fine, shallow brush marks: along the lever and upright on the plates. Neither polished nor chromed.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "material": "metal/brushed", "wear": "metal" }
+    },
+    "shared.mat.handle.keyhole": {
+      "description": "The dark inside of a keyhole, or of another hole too deep to see its end, such as the outlet of a toilet: a plain, matte near-black without images.",
+      "tags": ["o.home"],
+      "params": { "color": "#0E0D0C" }
+    },
+    "shared.mat.glass": {
+      "description": "Clear window glass with a light tint, mostly transparent, clean. Perfectly even, so it has no images.",
+      "tags": ["o.home"],
+      "params": { "color": "#A0C8EB", "material": "glass/clear", "opacity": "0.3", "roughness": "0.1", "wear": "glass" }
+    },
+    "shared.mat.glass.frosted": {
+      "description": "Frosted glass of bathroom windows and inner doors: whitish and matt, with a very fine, even grain of about 1 mm. Lets light through, but blurs what is behind it. Its only image is the grain (normal).",
+      "tags": ["o.home"],
+      "params": { "color": "#E3EAEC", "material": "glass/frosted", "opacity": "0.5", "castsShadow": "true", "roughness": "0.6", "frost": "0.25", "wear": "glass" }
+    },
+    "shared.mat.glass.rippled": {
+      "description": "Patterned privacy glass: clear, slightly greenish, pressed with soft round dimples of about 1 cm that distort what is behind it. Its only image is the pattern (normal).",
+      "tags": ["o.home"],
+      "params": { "color": "#D3E4E0", "material": "glass/rippled", "opacity": "0.4", "roughness": "0.2", "frost": "0.2", "wear": "glass" }
+    },
+    "shared.mat.ceramic.white": {
+      "description": "Glazed white ceramic of sanitary ware, glossy and clean, with very slight, slow waves that only show in reflections. Its images are only normal, roughness and specular.",
+      "tags": ["o.home"],
+      "params": { "color": "#EEEDE8", "material": "ceramic/glazed", "wear": "ceramic" }
+    },
+    "shared.mat.enamel.white": {
+      "description": "White enamel of a bathtub, smooth and glossy.",
+      "tags": ["o.home"],
+      "params": { "color": "#F0EFEA", "wear": "metal_paint" }
+    },
+    "shared.mat.iron.painted": {
+      "description": "Cast iron painted dark green: thick, half glossy paint over a slightly lumpy surface, with small, soft runs downwards.",
+      "tags": ["o.home"],
+      "params": { "color": "#4F5B4C", "material": "metal/cast", "wear": "metal_paint" }
+    },
+    "shared.mat.chrome": {
+      "description": "Chromed metal of taps, rails and profiles: smooth and shiny, with a barely visible unevenness. Its images are only normal and roughness.",
+      "tags": ["o.home"],
+      "params": { "color": "#C9CDD0", "material": "metal/chrome", "metal": "1", "wear": "chrome" }
+    },
+    "shared.mat.fittings": {
+      "description": "What is more than plain chrome on taps and showers, all on one image of 0.25 m: the ribbed metal hose, the satin face of a shower head with rings of dark rubber nozzles, and the sides of tap knobs with a round mark of enamel, red for hot and blue for cold. The rest is chrome. Models take these parts from fixed places on the image (Art/Common/fittings.py).",
+      "tags": ["o.home"],
+      "params": { "color": "#C9CDD0", "material": "metal/fittings", "repeat": "0.25", "wear": "chrome" }
+    },
+    "shared.mat.drain": {
+      "description": "Covers over drains, of satin stainless steel: so far the round one of shower trays, with two rings of slits and a screw in the middle. The slits and the dark in them are only on the image, which is 0.25 m wide. The rest of it is plain steel. Models take a cover from its place on the image (Art/Common/fittings.py).",
+      "tags": ["o.home"],
+      "params": { "color": "#D2D4D4", "material": "metal/drain", "repeat": "0.25", "wear": "chrome" }
+    },
+    "shared.mat.plastic.white": {
+      "description": "White plastic of household things, satin, with a very fine, even grain without a direction.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic" }
+    },
+    "shared.mat.water": {
+      "description": "Clean, still water, as in the bowl of a toilet: clear, with a faint cool tint and a smooth surface that reflects. It has no images, and doesn't wear out.",
+      "tags": ["o.home"],
+      "params": { "color": "#C3D6D6", "material": "glass/water", "opacity": "0.3", "roughness": "0.04" }
+    },
+    "shared.mat.mirror": {
+      "description": "Clean mirror; reflects, or a light grey-blue gradient where reflections are too costly.",
+      "tags": ["o.home"],
+      "params": { "color": "#B9C6CC", "wear": "mirror" }
+    },
+    "shared.mat.paper.white": {
+      "description": "Soft white paper of a toilet roll, matte, with a pressed pattern of small, soft dots in slanted rows about 5 mm apart. Its image is 0.25 m wide.",
+      "tags": ["o.home"],
+      "params": { "color": "#F2F0EA", "material": "paper/soft", "repeat": "0.25", "roughness": "0.95", "wear": "paper" }
+    },
+    "shared.mat.cardboard": {
+      "description": "Thin grey-brown cardboard, such as the tube in a roll of paper, matte, with fine fibres and darker specks. It is wound from a strip: its seam, a thin dark line with a slight step, runs around the tube as a spiral. Its image is 0.25 m wide and fits together every 0.125 m, which is once around a tube 4 cm thick.",
+      "tags": ["o.home"],
+      "params": { "color": "#A48C6C", "material": "paper/cardboard", "repeat": "0.25", "roughness": "0.95", "wear": "cardboard" }
+    },
+    "shared.mat.marker.start": {
+      "description": "Plain, evenly bright colour of the marker of the start. Not a real material.",
+      "tags": [],
+      "params": { "color": "#3CDC3C", "shape": "sphere" }
+    },
+    "shared.mat.marker.exit": {
+      "description": "Plain, evenly bright colour of the marker of the exit. Not a real material.",
+      "tags": [],
+      "params": { "color": "#FFFFFF", "shape": "sphere" }
+    },
+    "shared.mat.marker.goal": {
+      "description": "Plain, evenly bright colour of the marker of a goal. Not a real material.",
+      "tags": [],
+      "params": { "color": "#FFC800", "shape": "sphere" }
+    },
+    "shared.mat.marker.optional": {
+      "description": "Plain, evenly bright colour of the marker of an optional goal. Not a real material.",
+      "tags": [],
+      "params": { "color": "#A050F0", "shape": "sphere" }
+    },
+    "shared.mat.marker.solution": {
+      "description": "Plain, evenly bright colour of the marker of a solution. Not a real material.",
+      "tags": [],
+      "params": { "color": "#00D2DC", "shape": "sphere" }
+    },
+    "shared.mat.marker.lock": {
+      "description": "Plain, evenly bright colour of the marker of a lock. Not a real material.",
+      "tags": [],
+      "params": { "color": "#E62828", "shape": "sphere" }
+    }
+  },
+  "assets": {
+    "debug.poi.start": {
+      "kind": "Entity",
+      "description": "Where the player starts; the box has the player's size. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.start"],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 1.8] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.start" }],
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "debug.poi.exit": {
+      "kind": "Entity",
+      "description": "Where the player leaves the level. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.exit"],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.6] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.exit" }],
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "debug.poi.goal": {
+      "kind": "Entity",
+      "description": "Something the player has to reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.goal"],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.goal" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "debug.poi.optional": {
+      "kind": "Entity",
+      "description": "Something the player may reach. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.optional"],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.optional" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "debug.poi.solution": {
+      "kind": "Entity",
+      "description": "What opens a lock. A marker for now, not a thing in the level: a sphere inside its box. Drawn in code, needs no model.",
+      "tags": ["g.poi.solution"],
+      "box": { "min": [-0.15, -0.15, 0], "max": [0.15, 0.15, 0.3] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.solution" }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "restFaces": "Bottom"
+    },
+    "shared.marker.lock": {
+      "kind": "Dressing",
+      "description": "Marks a locked opening. A marker for now, not a thing in the level: a sphere in front of the wall, in the middle of the opening. Drawn in code, needs no model.",
+      "tags": ["g.marker.lock"],
+      "box": { "min": [-0.15, 0, -0.15], "max": [0.15, 0.3, 0.15] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.marker.lock" }],
+      "fits": { "dresses": ["Doorway", "Hole", "Vent", "Hatch"] },
+      "anchor": [0.5, 0.5]
+    }
+  }
+}

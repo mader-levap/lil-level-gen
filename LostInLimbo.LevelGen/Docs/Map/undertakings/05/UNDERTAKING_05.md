@@ -290,7 +290,7 @@ Resources:
       - a POI: its kept spot always works. Only a room where no arrangement gives every POI a place fails the run with `BuildFailed`, for example one without a free floor cell. The allotment avoids such rooms. A theme without POI assets, such as the debug catalog, fails the run too.
 12. **No per-area degeneration overrides yet** *(decided 2026-12-13, open question 7)*. Builders leave `LilMapArea.Degeneration` null, so every area inherits the map's value. Overrides, such as a pristine room in a ruined flat, come later.
 13. **Stacking** *(decided 2026-12-13: designed in 05; mechanism decided 2026-12-14, open question 8: a field, `LilEntity.Support`, one level)*. Entities may stand on other entities' top surfaces. The design moved to `UNDERTAKING_03a.md` 2026-12-14 and was built there, before 04. Chains of any depth and surfaces per rest face were added there as phase S3 (2026-12-14).
-14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `_assets.json`, `_degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
+14. **Real catalog files live in `Catalog/` at the repository root** *(decided 2026-12-13, open question 2)*: `_assets.json` (with its parts since 2027-01-01, see `pages/home-assets.md`), `_degeneration.json` and one file per theme. The library never reads files; tests and the seed sweep load them.
     - **One folder per catalog** *(decided 2026-12-26)*: home's is `Catalog/Home/`, with the catalog id `home`. A catalog has an id since 04, and there can be several.
     - **It is the source of truth.** Tests here depend on it, so it lives beside the code that needs it. The editor app keeps a copy among its own catalogs (`Resources/Game/<folder>/Catalog/`), as the game will; a copy is refreshed by hand when the library is updated there.
 15. **Opening dressing is part of the opening** *(decided 2026-12-14, open question 9)*. Curtains, blinds, shutters and number plates are asset keys on the opening, picked by the builder that cuts it. See Opening dressing.
@@ -684,7 +684,7 @@ Rewritten 2026-12-26: nodes are spread so that few edges need a way up, instead 
   - `Goal`: `debug.poi.goal`, on a surface when one can be reached (stacking, 03a);
   - `OptionalGoal`: `debug.poi.optional`, like a goal;
   - `Solution`: `debug.poi.solution`, on a surface or on the floor;
-  - obstacles: a locked opening's dressing is `home.marker.lock`, a sphere over the opening, on both sides (see Opening dressing). A locked secret opening gets none, so it shows no sphere.
+  - obstacles: a locked opening's dressing is `shared.marker.lock`, a sphere over the opening, on both sides (see Opening dressing). A locked secret opening gets none, so it shows no sphere.
 
   The assets carry the tags `g.poi.start`, `g.poi.exit`, `g.poi.goal`, `g.poi.optional`, `g.poi.solution` and `g.marker.lock` (`pages/home-assets.md`), so real assets replace them later through data alone. The editor app draws them as spheres inscribed in their boxes (the box's smallest extent as diameter). It learns that from the catalog, not from the keys, which it doesn't know since 04's T8 *(decided 2026-12-26)*: the markers' materials have the param `shape` = `sphere` besides their `color`.
 
@@ -795,7 +795,7 @@ The data, the asset kind, realization and checks are built (04). What is left fo
   - The depth is that of the part or mirrored twin that is really drawn there (`OpeningParts.DressingDepth`).
 - **Look only:** dressing never changes what passes. Movement and sight still come from the boundary and the opening.
 - **No dressing on secret openings:** the disguise is the opening asset.
-- **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `g.marker.lock` (`home.marker.lock`, a debug sphere over the opening) on both sides, in place of any other dressing there, so the player sees it before going in *(both sides since 2026-12-26)*. A locked flat door has no number plate for now. Secret openings stay bare, also locked ones: the marker would give them away. The game reads the lock from the opening.
+- **Lock marker** *(for now, open question 5 deferred)*: the cutter gives a locked opening the dressing tagged `g.marker.lock` (`shared.marker.lock`, a debug sphere over the opening) on both sides, in place of any other dressing there, so the player sees it before going in *(both sides since 2026-12-26)*. A locked flat door has no number plate for now. Secret openings stay bare, also locked ones: the marker would give them away. The game reads the lock from the opening.
 - **Joined openings:** every part gets the same dressing.
 - **Sealed space:** its windows are normal windows with closed dressing, tagged `g.sealed`: a lowered roller shutter on the front, or drawn curtains on the back (decision 9). Its doors are ordinary doors that nobody can pass, with number plates like the others.
 - **Door numbers:** a number plate is dressing. The digits aren't data yet; that waits for a later label field.
@@ -1053,7 +1053,7 @@ Entries of the History before 2026-12-27 use the old numbers; "Was" translates t
 - The loader, `CatalogFolder`, moves from the seed sweep to `LostInLimbo.LevelGen.Support`, since tests need it as well; the seed sweep loads home with its option `--catalog`.
 - Tests:
   - the tests of the data above, with the slot table, which later steps extend;
-  - the graph markers (`debug.poi.*`, `home.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags;
+  - the graph markers (`debug.poi.*`, `shared.marker.lock`) are included through home's `g.poi.*` and `g.marker.lock` tags;
   - every zone, era and wealth has a complete default look, and finishes to choose from that suit the room;
   - a small flat made by hand is realized in every era without `debug.missing` and passes the map validator with its catalog stage.
 - **What comes later:** a default comes with its asset, since a default without one is an error. So far only the interior door, the narrow window and the bathroom door (as default of `bathroom` and `toilet`) are there. The entrance door joins in P4.1, the secret openings in P4.3 and P6.2, stairs and ladders in P6 and P9, the attic hatch in P9. The same goes for `wall.mesh` (P5.2), `wall.bars` (P6.1), `wall.glass` (P10.3), and the zones `garage`, `salon`, `library`, `grand_hall`, `servants`, `wine_cellar` and `conservatory` (P9, P10).
@@ -1560,3 +1560,4 @@ Entries before 2026-12-27 use the old phase numbers H1–H10; the table in Phase
 - 2027-01-01: toilet paper (user). A paper holder holds a half-used roll with a chance of 0.83 (`RoomTuning.PaperOnHolderChance`), only the cardboard tube of a used up one with a chance of 0.02 (`PaperTubeChance`), and otherwise nothing (`BathroomFixtures.HangPaper`, `PlacementPlanner.PutInHold`; the roll is an entity of its own, see `Holds` in 04), and with a chance of 0.5 a spare roll stands on the box of a modern toilet, unless a cabinet or shelf right above leaves no room (about every fourth has one; `BathroomFixtures.StandPaper`, `PlacementPlanner.StandOn`). All of it has the tag `t.toiletpaper`, which the theme includes only in bathrooms and toilets. Seeds give other bathrooms and toilets than before, because there are more draws.
 - 2027-01-01: mats without a cutout for toilets that hang on a wall (user). The tag `t.toilet.hung` of the toilet decides which kind `BathroomMats.LayAtToilets` lays. Both kinds keep the tag `t.mat.toilet`.
 - 2027-01-01: the color of mats (user). The three materials `home.mat.terry.blue`, `.grey` and `.pink` became one, `home.mat.terry`, whose color is drawn from the color set `bathmat` (nine colors), one set for all homes. The mats have no variants any more.
+- 2027-01-01: home's `_assets.json` is split into four files (user); what goes where is in `pages/home-assets.md`. Then the keys of the common file that began with `home.` got `shared.` (user): 22 materials, such as `shared.mat.chrome`, and `shared.marker.lock`. `debug.poi.*` and all tags stayed.

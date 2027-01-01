@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "textureRes": 1024,
+    "triangleBudget": {
+      "t.stairs": 3000,
+      "t.door": 1000, "t.door.leaf": 1000, "t.window": 1000, "t.window.leaf": 1000, "t.curtains": 2000,
+      "t.furniture": 1500, "t.sanitary": 4000, "t.appliance": 2500, "t.radiator": 2500, "t.radiator.bath": 1500,
+      "t.lamp": 1000, "t.mirror": 300, "t.mirror.large": 300, "t.mat": 300, "t.blinds": 1500,
+      "t.small": 800
+    }
+  },
+  "boundaryTypes": {
+    "wall.partition": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.12 },
+    "wall.party": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.2 },
+    "wall.exterior": { "kind": "Wall", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.3 },
+    "slab.floor": { "kind": "Slab", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.25 },
+    "slab.roof": { "kind": "Slab", "flags": "BlocksMovement, BlocksSight, Mountable", "thickness": 0.3 },
+    "railing.metal": { "kind": "Railing", "flags": "BlocksMovement", "thickness": 0.05 }
+  },
+  "colorSets": {
+    "bathmat": [
+      { "color": "#9DB9CC", "weight": 3 },
+      { "color": "#B4B6B8", "weight": 3 },
+      { "color": "#D3A5AC", "weight": 2 },
+      { "color": "#D9CDB4", "weight": 3 },
+      { "color": "#E6E4DE", "weight": 2 },
+      { "color": "#9DB59A", "weight": 2 },
+      { "color": "#A98F76", "weight": 1 },
+      { "color": "#4F6480", "weight": 1 },
+      { "color": "#8A4A50", "weight": 1 }
+    ]
+  }
+}

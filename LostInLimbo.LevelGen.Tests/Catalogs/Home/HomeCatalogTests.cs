@@ -205,7 +205,7 @@ public sealed class HomeCatalogTests
   [InlineData(EnOpeningKind.Doorway)]
   [InlineData(EnOpeningKind.Hatch)]
   public void LockMarker_IsFoundEverywhereByItsTag(EnOpeningKind kind) =>
-    AssertOnlyCandidate(new ThmQuery { Kind = EnThmAssetKind.Dressing, Require = ["g.marker.lock"], Dresses = kind }, "home.marker.lock");
+    AssertOnlyCandidate(new ThmQuery { Kind = EnThmAssetKind.Dressing, Require = ["g.marker.lock"], Dresses = kind }, "shared.marker.lock");
 
   /// <summary>Assert that a query finds exactly one asset at every place, whatever the look and degeneration.</summary>
   private static void AssertOnlyCandidate(ThmQuery query, string key)

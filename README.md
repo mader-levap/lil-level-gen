@@ -44,6 +44,13 @@ ThmTheme home = LevelGenSerializer.DeserializeTheme(File.ReadAllText("home.json"
 ThmCatalog catalog = ThmCatalog.Create(assets, degeneration, new[] { home }); // Throws when the data has errors.
 ```
 
+The assets may be split into `_assets.json` and any number of files `_assets-<name>.json` of the same format. `AssetsParts` tells them by their names and joins them, as if they were one file; an entry in two files is an error:
+```csharp
+(string File, ThmAssets Assets)[] parts = Directory.EnumerateFiles(folder).Select(path => Path.GetFileName(path)).Where(AssetsParts.IsPart)
+  .Select(file => (file, LevelGenSerializer.DeserializeAssets(File.ReadAllText(Path.Combine(folder, file))))).ToArray();
+ThmAssets assets = AssetsParts.Join(parts);
+```
+
 `ThemeCatalogValidation.Validate` lists all errors and warnings instead of throwing.
 
 #### Save/load of world
@@ -165,7 +172,7 @@ The one with `AdvPlaceholder` generates the levels that the level editor shows; 
 | `--end-at-phase graph\|map\|all` | all | Stop each generation after this phase, e.g. `graph` to measure only prepass and graph. Successful runs then end `Paused` instead of `Finished`. |
 | `--run-kind all\|area\|step` | all | How each generation is driven. `all`: one `Start`. `area`/`step`: `Start` with that kind, then `World()` and `Resume` after every pause until the run ends, as the editor app does; measures the per-execution overhead. Generation time is cumulative over executions (without the library's publish copies); wall time and allocations include those copies and the intermediate `World()` copies. The determinism rerun is then an `all` run, so it also checks that stepping builds the same world. `runs.csv` column `Executions` counts `Start` plus every `Resume`. |
 | `--start BUILDER` | the library's default | Map builder every run starts with (`CnfMap.Start.Builder`), warm-up included. An unknown name is refused with the list of known ones. |
-| `--catalog DIR` | debug catalog | Folder of the theme catalog to generate from: `_assets.json`, `_degeneration.json` and one file per theme. |
+| `--catalog DIR` | debug catalog | Folder of the theme catalog to generate from: `_assets.json` (and its parts `_assets-<name>.json`), `_degeneration.json` and one file per theme. |
 | `--timeout-seconds N` | 20 | Per-run timeout. A run that exceeds it is canceled and is an error; the next run waits up to 10 s until it has stopped. |
 | `--warmup N` | 420 | Untimed warm-up runs before measuring (run in parallel); 0 disables. |
 | `--out DIR` | `LostInLimbo.LevelGen.SeedSweep/TestResults` | Output root. |

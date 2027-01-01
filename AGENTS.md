@@ -50,7 +50,7 @@ lil-level-gen/
  ├─ README.md                       - Project notes.
  ├─ TODO.md                         - Current tasks.
  ├─ Catalog/                        - Real theme catalogs, one folder each (JSON, edited by hand).
- │   └─ Home/                       - Home: _assets.json, _degeneration.json, home.json.
+ │   └─ Home/                       - Home: _assets.json with its parts _assets-*.json, _degeneration.json, home.json.
  ├─ LostInLimbo.LevelGen/
  │   ├─ Api/                        - Contains public API.
  │   ├─ Data/                       - Contains public data contracts.

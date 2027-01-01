@@ -57,7 +57,7 @@ public sealed class HomeRoomsTests
     foreach (var plane in new[] { HallX, BathX }) Fill("wall.partition", EnDimension.X, plane, Depth, Height);
 
     AddDoor(editor, new LilFaceRect(EnDimension.X, HallX, 1, 0, 1, Height), "home.door.interior");
-    AddDoor(editor, new LilFaceRect(EnDimension.X, BathX, 2, 0, 1, Height), "home.door.bathroom", "home.marker.lock");
+    AddDoor(editor, new LilFaceRect(EnDimension.X, BathX, 2, 0, 1, Height), "home.door.bathroom", "shared.marker.lock");
 
     // Windows look outside, so on the plane Y = 0 their front is side A and they are turned round: a model's −X end is at +U.
     AddWindow(editor, 1, 1, 2, "home.window.1x2", new JoinedSides(Min: false, Max: true), "home.dress.curtains");
@@ -164,7 +164,7 @@ public sealed class HomeRoomsTests
     // Assert: The door between rooms and that of the bathroom, each with all its parts.
     AssertHas(LivingDoor, "home.door.interior", "home.door.interior.back", "home.door.interior.lining", "home.door.interior.leaf", "home.door.interior.handle");
     AssertHas(BathDoor, "home.door.bathroom", "home.door.interior.back", "home.door.interior.lining", "home.door.bathroom.leaf", "home.door.bathroom.handle",
-      "home.marker.lock");
+      "shared.marker.lock");
 
     // Assert: The ends of a row, each with its sill and curtains, and the windows chosen by name.
     AssertHas(RowMin, "home.window.1x2.right", "home.window.1x2.sill", "home.dress.curtains");

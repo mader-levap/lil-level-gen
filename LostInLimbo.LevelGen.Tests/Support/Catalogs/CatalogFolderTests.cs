@@ -1,4 +1,5 @@
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Support.Catalogs;
 using LostInLimbo.LevelGen.Support.DebugCatalog;
 
@@ -9,6 +10,9 @@ public sealed class CatalogFolderTests : IDisposable
 {
   /// <summary>File of the debug catalog's only theme.</summary>
   private const string ThemeFile = "debug.json";
+
+  /// <summary>A second file with assets.</summary>
+  private const string PartFile = "_assets-materials.json";
 
   /// <summary>The folder, removed afterward.</summary>
   private readonly string _folder = Directory.CreateTempSubdirectory("lil-catalog-").FullName;
@@ -41,6 +45,61 @@ public sealed class CatalogFolderTests : IDisposable
     Assert.Equal(expected.Themes.Values.Select(LevelGenSerializer.SerializeTheme), loaded.Themes.Values.Select(LevelGenSerializer.SerializeTheme));
   }
 
+  /// <summary>Move the materials to a file of their own.</summary>
+  /// <param name="file">Its name.</param>
+  private void SplitMaterials(string file)
+  {
+    var assets = DebugThemeCatalog.Shared.Assets;
+    File.WriteAllText(PathOf(file), LevelGenSerializer.SerializeAssets(new ThmAssets { Materials = assets.Materials }));
+    File.WriteAllText(PathOf(CatalogFolder.AssetsFile), LevelGenSerializer.SerializeAssets(assets with { Materials = new Dictionary<string, ThmMaterial>() }));
+  }
+
+  [Fact]
+  public void Load_AssetsInTwoFiles_GivesTheSameCatalog()
+  {
+    // Arrange: The materials in a second file.
+    SplitMaterials(PartFile);
+
+    // Act: Read the folder.
+    var loaded = CatalogFolder.Load(_folder);
+
+    // Assert: The same content.
+    Assert.Equal(LevelGenSerializer.SerializeAssets(DebugThemeCatalog.Shared.Assets), LevelGenSerializer.SerializeAssets(loaded.Assets));
+  }
+
+  [Fact]
+  public void Load_EntryInTwoFiles_IsRefused()
+  {
+    // Arrange: A copy of the main file beside it.
+    File.Copy(PathOf(CatalogFolder.AssetsFile), PathOf(PartFile));
+
+    // Act: Read the folder.
+    var problem = Problem();
+
+    // Assert: The message names an entry and both files.
+    Assert.Contains($"materials/debug.fin.ceiling is in {CatalogFolder.AssetsFile} and in {PartFile}", problem);
+  }
+
+  [Fact]
+  public void Load_OnlyTheMainFileMissing_NamesIt()
+  {
+    // Arrange: Another file has everything.
+    File.Move(PathOf(CatalogFolder.AssetsFile), PathOf(PartFile));
+
+    // Act/Assert: The message names the missing one.
+    Assert.Equal($"{CatalogFolder.AssetsFile}: The file is missing.", Problem());
+  }
+
+  [Fact]
+  public void Load_PartWithMisspelledName_IsRefused()
+  {
+    // Arrange: A name that is nearly right.
+    SplitMaterials("_asset-materials.json");
+
+    // Act/Assert: The message names it instead of everything that is missing now.
+    Assert.StartsWith("_asset-materials.json: Unknown file.", Problem());
+  }
+
   [Fact]
   public void Load_NoFolder_NamesIt()
   {
@@ -66,6 +125,7 @@ public sealed class CatalogFolderTests : IDisposable
 
   [Theory]
   [InlineData(CatalogFolder.AssetsFile)]
+  [InlineData(PartFile)]
   [InlineData(ThemeFile)]
   public void Load_BrokenJson_NamesTheFile(string file)
   {

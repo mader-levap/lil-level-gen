@@ -1,16 +1,18 @@
 using LostInLimbo.LevelGen.Api.Serializers;
+using LostInLimbo.LevelGen.Api.Theme;
 using LostInLimbo.LevelGen.Data.Theme;
 
 namespace LostInLimbo.LevelGen.Support.Catalogs;
 
 /// <summary>
-/// Reads a theme catalog from a folder, as the level editor does: <c>_assets.json</c>, <c>_degeneration.json</c> and one file per
-/// theme, named like its key. Other files and subfolders are ignored.
+/// Reads a theme catalog from a folder, as the level editor does: <c>_assets.json</c> with any number of files
+/// <c>_assets-&lt;name&gt;.json</c>, joined by <see cref="AssetsParts"/>, <c>_degeneration.json</c> and one file per theme, named like its
+/// key. Other files and subfolders are ignored.
 /// </summary>
 public static class CatalogFolder
 {
-  /// <summary>File with the boundary types, materials and assets.</summary>
-  public const string AssetsFile = "_assets.json";
+  /// <summary>File with the id, boundary types, materials and assets, as far as they are in no other file (<see cref="AssetsParts.IsPart"/>).</summary>
+  public const string AssetsFile = AssetsParts.MainFile;
 
   /// <summary>File with the degeneration data.</summary>
   public const string DegenerationFile = "_degeneration.json";
@@ -31,12 +33,14 @@ public static class CatalogFolder
     if (folder is null) throw new ArgumentNullException(nameof(folder));
     if (!Directory.Exists(folder)) throw new InvalidDataException($"The folder \"{folder}\" is missing.");
 
-    var assets = Read(folder, AssetsFile, LevelGenSerializer.DeserializeAssets);
-    var degeneration = Read(folder, DegenerationFile, LevelGenSerializer.DeserializeDegeneration);
     var files = Directory.EnumerateFiles(folder, FilePattern).Select(path => Path.GetFileName(path)).Order(StringComparer.OrdinalIgnoreCase).ToList();
+    // The main file is read even when it is missing, so that this is told.
+    var partFiles = files.Where(file => AssetsParts.IsPart(file) && !IsFile(file, AssetsFile)).Prepend(AssetsFile);
+    var parts = partFiles.Select(file => (file, Read(folder, file, LevelGenSerializer.DeserializeAssets))).ToList();
+    var degeneration = Read(folder, DegenerationFile, LevelGenSerializer.DeserializeDegeneration);
     // Probably a misspelled name; ignored, it would only seem to be used.
-    var unknown = files.Find(file => IsShared(file) && !IsFile(file, AssetsFile) && !IsFile(file, DegenerationFile));
-    if (unknown is not null) throw new InvalidDataException($"{unknown}: Unknown file. With \"{SharedPrefix}\" begin only {AssetsFile} and {DegenerationFile}.");
+    var unknown = files.Find(file => IsShared(file) && !AssetsParts.IsPart(file) && !IsFile(file, DegenerationFile));
+    if (unknown is not null) throw new InvalidDataException($"{unknown}: Unknown file. With \"{SharedPrefix}\" begin only {AssetsFile}, _assets-<name>.json and {DegenerationFile}.");
 
     var themes = files.Where(file => !IsShared(file)).Select(file =>
     {
@@ -49,7 +53,7 @@ public static class CatalogFolder
 
     try
     {
-      return ThmCatalog.Create(assets, degeneration, themes);
+      return ThmCatalog.Create(AssetsParts.Join(parts), degeneration, themes);
     }
     catch (ArgumentException exception)
     {

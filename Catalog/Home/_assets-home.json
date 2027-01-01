@@ -1,0 +1,1951 @@
+{
+  "materials": {
+    "home.fin.wall.paint.white": {
+      "description": "Interior wall painted warm white: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#EDEBE4", "pattern": "paint", "wear": "plaster" }
+    },
+    "home.fin.wall.paint.cream": {
+      "description": "Interior wall painted cream: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#EADFC0", "pattern": "paint", "wear": "plaster" }
+    },
+    "home.fin.wall.paint.green": {
+      "description": "Interior wall painted pale green: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#BFD0B4", "pattern": "paint", "wear": "plaster" }
+    },
+    "home.fin.wall.paint.blue": {
+      "description": "Interior wall painted pale blue: matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
+      "tags": ["o.home", "t.wall", "t.paint"],
+      "params": { "color": "#BCCBD9", "pattern": "paint", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.floral": {
+      "description": "Wallpaper with small, pale flowers on a cream ground, in regular rows. Matte paper.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
+      "params": { "color": "#D9C7B0", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.striped": {
+      "description": "Wallpaper with narrow vertical stripes in two close shades of sand. Matte paper.",
+      "tags": ["o.home", "t.wall", "t.wallpaper"],
+      "params": { "color": "#CFC6A8", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.geometric": {
+      "description": "Wallpaper with a large, calm geometric pattern of thin light lines on pale grey.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.modern"],
+      "params": { "color": "#C4C9CC", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.soviet": {
+      "description": "Wallpaper of a prefab flat of the seventies: a dense brown and ochre ornament, slightly glossy.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.soviet", "c.cheap"],
+      "params": { "color": "#A98A63", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.damask": {
+      "description": "Wallpaper with a large damask ornament, dark red on a slightly lighter red, with a faint sheen.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "c.old"],
+      "params": { "color": "#7E3B3F", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.wallpaper.child": {
+      "description": "Wallpaper of a child's room: small stars and simple animals, widely spaced on light blue.",
+      "tags": ["o.home", "t.wall", "t.wallpaper", "m.child"],
+      "params": { "color": "#BFE0EC", "pattern": "wallpaper", "wear": "plaster" }
+    },
+    "home.fin.wall.tile.white.small": {
+      "description": "Small square wall tiles, 10 cm, laid in straight rows. Glossy white glaze, a little wavy, with softly rounded edges. The tiles differ by a hardly visible shade and are not quite in one plane, so each reflects a little differently. Thin, matte, light grey joints, 2.4 mm wide.",
+      "tags": ["o.home", "t.wall", "t.tile"],
+      "params": { "color": "#E8ECEC", "pattern": "tile.small", "wear": "ceramic" }
+    },
+    "home.fin.wall.tile.white.large": {
+      "description": "Large rectangular wall tiles, 60 cm wide and 30 cm high, laid lying in straight rows, without an offset from row to row. Satin white, nearly flat and all alike. Joints 1.8 mm wide in nearly the same white, hardly visible.",
+      "tags": ["o.home", "t.wall", "t.tile", "c.modern"],
+      "params": { "color": "#EEF1F1", "pattern": "tile.large", "wear": "ceramic" }
+    },
+    "home.fin.wall.tile.mosaic.blue": {
+      "description": "Glass mosaic of 2.5 cm squares in straight rows, in seven close shades of blue from #346894 to #70A2C0, mixed at random without a picture. Glossy, with rounded edges; the squares are not quite level, so each shines a little differently. Matte, light grey joints (#CED3D2), 1.9 mm wide. The colours are in the image, which is not tinted.",
+      "tags": ["o.home", "t.wall", "t.tile"],
+      "params": { "color": "#5E8FB0", "pattern": "tile.mosaic", "wear": "ceramic" }
+    },
+    "home.fin.wall.tile.soviet": {
+      "description": "Square ceramic wall tiles, 15 cm, in straight rows, laid not very exactly. Glossy beige glaze (#D2C096), uneven in colour: cloudy, slightly lighter, darker or yellower from tile to tile, with a few tiny darker dots, and at the rounded edges, where it is thinner, the brownish clay shows a little (#BA9E74). Wide, sunken joints of grey cement (#928F88), 3.4 mm. The colours are in the image, which is not tinted.",
+      "tags": ["o.home", "t.wall", "t.tile", "c.soviet"],
+      "params": { "color": "#CDBB93", "pattern": "tile.soviet", "wear": "ceramic" }
+    },
+    "home.fin.wall.dado.green": {
+      "description": "Wall of a public stairwell: glossy green oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
+      "tags": ["o.home", "t.wall", "t.dado"],
+      "params": { "color": "#9DB094", "wear": "plaster" }
+    },
+    "home.fin.wall.dado.brown": {
+      "description": "Wall of a public stairwell: glossy brown oil paint up to 1.5 m above the floor, a thin dark line, matte whitewash above.",
+      "tags": ["o.home", "t.wall", "t.dado"],
+      "params": { "color": "#B39C7C", "wear": "plaster" }
+    },
+    "home.fin.wall.panelling.oak": {
+      "description": "Oak wall panelling: upright boards in flat frames, dark and slightly satin. Flat, without relief.",
+      "tags": ["o.home", "t.wall", "t.wood", "t.panelling", "c.old"],
+      "params": { "color": "#7A5230", "pattern": "wood", "wear": "wood_paint" }
+    },
+    "home.fin.wall.brick.whitewashed": {
+      "description": "Brick wall of a cellar under several coats of whitewash; the joints still show. Matte and chalky.",
+      "tags": ["o.home", "t.wall", "t.brick"],
+      "params": { "color": "#DAD6CC", "wear": "brick" }
+    },
+    "home.fin.wall.concrete": {
+      "description": "Bare concrete wall with faint seams of the formwork and few small pores. Matte.",
+      "tags": ["o.home", "t.wall", "t.concrete"],
+      "params": { "color": "#9A9A96", "pattern": "concrete", "wear": "concrete" }
+    },
+    "home.fin.floor.laminate.oak": {
+      "description": "Laminate floor: light oak boards, 19 cm wide, with hardly visible joints. Slightly satin.",
+      "tags": ["o.home", "t.floor", "t.wood", "c.modern"],
+      "params": { "color": "#B98F5E", "pattern": "wood.floor", "wear": "wood_floor" }
+    },
+    "home.fin.floor.parquet.oak": {
+      "description": "Oak parquet of short straight staves, varnished, slightly satin.",
+      "tags": ["o.home", "t.floor", "t.wood"],
+      "params": { "color": "#A9773F", "pattern": "wood.floor", "wear": "wood_floor" }
+    },
+    "home.fin.floor.parquet.herringbone": {
+      "description": "Oak parquet laid in herringbone, older and darker, waxed.",
+      "tags": ["o.home", "t.floor", "t.wood", "c.old"],
+      "params": { "color": "#8F6135", "pattern": "wood.floor", "wear": "wood_floor" }
+    },
+    "home.fin.floor.lino.brown": {
+      "description": "Linoleum marbled in lighter and darker tones of one brown: long, wavy swirls close together that run roughly in one direction, as if drawn out by rollers. Soft contrast, and no place stands out. Flat, slightly glossy, without joints.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
+      "params": { "color": "#8A5F3C", "pattern": "lino.marbled", "wear": "lino" }
+    },
+    "home.fin.floor.lino.grey": {
+      "description": "Linoleum in plain grey with many fine speckles of 1 to 2 mm, some darker and some lighter than the ground, evenly scattered. Flat, satin, without joints.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.cheap"],
+      "params": { "color": "#9B9D99", "pattern": "lino.speckled", "wear": "lino" }
+    },
+    "home.fin.floor.lino.patterned": {
+      "description": "Linoleum printed with a small pattern that imitates parquet: squares of 12.5 cm with five staves each, lying and upright by turns. The staves have a fine wood grain and tones of their own, from ochre (#A08452) to light brown (#CCB684), with thin dark brown lines (#684C2E) between them, stronger ones between the squares. Only printed, so flat; slightly glossy, without joints. The colours are in the image, which is not tinted.",
+      "tags": ["o.home", "t.floor", "t.lino", "c.soviet", "c.cheap"],
+      "params": { "color": "#B09A6B", "pattern": "lino.parquet", "wear": "lino" }
+    },
+    "home.fin.floor.carpet.beige": {
+      "description": "Fitted carpet, short beige pile, completely matte.",
+      "tags": ["o.home", "t.floor", "t.carpet"],
+      "params": { "color": "#CDB994", "wear": "cloth" }
+    },
+    "home.fin.floor.carpet.red": {
+      "description": "Fitted carpet, dense dark red pile, completely matte.",
+      "tags": ["o.home", "t.floor", "t.carpet", "c.old"],
+      "params": { "color": "#8E2F2F", "wear": "cloth" }
+    },
+    "home.fin.floor.tile.grey": {
+      "description": "Floor tiles of unglazed stoneware, 30 cm, laid in straight rows. Matte mid grey with a fine grain and very faint clouds, nearly the same shade on all tiles. Sunken joints of a clearly darker grey, 4 mm wide.",
+      "tags": ["o.home", "t.floor", "t.tile"],
+      "params": { "color": "#A3A6A6", "pattern": "tile.floor", "wear": "ceramic_flat" }
+    },
+    "home.fin.floor.tile.checker": {
+      "description": "Black and white floor tiles, 20 cm, laid like a chessboard, in rows along the walls and not diagonally. Warm white (#E7E5DE) and soft black (#2B2B2E), both with very faint clouds, slightly glossy. Mid grey joints (#86847F), 2.4 mm wide. The colours are in the image, which is not tinted.",
+      "tags": ["o.home", "t.floor", "t.tile", "c.old"],
+      "params": { "color": "#8E8E8E", "pattern": "tile.checker", "wear": "ceramic_flat" }
+    },
+    "home.fin.floor.terrazzo": {
+      "description": "Terrazzo: small chips of grey, white and brown stone in light cement, ground smooth and slightly satin.",
+      "tags": ["o.home", "t.floor", "t.terrazzo"],
+      "params": { "color": "#B7B0A4", "wear": "concrete_flat" }
+    },
+    "home.fin.floor.concrete": {
+      "description": "Bare screed: grey, matte, with faint trowel marks.",
+      "tags": ["o.home", "t.floor", "t.concrete"],
+      "params": { "color": "#8F8F8B", "pattern": "concrete", "wear": "concrete_flat" }
+    },
+    "home.fin.floor.concrete.balcony": {
+      "description": "Bare concrete floor of a balcony: light grey, matte and slightly rough, even.",
+      "tags": ["o.home", "t.floor", "t.concrete", "c.soviet", "c.unfinished"],
+      "params": { "color": "#9C9B95", "pattern": "concrete", "wear": "concrete_flat" }
+    },
+    "home.fin.floor.planks": {
+      "description": "Rough wooden planks, about 15 cm wide, untreated, with open joints and nail heads.",
+      "tags": ["o.home", "t.floor", "t.planks"],
+      "params": { "color": "#A88658", "pattern": "wood.floor", "wear": "wood_floor" }
+    },
+    "home.fin.ceiling.paint.white": {
+      "description": "Ceiling painted plain white: the same paint as on the walls, matte emulsion from a roller, with tiny flat bumps of a few millimetres and without a direction, which show only close up. Even all over, without brush marks or clouds.",
+      "tags": ["o.home", "t.ceiling", "t.paint"],
+      "params": { "color": "#F1F0EB", "pattern": "paint", "wear": "plaster" }
+    },
+    "home.fin.ceiling.plaster.textured": {
+      "description": "Ceiling of textured plaster: small round bumps, about 7 mm wide and 1 mm high, 12 mm apart in nearly regular rows, each a little shifted and of a slightly different size, softened by white paint. Matte.",
+      "tags": ["o.home", "t.ceiling", "t.plaster"],
+      "params": { "color": "#E9E5D9", "pattern": "plaster.textured", "wear": "plaster" }
+    },
+    "home.fin.ceiling.concrete": {
+      "description": "Bare underside of a concrete slab seen from a cellar: grey, matte, with seams of the formwork.",
+      "tags": ["o.home", "t.ceiling", "t.concrete"],
+      "params": { "color": "#8D8D89", "pattern": "concrete", "wear": "concrete_flat" }
+    },
+    "home.fin.facade.render.grey": {
+      "description": "Rendered facade in warm grey: matte, with a coarse even grain and faint streaks of rain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#B3AEA4", "pattern": "facade", "wear": "plaster" }
+    },
+    "home.fin.facade.render.cream": {
+      "description": "Rendered facade in cream, matte, with a coarse even grain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#DDCFAE", "pattern": "facade", "wear": "plaster" }
+    },
+    "home.fin.facade.render.pastel": {
+      "description": "Rendered facade in a pale pastel green, matte, with a coarse even grain.",
+      "tags": ["o.home", "t.facade", "t.render"],
+      "params": { "color": "#C9D3C0", "pattern": "facade", "wear": "plaster" }
+    },
+    "home.fin.facade.brick.red": {
+      "description": "Facade of red bricks in running bond, matte, with light grey joints.",
+      "tags": ["o.home", "t.facade", "t.brick", "c.old"],
+      "params": { "color": "#9A4B3A", "wear": "brick" }
+    },
+    "home.fin.facade.brick.yellow": {
+      "description": "Facade of yellow bricks in running bond, matte, with grey joints.",
+      "tags": ["o.home", "t.facade", "t.brick"],
+      "params": { "color": "#C9A866", "wear": "brick" }
+    },
+    "home.fin.facade.panel.soviet": {
+      "description": "Facade of prefabricated concrete panels with exposed gravel; wide, dark sealed joints between the panels.",
+      "tags": ["o.home", "t.facade", "t.concrete", "c.soviet"],
+      "params": { "color": "#B9B5AA", "pattern": "concrete", "wear": "concrete" }
+    },
+    "home.fin.roof.felt": {
+      "description": "Flat roof of dark grey bitumen felt in overlapping strips 1 m wide, rough and matte.",
+      "tags": ["o.home", "t.roof"],
+      "params": { "color": "#4A4B4D", "wear": "roof" }
+    },
+    "home.fin.roof.gravel": {
+      "description": "Flat roof under a layer of light grey gravel.",
+      "tags": ["o.home", "t.roof"],
+      "params": { "color": "#8D8A83", "wear": "roof" }
+    },
+    "home.fin.underside.concrete": {
+      "description": "Underside of a slab seen from outside: bare grey concrete, matte.",
+      "tags": ["o.home", "t.underside", "t.concrete"],
+      "params": { "color": "#8A8A86", "pattern": "concrete", "wear": "concrete_flat" }
+    },
+    "home.fin.underside.render": {
+      "description": "Underside of a slab seen from outside: light painted render, matte.",
+      "tags": ["o.home", "t.underside", "t.render"],
+      "params": { "color": "#BDB8AE", "pattern": "facade", "wear": "plaster" }
+    },
+    "home.fin.mass.concrete": {
+      "description": "Cut surface of solid concrete: grey, coarse, matte.",
+      "tags": ["o.home", "t.mass", "t.concrete"],
+      "params": { "color": "#7E7E7C", "pattern": "concrete", "wear": "concrete" }
+    },
+    "home.fin.mass.brick": {
+      "description": "Cut surface of solid masonry: red bricks and grey mortar, coarse, matte.",
+      "tags": ["o.home", "t.mass", "t.brick"],
+      "params": { "color": "#8C5142", "wear": "brick" }
+    },
+    "home.fin.mass.earth": {
+      "description": "Packed earth, dark brown with small stones, matte.",
+      "tags": ["o.home", "t.mass", "t.earth"],
+      "params": { "color": "#5C4A38" }
+    },
+    "home.fin.railing.metal.grey": {
+      "description": "Railing of painted steel, mid grey, slightly satin.",
+      "tags": ["o.home", "t.railing", "t.metal"],
+      "params": { "color": "#6E7276", "pattern": "metal.smooth", "wear": "metal_paint" }
+    },
+    "home.mat.door.white": {
+      "description": "Smooth white paint from a roller on doors and their frames, satin: tiny flat bumps without a direction that show only close up. No brush marks and no wood grain.",
+      "tags": ["o.home"],
+      "params": { "color": "#E6E4DD", "pattern": "wood.painted", "material": "wood/rolled", "wear": "wood_paint" }
+    },
+    "home.mat.door.oak": {
+      "description": "Oak veneer on doors and their frames: fine, straight grain along the boards in lighter and darker bands, from a few millimetres to 2 cm wide, with short dark pores. No knots and no arched figure. Satin varnish.",
+      "tags": ["o.home"],
+      "params": { "color": "#B0834D", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.door.brown": {
+      "description": "Thick brown oil paint on doors and their frames, glossy, with faint brush marks along the boards: wide, soft and shallow, as the paint ran smooth before it dried. No wood grain shows through.",
+      "tags": ["o.home"],
+      "params": { "color": "#6B4429", "pattern": "wood.painted", "material": "wood/glossy", "wear": "wood_paint" }
+    },
+    "home.mat.door.grille": {
+      "description": "Plastic of the small ventilation grille in a bathroom door: off-white, a little greyer than the door, satin, with a very fine, even grain.",
+      "tags": ["o.home"],
+      "params": { "color": "#C9C9C4", "material": "plastic/laminate", "wear": "plastic" }
+    },
+    "home.mat.threshold.wood": {
+      "description": "Hardwood threshold under a door: plain, with a satin varnish and a fine, straight grain with short dark pores along the threshold, from one side of the door to the other.",
+      "tags": ["o.home"],
+      "params": { "color": "#7D5A3A", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.seam.metal": {
+      "description": "Flat metal strip over the joint between two floors: brushed, light grey, slightly shiny.",
+      "tags": ["o.home"],
+      "params": { "color": "#A9A9A6", "pattern": "metal.smooth", "wear": "metal" }
+    },
+    "home.mat.window.white": {
+      "description": "White painted wood of window frames, satin, with faint, narrow brush marks along the boards. No wood grain shows through.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E9E6", "pattern": "wood.painted", "material": "wood/painted", "wear": "wood_paint" }
+    },
+    "home.mat.window.brown": {
+      "description": "Brown varnished wood of window frames, satin: fine, straight grain along the boards in lighter and darker bands, with short dark pores and no knots.",
+      "tags": ["o.home"],
+      "params": { "color": "#6A472C", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.sill.white": {
+      "description": "Inner window sill of white laminate, satin, with a very fine, even grain without a direction.",
+      "tags": ["o.home"],
+      "params": { "color": "#E4E2DB", "material": "plastic/laminate", "wear": "plastic" }
+    },
+    "home.mat.sill.wood": {
+      "description": "Inner window sill of brown varnished wood, satin: fine, straight grain along the sill in lighter and darker bands, with short dark pores and no knots.",
+      "tags": ["o.home"],
+      "params": { "color": "#73502F", "pattern": "wood", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.cloth.beige": {
+      "description": "Heavy, plain beige curtain cloth, matte, with a coarse, slightly uneven weave. The folds are part of the model.",
+      "tags": ["o.home"],
+      "params": { "color": "#CDBB9A", "wear": "cloth" }
+    },
+    "home.mat.cloth.green": {
+      "description": "Heavy, plain dull green curtain cloth, matte, with the same coarse weave as the beige one.",
+      "tags": ["o.home"],
+      "params": { "color": "#7D8F6E", "wear": "cloth" }
+    },
+    "home.mat.cloth.grey": {
+      "description": "Plain mid grey curtain cloth with a fine weave, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#9A9DA1", "wear": "cloth" }
+    },
+    "home.mat.cloth.patterned": {
+      "description": "Curtain cloth with large orange and brown flowers of the seventies, printed on a visible weave, matte.",
+      "tags": ["o.home"],
+      "params": { "color": "#B5723C", "wear": "cloth" }
+    },
+    "home.mat.cloth.net": {
+      "description": "White net curtain: thin, half transparent, with a fine woven pattern.",
+      "tags": ["o.home"],
+      "params": { "color": "#F0F0EC", "wear": "cloth" }
+    },
+    "home.mat.terry": {
+      "description": "Fluffy terry cloth of a bath mat, matte, with short, dense loops about 4 mm wide that lie in no rows. One plain color, pale or muted, which the mats of a room share; the image itself is light grey and is tinted. It is 0.5 m wide.",
+      "tags": ["o.home"],
+      "params": { "color": "bathmat", "material": "cloth/terry", "repeat": "0.5", "roughness": "0.95", "wear": "cloth" }
+    },
+    "home.mat.blind.white": {
+      "description": "Lacquered metal slats of a venetian blind, white, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3E3DE", "wear": "metal_paint" }
+    },
+    "home.mat.blind.wood": {
+      "description": "Wooden slats of a venetian blind, light brown, satin, with a fine grain along the slats.",
+      "tags": ["o.home"],
+      "params": { "color": "#A97F50", "pattern": "wood", "wear": "wood_paint" }
+    },
+    "home.mat.roller.beige": {
+      "description": "Coated fabric of a roller blind, plain beige, matte, with a fine, even weave under the coating.",
+      "tags": ["o.home"],
+      "params": { "color": "#D6C8AA", "wear": "cloth" }
+    },
+    "home.mat.roller.blue": {
+      "description": "Coated fabric of a roller blind, plain grey blue, matte, with a fine, even weave under the coating.",
+      "tags": ["o.home"],
+      "params": { "color": "#7F97AD", "wear": "cloth" }
+    },
+    "home.mat.tile.mosaic.blue": {
+      "description": "The blue glass mosaic of walls (home.fin.wall.tile.mosaic.blue), for things that are tiled like them: 2.5 cm squares with light grey joints, the same images, which cover 1 m. The colours are in the image, so it is not tinted.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "tile/mosaic", "wear": "ceramic" }
+    },
+    "home.mat.toiletseat.wood": {
+      "description": "Brown varnished wood of old toilet seats and lids, satin: fine, straight grain from front to back in lighter and darker bands, with short dark pores and no knots.",
+      "tags": ["o.home"],
+      "params": { "color": "#7A4E2E", "material": "wood/varnished", "wear": "wood_paint" }
+    },
+    "home.mat.furniture.white": {
+      "description": "Smooth white boards of simple furniture, painted with a roller, satin, like white doors.",
+      "tags": ["o.home"],
+      "params": { "color": "#E8E6DF", "material": "wood/rolled", "wear": "wood_paint" }
+    },
+    "home.mat.furniture.brown": {
+      "description": "Brown wood veneer of old furniture, half glossy, with a fine straight grain.",
+      "tags": ["o.home"],
+      "params": { "color": "#6E4A2E", "wear": "wood_paint" }
+    },
+    "home.mat.glass.shower": {
+      "description": "Lightly frosted shower glass, slightly bluish and mostly transparent: it only softens what is behind it. Its only image is a very faint grain (normal).",
+      "tags": ["o.home"],
+      "params": { "color": "#C7DDE0", "material": "glass/shower", "opacity": "0.25", "castsShadow": "true", "roughness": "0.2", "frost": "0.03", "wear": "glass" }
+    },
+    "home.mat.curtain.shower": {
+      "description": "Thin white plastic of a shower curtain, satin, with thin upright stripes of pale blue, a wide and a narrow one in turn, and soft creases. A little light shows through. Its images are only color and normal.",
+      "tags": ["o.home"],
+      "params": { "color": "#F2F4F3", "material": "plastic/curtain", "opacity": "0.85", "castsShadow": "true", "roughness": "0.55", "wear": "plastic" }
+    },
+    "home.mat.glass.lamp": {
+      "description": "Milk glass of lamps, evenly warm white, opaque and glossy; glows when the lamp is on. Perfectly even, so it has no images.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFF3DC", "material": "glass/milk", "roughness": "0.15", "glow": "1", "lightThrough": "1", "wear": "ceramic" }
+    },
+    "home.mat.lamp.wire": {
+      "description": "White plastic of the thin parts of lamps, such as cables and the wires that carry a shade; looks like shared.mat.plastic.white. Unlike other parts of lamps, they cast shadows, also in the light of their own lamp.",
+      "tags": ["o.home"],
+      "params": { "color": "#E9E8E3", "material": "plastic/laminate", "wear": "plastic", "castsShadow": "true" }
+    },
+    "home.mat.lampshade.beige": {
+      "description": "Plain beige linen of lampshades, matte, with a plain weave: threads about 3 mm apart, along and across, thicker and thinner ones, so that faint streaks run in both directions. The light of the lamp shines softly through it, and the bulb and the far side show through faintly.",
+      "tags": ["o.home"],
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade", "opacity": "0.95", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.25", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.lampshade.beige.hem": {
+      "description": "Upper and lower edge of the beige lampshade: the same linen with the same weave, which runs on from the rest of the shade, but opaque, because it lies double there. Its images are those of the linen.",
+      "tags": ["o.home"],
+      "params": { "color": "#DDBF8C", "material": "cloth/lampshade_hem", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.03", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.lampshade.patterned": {
+      "description": "Lampshade cloth of the seventies, matte, on the same weave as the beige one, printed with large, simple flowers on a light orange ground. Each flower is about 13 cm wide and has three layers of 6 to 8 round petals, brown outside, orange on them and light orange inside, around a brown middle. They lie side by side without touching, in rows 12.5 cm apart, every other row moved by half a flower, each turned differently and of a slightly different size. All colours are shades of the one orange. The light of the lamp shines softly through it, and the bulb and the far side show through faintly.",
+      "tags": ["o.home"],
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers", "opacity": "0.95", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.25", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.lampshade.patterned.hem": {
+      "description": "Upper and lower edge of the flowered lampshade: the same cloth, whose weave and flowers run on from the rest of the shade, but opaque, because it lies double there. Its images are those of the cloth.",
+      "tags": ["o.home"],
+      "params": { "color": "#E39A55", "material": "cloth/lampshade_flowers_hem", "roughness": "0.95", "glow": "0.05", "lightThrough": "0.03", "lightBlur": "2", "wear": "cloth" }
+    },
+    "home.mat.radiator.paint": {
+      "description": "Off-white radiator paint, half glossy.",
+      "tags": ["o.home"],
+      "params": { "color": "#E3DFD2", "wear": "metal_paint" }
+    },
+    "home.mat.wicker": {
+      "description": "Light brown wicker, woven of thin round strands.",
+      "tags": ["o.home"],
+      "params": { "color": "#B08D5B" }
+    }
+  },
+  "assets": {
+    "home.geo.wall": {
+      "kind": "Panel",
+      "description": "Wall of any thickness: plain and flat, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Wall"] }
+    },
+    "home.geo.slab": {
+      "kind": "Panel",
+      "description": "Floor or roof slab of any thickness: plain and flat, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Slab"] }
+    },
+    "home.geo.railing": {
+      "kind": "Panel",
+      "description": "Metal railing along an edge, one cell long: upright bars between a handrail and a lower rail. For now a plain panel. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "back", "from": "Piece", "index": 0 }, { "slot": "front", "from": "Piece", "index": 1 }],
+      "fits": { "boundaryKinds": ["Railing"] }
+    },
+    "home.geo.half": {
+      "kind": "HalfPanel",
+      "description": "One flat face of a wall or slab, one cell large. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }],
+      "fits": { "boundaryKinds": ["Wall", "Slab"] }
+    },
+    "home.geo.fill": {
+      "kind": "HalfPanel",
+      "description": "Flat piece of wall or slab that closes what is left around an opening, and the visible edges of walls, slabs and railings. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }],
+      "fits": { "boundaryKinds": ["Wall", "Slab", "Railing"] }
+    },
+    "home.geo.mass": {
+      "kind": "HalfPanel",
+      "description": "One flat face of a solid cell that belongs to no room. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "front", "from": "Piece", "index": 0 }]
+    },
+    "home.geo.filler": {
+      "kind": "Filler",
+      "description": "Plain box that closes the notches where walls and slabs meet. Should not be noticed. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "stretch": "X, Y, Z",
+      "materialSlots": [{ "slot": "x", "from": "Piece", "index": 0 }, { "slot": "y", "from": "Piece", "index": 1 }, { "slot": "z", "from": "Piece", "index": 2 }]
+    },
+    "home.geo.seam.floor": {
+      "kind": "Seam",
+      "description": "Flat, narrow metal strip on the floor that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "box": { "min": [0, 0, -0.02], "max": [1, 0.004, 0.02] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.seam.metal" }]
+    },
+    "home.geo.seam.wall": {
+      "kind": "Seam",
+      "description": "Flat, narrow strip on a wall that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
+      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+    },
+    "home.geo.seam.ceiling": {
+      "kind": "Seam",
+      "description": "Flat, narrow strip on the ceiling that hides the joint between two finishes. Drawn in code, needs no model.",
+      "tags": ["o.home"],
+      "box": { "min": [0, 0, -0.03], "max": [1, 0.01, 0.03] },
+      "materialSlots": [{ "slot": "first", "from": "Piece", "index": 0 }, { "slot": "second", "from": "Piece", "index": 1 }]
+    },
+    "home.geo.seam.threshold": {
+      "kind": "Seam",
+      "description": "Wooden threshold of an inner door, for doors that name it: a flat, plain board with sharp edges that fills the gap between the floors under the door. Stretched to width, depth and height, so it has no bevels.",
+      "tags": ["o.home"],
+      "meta": { "triangles": 50 },
+      "box": { "min": [0, -0.5, 0], "max": [1, 0.5, 1] },
+      "stretch": "X, Y, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.threshold.wood" }],
+      "model": "doors/home/threshold"
+    },
+    "home.door.interior": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "tags": ["o.home", "t.door", "t.door.interior"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.interior.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 },
+          "alternatives": [{ "asset": "home.door.interior.leaf.glass", "weight": 0.5 }] },
+        { "asset": "home.door.interior.handle", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
+      ],
+      "mirror": "home.door.interior.mirrored",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.interior.mirrored": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "tags": ["o.home", "t.door", "t.door.interior"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.interior.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 },
+          "alternatives": [{ "asset": "home.door.interior.leaf.glass.mirrored", "weight": 0.5 }] },
+        { "asset": "home.door.interior.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
+      ],
+      "mirror": "home.door.interior",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.interior.back": {
+      "kind": "OpeningPart",
+      "description": "Door frame on the back side of the wall. The same model as on the front side.",
+      "tags": ["o.home"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/frame",
+      "depth": 0.02
+    },
+    "home.door.interior.lining": {
+      "kind": "OpeningPart",
+      "description": "Inside of the doorway between both sides of the frame: three flat boards, left, right and top, as wide as those of the frame (5 cm), so that both are level toward the doorway. Mitred corners and sharp edges; like those of the frame, the sides reach 2 cm below the outline. Stretched to the thickness of the wall, so completely plain.",
+      "tags": ["o.home"],
+      "meta": { "triangles": 100 },
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/lining"
+    },
+    "home.door.interior.leaf": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, both 52 cm wide, on both faces the same. The lower one goes from 0.2 to 0.86 m high, the taller upper one from 1.0 to 1.87 m. So the flat strips around them are 11 cm wide at the sides, 20 cm at the bottom, 14 cm in the middle and 13 cm at the top, and the plate of the handle lies flat on the one at the side. Around each panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf",
+      "depth": 0.04
+    },
+    "home.door.interior.leaf.glass": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel of the same width, from 0.2 to 0.6 m high. The flat strips around them are 11 cm wide at the sides, so that the plate of the handle lies flat there, 20 cm at the bottom, 10 cm in the middle and 13 cm at the top. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. Around the panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_glass",
+      "depth": 0.04
+    },
+    "home.door.interior.leaf.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms: a flat board with two shallow, framed panels, one above the other, both 52 cm wide, on both faces the same. The lower one goes from 0.2 to 0.86 m high, the taller upper one from 1.0 to 1.87 m. So the flat strips around them are 11 cm wide at the sides, 20 cm at the bottom, 14 cm in the middle and 13 cm at the top, and the plate of the handle lies flat on the one at the side. Around each panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_mirrored",
+      "depth": 0.04
+    },
+    "home.door.interior.leaf.glass.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a door between rooms with frosted glass, on both faces the same: a large pane above, 52 cm wide, from 0.7 to 1.87 m high, in a shallow molding, and below it one shallow, framed panel of the same width, from 0.2 to 0.6 m high. The flat strips around them are 11 cm wide at the sides, so that the plate of the handle lies flat there, 20 cm at the bottom, 10 cm in the middle and 13 cm at the top. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. Around the panel runs a groove, 6 mm deep and about 2 cm wide, from which a slope of 1.2 cm rises to the flat field in the middle, 2 mm below the face of the leaf. Grain and brush marks run upright on the sides and panels, and across on the strips between them. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_glass_mirrored",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door: a flat, plain board without panels, and near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf.glass": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board without panels, with a pane of frosted glass at eye level, in the middle, 30 cm wide and 40 cm high, from 1.4 to 1.8 m, in a shallow molding. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. As in the leaf without glass, there is near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its right edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [0, -0.055, 0], "max": [0.74, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" },
+        { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom_glass",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door: a flat, plain board without panels, and near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom_mirrored",
+      "depth": 0.04
+    },
+    "home.door.bathroom.leaf.glass.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Leaf of a bathroom door with a small window: a flat, plain board without panels, with a pane of frosted glass at eye level, in the middle, 30 cm wide and 40 cm high, from 1.4 to 1.8 m, in a shallow molding. The molding around the glass is 2 cm wide, with a flat step 6 mm deep, and is part of these sizes. The glass is one undivided flat pane in the middle of the depth. As in the leaf without glass, there is near its lower edge, in the middle, a small ventilation grille through the whole leaf, 40 cm wide and 10 cm high, from 12 to 22 cm above the lower edge: a flat rim, 8 mm wide and nearly level with the leaf, and six thin horizontal slats, bent like a roof, so that nobody sees through. Grain and brush marks run upright. The outer edges are broken by 2 mm. The hinges are at X = 0, on its left edge as seen from the front, on the front of the frame and so 1.5 cm in front of the leaf, and not visible. The narrow side at the lock gets 3 mm narrower toward the back, so that it turns without touching the lining. The handle is an asset of its own.",
+      "tags": ["o.home", "t.door.leaf"],
+      "box": { "min": [-0.74, -0.055, 0], "max": [0, -0.015, 2.0] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.door.white" },
+        { "slot": "grille", "from": "Fixed", "material": "home.mat.door.grille" },
+        { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass.frosted" }
+      ],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/leaf_bathroom_glass_mirrored",
+      "depth": 0.04
+    },
+    "home.door.interior.handle": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, round above with a slit below, 1.7 cm high: a shallow hole, 2 mm deep, with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" },
+        { "slot": "keyhole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "doors/home/handle",
+      "depth": 0.15
+    },
+    "home.door.interior.handle.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of the leaf, in one model: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. 7 cm below the bar, each plate has a keyhole, round above with a slit below, 1.7 cm high: a shallow hole, 2 mm deep, with a dark bottom (slot keyhole). The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" },
+        { "slot": "keyhole", "from": "Fixed", "material": "shared.mat.handle.keyhole" }
+      ],
+      "model": "doors/home/handle_mirrored",
+      "depth": 0.15
+    },
+    "home.door.bathroom.handle": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of a bathroom door, in one model, the same as that of an inner door but without a keyhole: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. In place of the keyhole, 7 cm below the bar, there is a flat disc on each plate, 2.2 cm across. On the inside (+Y) it carries the knob of the lock, a flat, upright oval grip, 2 cm high and 9 mm wide, that stands out 1.5 cm. On the outside the disc has an upright slot, 1.5 cm high and 4 mm wide. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.565, -0.11, 0.86], "max": [0.69, 0.04, 1.05] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "doors/home/handle_bathroom",
+      "depth": 0.15
+    },
+    "home.door.bathroom.handle.mirrored": {
+      "kind": "OpeningPart",
+      "description": "Door handle for both sides of a bathroom door, in one model, the same as that of an inner door but without a keyhole: a round bar, 1.6 cm thick, goes through the leaf, with a straight lever at each end that points to the hinges. The levers are 12 cm long, stand 5.5 cm out from the leaf, and have the same upright oval section all along, 2 cm high and 1.2 cm thick, with flat ends whose edges are rounded. On each face of the leaf lies an upright plate, 4 cm wide, 19 cm high and 3 mm thick, with corners rounded by 8 mm and a slightly broken edge, that the bar comes out of, 5 cm below its upper end. In place of the keyhole, 7 cm below the bar, there is a flat disc on each plate, 2.2 cm across. On the inside (+Y) it carries the knob of the lock, a flat, upright oval grip, 2 cm high and 9 mm wide, that stands out 1.5 cm. On the outside the disc has an upright slot, 1.5 cm high and 4 mm wide. The origin is at the hinges on the front of the frame, as for the leaf, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [-0.69, -0.11, 0.86], "max": [-0.565, 0.04, 1.05] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "doors/home/handle_bathroom_mirrored",
+      "depth": 0.15
+    },
+    "home.door.bathroom": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own.",
+      "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.bathroom.leaf", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 },
+          "alternatives": [{ "asset": "home.door.bathroom.leaf.glass", "weight": 0.5 }] },
+        { "asset": "home.door.bathroom.handle", "place": "Front", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": 90 } }
+      ],
+      "mirror": "home.door.bathroom.mirrored",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.door.bathroom.mirrored": {
+      "kind": "Opening",
+      "description": "Door frame on the front side of the wall: one flat, plain board on each side and one across the top, none at the bottom. They are 5 cm wide, stand 2 cm out from the wall, meet in mitred corners, and have only their front edges broken by 3 mm, no other profile. The boards at the sides reach 2 cm below the outline, down to the floor. The other side, the lining, the leaf and the handle are assets of their own. Same model as the unmirrored door; only leaf and handle differ.",
+      "tags": ["o.home", "t.door", "t.door.bathroom", "f.bathroom", "f.toilet"],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.door.white" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.door.oak" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.door.brown" } }
+      ],
+      "model": "doors/home/frame",
+      "fits": { "openings": { "Doorway": ["Wall"] } },
+      "clear": { "width": 0.74, "height": 2.0 },
+      "frame": { "minU": 0.05, "minV": 0, "maxU": 0.05, "maxV": 0.05 },
+      "frameProtrusion": 0.02,
+      "depth": 0.02,
+      "place": "Front",
+      "components": [
+        { "asset": "home.door.interior.back", "place": "Back" },
+        { "asset": "home.door.interior.lining", "place": "Through", "closes": "MinU, MaxU, MaxV" },
+        { "asset": "home.door.bathroom.leaf.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 },
+          "alternatives": [{ "asset": "home.door.bathroom.leaf.glass.mirrored", "weight": 0.5 }] },
+        { "asset": "home.door.bathroom.handle.mirrored", "place": "Front", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0, 0.02, 0], "axis": "Z", "openAngle": -90 } }
+      ],
+      "mirror": "home.door.bathroom",
+      "openingClearance": { "front": 0.9, "back": 0.9 }
+    },
+    "home.window.1x2": {
+      "kind": "Opening",
+      "description": "Fixed frame of a narrow window with one casement: a plain frame around it. The boards are 7 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement, handle and sill are assets of their own.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.7, "height": 1.4 },
+      "frame": { "minU": 0.07, "minV": 0.07, "maxU": 0.07, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.1x2.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.1x2.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.1x2.sill", "place": "Through" }
+      ],
+      "parts": { "left": "home.window.1x2.left", "middle": "home.window.1x2.middle", "right": "home.window.1x2.right" }
+    },
+    "home.window.1x2.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the narrow window, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its -X side; hinges are not modelled. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.73, 0.055, 1.43] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow_casement",
+      "depth": 0.055
+    },
+    "home.window.1x2.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.685, -0.045, 0.615], "max": [0.71, 0, 0.735] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "windows/home/narrow_handle",
+      "depth": 0.045
+    },
+    "home.window.1x2.left": {
+      "kind": "Opening",
+      "description": "End of a row of joined windows, at its -X side: with the same boards as the frame of the narrow window (7 cm wide, beveled toward the pane), but without a casement and without a board at its +X side. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edge at its +X side, where the upper and lower board are cut flat, so that the next part goes on without a seam.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow_left",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.77, "height": 1.4 },
+      "frame": { "minU": 0.07, "minV": 0.07, "maxU": 0, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
+    },
+    "home.window.1x2.middle": {
+      "kind": "Opening",
+      "description": "Middle of a row of joined windows: only the upper and lower board of the frame, the same as at the ends of the row and cut flat at both sides, so that the row looks like one wide window. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edges at both sides. No posts.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow_middle",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 1.0, "height": 1.4 },
+      "frame": { "minU": 0, "minV": 0.07, "maxU": 0, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.middle.sill", "place": "Through" }]
+    },
+    "home.window.1x2.right": {
+      "kind": "Opening",
+      "description": "End of a row of joined windows, at its +X side: the mirror image of the other end, so without a board at its -X side. One undivided, fixed pane of clear glass, in the middle of the depth, fills it and reaches the edge at its -X side.",
+      "tags": ["o.home", "t.window", "t.window.narrow"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/narrow_right",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.77, "height": 1.4 },
+      "frame": { "minU": 0, "minV": 0.07, "maxU": 0.07, "maxV": 0.07 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [{ "asset": "home.window.1x2.sill", "place": "Through" }]
+    },
+    "home.window.1x2.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the narrow window and of the ends of a joined row, as wide as the frame: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0, -0.54, 0], "max": [0.84, 0, 0.03] },
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
+      ],
+      "model": "windows/home/sill_narrow"
+    },
+    "home.window.1x2.middle.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the middle of a joined row, whose flat ends let sills side by side look like one: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0, -0.54, 0], "max": [1.0, 0, 0.03] },
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
+      ],
+      "model": "windows/home/sill_middle"
+    },
+    "home.window.2x2": {
+      "kind": "Opening",
+      "description": "Fixed frame of a large window of a living room with two casements side by side: a plain frame with an upright post, 6 cm wide, in the middle, beveled like the boards. The boards are 10 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casements, handles and sill are assets of their own.",
+      "tags": ["o.home", "t.window", "t.window.large", "f.living", "f.dining"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/large",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 1.5, "height": 1.4 },
+      "frame": { "minU": 0.1, "minV": 0.1, "maxU": 0.1, "maxV": 0.1 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.2x2.casement.left", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.2x2.handle.left", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "Z", "openAngle": -110 } },
+        { "asset": "home.window.2x2.casement.right", "place": "Middle", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0.015, -0.055, -0.015], "axis": "Z", "openAngle": 110 } },
+        { "asset": "home.window.2x2.handle.right", "place": "Middle", "anchor": [1, 0], "moves": true,
+          "hinge": { "offset": [0.015, -0.055, -0.015], "axis": "Z", "openAngle": 110 } },
+        { "asset": "home.window.2x2.sill", "place": "Through" }
+      ]
+    },
+    "home.window.2x2.casement.left": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its -X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its -X side; hinges are not modelled. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.75, 0.055, 1.43] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/large_casement_left",
+      "depth": 0.055
+    },
+    "home.window.2x2.handle.left": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.705, -0.045, 0.615], "max": [0.73, 0, 0.735] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "windows/home/large_handle_left",
+      "depth": 0.045
+    },
+    "home.window.2x2.casement.right": {
+      "kind": "OpeningPart",
+      "description": "Casement of the large window at its +X side, opened inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The origin is at the hinges, at the inner edge of the lip at its +X side; hinges are not modelled. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [-0.75, 0, 0], "max": [0, 0.055, 1.43] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/large_casement_right",
+      "depth": 0.055
+    },
+    "home.window.2x2.handle.right": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a casement, on its upright bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. The lever hangs down when the window is closed. The origin is at the hinges, as for the casement, so that both swing together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [-0.73, -0.045, 0.615], "max": [-0.705, 0, 0.735] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "windows/home/large_handle_right",
+      "depth": 0.045
+    },
+    "home.window.2x2.sill": {
+      "kind": "OpeningPart",
+      "description": "Inner window sill of the large window, as wide as the frame: a plain board, 3 cm thick, on the lower edge of the wall's reveal, in front of the frame, with a rounded upper front edge (radius 1.2 cm), a hardly visible bevel below it, and ends cut flat. It is stretched to the thickness of the wall: it starts inside the frame, in the middle of the wall, and ends a little in front of the wall's inner surface, at -Y.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0, -0.54, 0], "max": [1.7, 0, 0.03] },
+      "stretch": "Y",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.sill.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.sill.wood" } }
+      ],
+      "model": "windows/home/sill_large"
+    },
+    "home.window.small": {
+      "kind": "Opening",
+      "description": "Fixed frame of a small square window for places where no larger one fits. Its one casement tilts. The boards are 8 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement and handle are assets of their own.",
+      "tags": ["o.home", "t.window", "t.window.small"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/small",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 0.6, "height": 0.6 },
+      "frame": { "minU": 0.08, "minV": 0.08, "maxU": 0.08, "maxV": 0.08 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.small.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } },
+        { "asset": "home.window.small.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } }
+      ]
+    },
+    "home.window.small.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the small window, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of clear glass, in the middle of the depth. The hinges are along the lower, inner edge of the lip, not modelled, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [0.63, 0.055, 0.63] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/small_casement",
+      "depth": 0.055
+    },
+    "home.window.small.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. Plate and lever lie along the bar when the window is closed, and the lever points to +X. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.255, -0.045, 0.585], "max": [0.375, 0, 0.61] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "windows/home/small_handle",
+      "depth": 0.045
+    },
+    "home.window.high": {
+      "kind": "Opening",
+      "description": "Fixed frame of a low, wide window of a bathroom, right under the ceiling. Its one long casement with frosted glass tilts. The boards are 6 cm wide and 7 cm deep, meet in mitred corners, and have their edges toward the opening beveled: by 8 mm on the side of the room, by 4 mm outside. No other profile, and no step for the casement. Casement and handle are assets of their own.",
+      "tags": ["o.home", "t.window", "t.window.high", "f.bathroom"],
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/high",
+      "fits": { "openings": { "Window": ["Wall"] } },
+      "clear": { "width": 1.2, "height": 0.35 },
+      "frame": { "minU": 0.06, "minV": 0.06, "maxU": 0.06, "maxV": 0.06 },
+      "frameProtrusion": 0.02,
+      "depth": 0.07,
+      "place": "Middle",
+      "components": [
+        { "asset": "home.window.high.casement", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } },
+        { "asset": "home.window.high.handle", "place": "Middle", "anchor": [0, 0], "moves": true,
+          "hinge": { "offset": [-0.015, -0.055, -0.015], "axis": "X", "openAngle": 30 } }
+      ]
+    },
+    "home.window.high.casement": {
+      "kind": "OpeningPart",
+      "description": "Casement of the window under the ceiling, tilted inwards: four bars around the pane. It is 1.5 cm larger than the opening on every side: with a lip there, its inner 2 cm, it lies on the inside of the fixed frame, and the rest reaches 3.5 cm into the opening, with a gap of 3 mm to the frame. The bars look 5 cm wide from outside and 6.5 cm from the room, and meet in mitred corners. Their edges toward the pane are beveled by 6 to 11 mm on both sides, the outer edge of the lip by 4 mm. One undivided flat pane of frosted glass, in the middle of the depth. The hinges are along the lower, inner edge of the lip, not modelled, and the origin is at their -X end. The handle is an asset of its own.",
+      "tags": ["o.home", "t.window.leaf"],
+      "box": { "min": [0, 0, 0], "max": [1.23, 0.055, 0.38] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "home.mat.window.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass.frosted" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.window.brown" } }
+      ],
+      "model": "windows/home/high_casement",
+      "depth": 0.055
+    },
+    "home.window.high.handle": {
+      "kind": "OpeningPart",
+      "description": "Window handle on the inside of a tilting casement, in the middle of its upper bar: a flat base plate, 5.5 cm long, 2.5 cm wide and 6 mm thick, with corners cut off at an angle, a short eight-sided neck, 1.3 cm thick, in its middle, and a straight lever, 10 cm long and 1.2 cm thick, that gets narrower from 1.8 cm at the neck to 1.4 cm at its end. All edges of the lever are cut, so it looks faceted, not round. Plate and lever lie along the bar when the window is closed, and the lever points to +X. The origin is that of the casement, so that both tilt together.",
+      "tags": ["o.home", "t.small"],
+      "box": { "min": [0.555, -0.045, 0.335], "max": [0.675, 0, 0.36] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "windows/home/high_handle",
+      "depth": 0.045
+    },
+    "home.dress.curtains": {
+      "kind": "Dressing",
+      "description": "Open curtains: a gathered length of cloth at each side of the window, straight folds from top to bottom, the middle free. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.curtains", "f.living", "f.bedroom", "f.dining", "f.study"],
+      "box": { "min": [0, 0, 0], "max": [1, 0.1, 1] },
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.cloth.beige" }],
+      "variants": [
+        { "tags": ["c.rustic"], "materials": { "body": "home.mat.cloth.green" } },
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.cloth.grey" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.cloth.patterned" } },
+        { "tags": ["c.old"], "materials": { "body": "home.mat.cloth.net" } }
+      ],
+      "model": "props/home/curtains",
+      "fits": { "dresses": ["Window"] }
+    },
+    "home.dress.blinds": {
+      "kind": "Dressing",
+      "description": "Venetian blinds, lowered, with the slats half open: a narrow box at the top, level slats and a rail at the bottom. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.blinds", "f.kitchen", "f.study"],
+      "box": { "min": [0, 0, 0], "max": [1, 0.05, 1] },
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.blind.white" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.blind.wood" } }
+      ],
+      "model": "props/home/blinds",
+      "fits": { "dresses": ["Window"] }
+    },
+    "home.dress.rollerblind": {
+      "kind": "Dressing",
+      "description": "Roller blind of fabric, rolled up to a third of the window: a round roll at the top and a flat length of cloth with a thin rail. It is stretched in width and height, so nothing on it may look wrong when stretched.",
+      "tags": ["o.home", "t.blinds", "f.kitchen", "f.bedroom"],
+      "box": { "min": [0, 0, 0], "max": [1, 0.05, 1] },
+      "stretch": "X, Z",
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.roller.beige" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "home.mat.roller.blue" } }
+      ],
+      "model": "props/home/rollerblind",
+      "fits": { "dresses": ["Window"] }
+    },
+    "home.bath.toilet": {
+      "kind": "Entity",
+      "description": "Toilet in one piece with a low ceramic cistern: a bowl on a waisted foot that stands on the floor, wide and flat behind the seat, where the cistern stands on it. The cistern has rounded corners, a ceramic lid with a small overhang and on it a round chromed knob to pull. It is finished on all sides, so it can stand anywhere. White plastic seat. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.175 r0.03; ellipse -0.02 -0.285 0.02 -0.245; rect -0.183 -0.104 0.183 0.35 r0.05/0.18",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.8] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "shared.mat.plastic.white" },
+        { "slot": "knob", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "shared.mat.water" }
+      ],
+      "model": "props/home/toilet",
+      "movingParts": [{ "asset": "home.bath.toilet.lid", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 97 }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.toilet.lid": {
+      "kind": "EntityPart",
+      "description": "Lid of a toilet, of white plastic: as wide as the seat, rounded in front like it, slightly arched on top and hollow below, with two short round barrels at the back in which it turns. Open, it leans back a little.",
+      "tags": ["o.home", "t.toilet.lid", "t.sanitary"],
+      "box": { "min": [-0.183, -0.0105, -0.011], "max": [0.183, 0.46, 0.016] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }],
+      "model": "props/home/toilet_lid"
+    },
+    "home.bath.toilet.lid.wood": {
+      "kind": "EntityPart",
+      "description": "Lid of an old toilet: a flat, varnished wooden board with rounded edges, as wide as the seat and rounded in front like it, with two metal barrels at the back in which it turns.",
+      "tags": ["o.home", "t.toilet.lid", "t.sanitary", "c.old"],
+      "box": { "min": [-0.183, -0.0105, -0.011], "max": [0.183, 0.46, 0.0105] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.toiletseat.wood" }, { "slot": "metal", "from": "Fixed", "material": "shared.mat.handle.metal" }],
+      "model": "props/home/toilet_lid_wood"
+    },
+    "home.bath.toilet.highcistern": {
+      "kind": "Entity",
+      "description": "Old toilet for a place without a wall behind it: a ceramic bowl on a waisted foot with a wider plinth, and high up behind it a cast iron cistern with a flat lid and two raised bands around it. The cistern stands on two slender iron posts with round feet on the floor behind the bowl, joined by two bars. A painted iron pipe runs straight down from it and bends into the back of the bowl. A metal lever on its lid reaches forward over the edge, a little toward +X, and from it hangs a chain with a ceramic handle to pull. Seat of varnished wood on metal hinges. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own. The same with a wall behind it is an asset of its own.",
+      "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.toiletseat.wood" },
+        { "slot": "iron", "from": "Fixed", "material": "shared.mat.iron.painted" },
+        { "slot": "metal", "from": "Fixed", "material": "shared.mat.handle.metal" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "shared.mat.water" }
+      ],
+      "model": "props/home/toilet_highcistern",
+      "movingParts": [{ "asset": "home.bath.toilet.lid.wood", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 104 }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.toilet.highcistern.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.toilet.highcistern",
+      "needsWalls": "YMinus",
+      "description": "The old toilet for a place with a wall behind it: the same as the one without, but the cistern stands on two iron brackets on the wall instead of posts, and two clips hold the pipe to the wall.",
+      "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
+      "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "home.mat.toiletseat.wood" },
+        { "slot": "iron", "from": "Fixed", "material": "shared.mat.iron.painted" },
+        { "slot": "metal", "from": "Fixed", "material": "shared.mat.handle.metal" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "shared.mat.water" }
+      ],
+      "model": "props/home/toilet_highcistern_back",
+      "movingParts": [{ "asset": "home.bath.toilet.lid.wood", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 104 }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.toilet.enclosed": {
+      "kind": "Entity",
+      "description": "Modern toilet: a smooth bowl hung on a slim box that hides the cistern, with free space below the bowl. The box is covered on all sides and on top with the tiles or whatever else is on the wall behind it, without a board or lid. Where no wall is behind it, that is blue glass mosaic, of which no tile is cut. A little below its upper edge it has a chromed flush plate on its front, 17 cm wide and 11 cm high, with a large button on the left and a small one on the right, seen from the front. Both lie in a cutout of the plate, level with its surface, with a narrow, dark groove around each. It stands on the floor and is closed on all sides, so it can stand anywhere. White plastic seat. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own.",
+      "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.183 -0.2 0.183 0.35 r0.03/0.18",
+      "tags": ["o.home", "t.toilet", "t.toilet.hung", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.2] },
+      "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1] }, { "min": [-0.2, -0.35, 1], "max": [0.2, -0.2, 1.2] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.8], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
+        { "slot": "seat", "from": "Fixed", "material": "shared.mat.plastic.white" },
+        { "slot": "box", "from": "Wall", "material": "home.mat.tile.mosaic.blue" },
+        { "slot": "plate", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "hole", "from": "Fixed", "material": "shared.mat.handle.keyhole" },
+        { "slot": "water", "from": "Fixed", "material": "shared.mat.water" }
+      ],
+      "model": "props/home/toilet_enclosed",
+      "movingParts": [{ "asset": "home.bath.toilet.lid", "position": [0, -0.11, 0.43], "axis": "X", "openAngle": 97 }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.2, -0.35, 1.2], "max": [0.2, -0.2, 1.2] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.2, 0.8, 0.15], "max": [0.2, 1.5, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.sink": {
+      "kind": "Entity",
+      "description": "Bathroom sink on a pedestal, with one tap and a flat rim on both sides to put things on.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.21 -0.11 0.21 0.18; rect -0.02 -0.19 0.02 -0.05",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/sink",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.sink.cabinet": {
+      "kind": "Entity",
+      "description": "Bathroom sink set into a low cabinet with two plain doors, with one tap and room beside the basin.",
+      "topDown": "rect -0.3 -0.225 0.3 0.225; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.02 -0.19 0.02 -0.05",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
+      "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] },
+      "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "cabinet", "from": "Fixed", "material": "home.mat.furniture.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/sink_cabinet",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.225, 0.85], "max": [0.3, 0.225, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.handbasin": {
+      "kind": "Entity",
+      "description": "Very small hand basin for a WC, on a thin pedestal, with one cold tap.",
+      "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.12 -0.07 0.12 0.12; rect -0.02 -0.13 0.02 -0.03",
+      "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
+      "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] },
+      "mapCollisions": [{ "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] }, { "min": [-0.18, 0.15, 1], "max": [0.18, 0.55, 1.8], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/handbasin",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.18, 1.0, 0.15], "max": [0.18, 1.7, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub": {
+      "kind": "Entity",
+      "description": "Built-in bathtub for a place without walls: a tub in a closed casing, with a flat rim and a white enamelled apron down to the floor on all four sides. The tap is at the -X end, on the rim. The same with a wall behind it are assets of their own, one for each combination with walls at its ends.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/tub",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.tub",
+      "needsWalls": "YMinus",
+      "description": "The built-in bathtub for a place with a wall behind it: there it has no apron, and its rim ends in a low raised edge along the wall. The front and both ends have the same white enamelled apron down to the floor as the one without walls. The tap is at the -X end, on the rim.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/tub_back",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub.back.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.tub",
+      "needsWalls": "YMinus, XMinus",
+      "description": "The built-in bathtub for a place with walls behind it and at its -X end: there it has no apron, and its rim ends in a low raised edge along the wall. The front and the +X end have the same white enamelled apron down to the floor as the one without walls. The tap is at the -X end, on the rim.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/tub_back_left",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub.back.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.tub",
+      "needsWalls": "YMinus, XPlus",
+      "description": "The built-in bathtub for a place with walls behind it and at its +X end: there it has no apron, and its rim ends in a low raised edge along the wall. The front and the -X end have the same white enamelled apron down to the floor as the one without walls. The tap is at the -X end, on the rim.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/tub_back_right",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub.back.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.tub",
+      "needsWalls": "YMinus, XMinus, XPlus",
+      "description": "The built-in bathtub for a place with walls behind it and at both ends: there it has no apron, and its rim ends in a low raised edge along the wall. Only the front has the same white enamelled apron down to the floor as the one without walls. The tap is at the -X end, on the rim.",
+      "topDown": "rect -0.85 -0.375 0.85 0.375; rect -0.77 -0.3 0.77 0.3 r0.2; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.sanitary", "f.bathroom"],
+      "box": { "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] },
+      "mapCollisions": [{ "min": [-0.85, -0.375, 0], "max": [0.85, 0.375, 0.55] }, { "min": [-0.85, -0.375, 0.55], "max": [0.85, 0.375, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" }, { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/tub_back_left_right",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.775, 0.15], "max": [0.85, 1.475, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.tub.freestanding": {
+      "kind": "Entity",
+      "description": "Old freestanding bathtub of cast iron, without an apron or any other casing: the curved tub with rounded ends stands on four short, curved feet, with open space below it. White enamel inside and on the thick, rolled rim; the outside and the feet are painted. The tap with two handles is at one end, on the rim. Its long side stands towards the wall, but it is finished on all sides.",
+      "topDown": "rect -0.85 -0.4 0.85 0.4 r0.35; rect -0.78 -0.33 0.78 0.33 r0.28; rect -0.82 -0.03 -0.68 0.03; ellipse -0.6 -0.04 -0.52 0.04",
+      "tags": ["o.home", "t.tub", "t.tub.freestanding", "t.sanitary", "f.bathroom", "c.old"],
+      "box": { "min": [-0.85, -0.4, 0], "max": [0.85, 0.4, 0.6] },
+      "mapCollisions": [{ "min": [-0.85, -0.4, 0], "max": [0.85, 0.4, 0.6] }, { "min": [-0.85, -0.4, 0.6], "max": [0.85, 0.4, 0.95], "clear": true }],
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "shared.mat.enamel.white" },
+        { "slot": "iron", "from": "Fixed", "material": "shared.mat.iron.painted" },
+        { "slot": "tap", "from": "Fixed", "material": "shared.mat.chrome" }
+      ],
+      "model": "props/home/tub_freestanding",
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.85, 0.8, 0.15], "max": [0.85, 1.5, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.tray": {
+      "kind": "Entity",
+      "description": "Low, square shower tray with a drain in the middle, under a round steel cover with slits. What goes around it is an asset of its own.",
+      "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
+      "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 0.12] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }],
+      "model": "props/home/shower_tray",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.4, 0.75, 0.15], "max": [0.4, 1.45, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.screen": {
+      "kind": "Entity",
+      "description": "Glass around a shower tray on all four sides, for a place without walls: in front rails, a fixed pane at +X and the place of a sliding door at -X, which is an asset of its own; fixed panes at the other sides, and thin square metal profiles around them. Open at the top. The shower head with its rail, hose and tap hangs on a slender metal ladder in front of the pane at the back. The same with walls at some sides are assets of their own, one for each combination.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "YMinus",
+      "description": "The glass shower screen for a tray with a wall behind it: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "XMinus",
+      "description": "The glass shower screen for a tray with a wall at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "XPlus",
+      "description": "The glass shower screen for a tray with a wall at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_right",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "YMinus, XMinus",
+      "description": "The glass shower screen for a tray with walls behind it and at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "YMinus, XPlus",
+      "description": "The glass shower screen for a tray with walls behind it and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_right",
+      "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "XMinus, XPlus",
+      "description": "The glass shower screen for a tray with walls at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.screen.back.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.screen",
+      "needsWalls": "YMinus, XMinus, XPlus",
+      "description": "The glass shower screen for a tray with walls behind it, at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_screen_back_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.door": {
+      "kind": "EntityPart",
+      "description": "Sliding door of a glass shower screen: one flat pane with a thin upright metal profile at each side, a round bar to pull outside and a flat round knob inside. Its upper and lower edges run in the rails of the screen. Everything inside is flat, as the door slides past the fixed pane beside it.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.1925, -0.009, 0], "max": [0.1925, 0.0285, 1.848] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door"
+    },
+    "home.bath.shower.door.wall": {
+      "kind": "EntityPart",
+      "description": "The sliding door of a glass shower screen that has a wall at its -X side: a little wider, as the post there is thinner.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.198, -0.009, 0], "max": [0.198, 0.0285, 1.848] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door_wall"
+    },
+    "home.bath.shower.door.cabin": {
+      "kind": "EntityPart",
+      "description": "The sliding door of a shower cabin: like that of a glass shower screen, but wider and lower.",
+      "tags": ["o.home", "t.shower.door", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.2125, -0.009, 0], "max": [0.2125, 0.0285, 1.798] },
+      "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_door_cabin"
+    },
+    "home.bath.shower.curtain": {
+      "kind": "Entity",
+      "description": "Shower curtain that hangs in folds from a bent chrome rail around a shower tray, half open in front. It fits anywhere: the rail goes all around and stands on slim posts. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "YMinus",
+      "description": "The shower curtain for a tray with a wall behind it: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "XMinus",
+      "description": "The shower curtain for a tray with a wall at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "XPlus",
+      "description": "The shower curtain for a tray with a wall at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "YMinus, XMinus",
+      "description": "The shower curtain for a tray with walls behind it and at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_left",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "YMinus, XPlus",
+      "description": "The shower curtain for a tray with walls behind it and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "XMinus, XPlus",
+      "description": "The shower curtain for a tray with walls at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.curtain.back.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.curtain",
+      "needsWalls": "YMinus, XMinus, XPlus",
+      "description": "The shower curtain for a tray with walls behind it, at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
+      "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
+      "model": "props/home/shower_curtain_back_left_right",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shower.cabin": {
+      "kind": "Entity",
+      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray with a round steel cover over its drain, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
+      "model": "props/home/shower_cabin",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.washingmachine": {
+      "kind": "Entity",
+      "description": "Washing machine that is loaded from the front: a round door, a drawer for powder and one dial.",
+      "topDown": "rect -0.3 -0.3 0.3 0.26; rect -0.3 0.17 0.3 0.26; rect -0.17 0.26 0.17 0.3 r0/0.04",
+      "tags": ["o.home", "t.appliance", "t.washingmachine"],
+      "box": { "min": [-0.3, -0.3, 0], "max": [0.3, 0.3, 0.85] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "shared.mat.glass" }],
+      "model": "props/home/washingmachine",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.3, -0.3, 0.85], "max": [0.3, 0.3, 0.85] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.3, 0.85, 0.15], "max": [0.3, 1.55, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.laundrybasket": {
+      "kind": "Entity",
+      "description": "Laundry basket with a lid, half full; an edge of cloth hangs out.",
+      "topDown": "rect -0.2 -0.15 0.2 0.15 r0.08; rect -0.16 -0.11 0.16 0.11 r0.06; rect -0.05 -0.02 0.05 0.02 r0.02",
+      "tags": ["o.home", "t.small", "t.laundrybasket"],
+      "box": { "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] },
+      "mapCollisions": [{ "min": [-0.2, -0.15, 0], "max": [0.2, 0.15, 0.55] }, { "min": [-0.2, -0.15, 0.55], "max": [0.2, 0.15, 0.9], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.wicker" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "body": "shared.mat.plastic.white" } }
+      ],
+      "model": "props/home/laundrybasket",
+      "occupancy": "Body",
+      "mount": "Floor"
+    },
+    "home.bath.towelrail": {
+      "kind": "Entity",
+      "description": "Heated towel rail: a ladder of thin tubes on the wall, with one towel over it.",
+      "topDown": "rect -0.22 0 -0.18 0.06; rect 0.18 0 0.22 0.06; rect -0.25 0.03 0.25 0.07 r0.02; rect -0.13 0 0.13 0.1 r0.03",
+      "tags": ["o.home", "t.small", "t.towelrail"],
+      "box": { "min": [-0.25, 0, -0.4], "max": [0.25, 0.1, 0.4] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "towel", "from": "Fixed", "material": "home.mat.cloth.beige" }],
+      "variants": [
+        { "tags": ["c.modern"], "materials": { "towel": "home.mat.cloth.grey" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.radiator.paint" } }
+      ],
+      "model": "props/home/towelrail",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.radiator": {
+      "kind": "Entity",
+      "description": "Tall, narrow design radiator for bathrooms: six flat upright bars on two cross tubes, with a valve at the bottom.",
+      "topDown": "rect -0.18 0 -0.14 0.05; rect 0.14 0 0.18 0.05; rect -0.225 0.03 0.225 0.08 r0.02",
+      "tags": ["o.home", "t.radiator.bath", "c.modern"],
+      "box": { "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] },
+      "mapCollisions": [{ "min": [-0.225, 0, -0.75], "max": [0.225, 0.08, 0.75] }, { "min": [-0.225, 0.08, -0.75], "max": [0.225, 0.3, 0.75], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "model": "props/home/radiator_bath",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror": {
+      "kind": "Entity",
+      "description": "Plain rectangular mirror without a frame, on small clips.",
+      "tags": ["o.home", "t.mirror"],
+      "box": { "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] },
+      "mapCollisions": [{ "min": [-0.2, 0, -0.3], "max": [0.2, 0.01, 0.3] }, { "min": [-0.2, 0.01, -0.3], "max": [0.2, 0.3, 0.3], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.mirror" }],
+      "model": "props/home/mirror",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror.narrow": {
+      "kind": "Entity",
+      "description": "Small upright mirror without a frame, for the space over a hand basin.",
+      "tags": ["o.home", "t.mirror"],
+      "box": { "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] },
+      "mapCollisions": [{ "min": [-0.15, 0, -0.25], "max": [0.15, 0.01, 0.25] }, { "min": [-0.15, 0.01, -0.25], "max": [0.15, 0.3, 0.25], "clear": true }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.mirror" }],
+      "model": "props/home/mirror_narrow",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.mirror.large": {
+      "kind": "Entity",
+      "description": "Large square mirror in a slim frame, as high as a person, for a free wall.",
+      "topDown": "rect -0.9 0 0.9 0.04",
+      "tags": ["o.home", "t.mirror.large", "c.luxury"],
+      "box": { "min": [-0.9, 0, -0.9], "max": [0.9, 0.04, 0.9] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.mirror" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "frame": "home.mat.furniture.brown" } }
+      ],
+      "model": "props/home/mirror_large",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.wallcabinet": {
+      "kind": "Entity",
+      "description": "Small medicine cabinet with one door and a round knob.",
+      "tags": ["o.home", "t.furniture", "t.wallcabinet"],
+      "box": { "min": [-0.2, 0, -0.25], "max": [0.2, 0.15, 0.25] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
+      ],
+      "model": "props/home/wallcabinet",
+      "occupancy": "Body",
+      "mount": "Wall"
+    },
+    "home.bath.wallshelf.narrow": {
+      "kind": "Entity",
+      "description": "Narrow open shelf, as wide as a toilet: one board on two brackets.",
+      "tags": ["o.home", "t.small", "t.wallshelf"],
+      "box": { "min": [-0.2, 0, -0.1], "max": [0.2, 0.18, 0.1] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
+      ],
+      "model": "props/home/wallshelf_narrow",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.2, 0, 0.1], "max": [0.2, 0.18, 0.1] }],
+      "mount": "Wall"
+    },
+    "home.bath.wallshelf": {
+      "kind": "Entity",
+      "description": "Small open shelf: one board on two brackets.",
+      "tags": ["o.home", "t.small", "t.wallshelf"],
+      "box": { "min": [-0.25, 0, -0.1], "max": [0.25, 0.18, 0.1] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.furniture.white" }],
+      "variants": [
+        { "tags": ["c.old"], "materials": { "body": "home.mat.furniture.brown" } },
+        { "tags": ["c.soviet"], "materials": { "body": "home.mat.furniture.brown" } }
+      ],
+      "model": "props/home/wallshelf",
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.25, 0, 0.1], "max": [0.25, 0.18, 0.1] }],
+      "mount": "Wall"
+    },
+    "home.bath.paperholder": {
+      "kind": "Entity",
+      "description": "Chromed holder for toilet paper: a plate on the wall, a curved flap that covers a roll from above, and below it a round rod, 1 cm thick, on which the roll hangs. It comes out of the plate on the right, seen from the front, through a small round flange, and is bent to a level bar in front. On the left the bar ends freely with a rounded tip, so that a roll can be put on. The roll, or the tube of a used up one, is an asset of its own; without one the bar is bare.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperholder"],
+      "box": { "min": [-0.07, 0, -0.012], "max": [0.07, 0.12, 0.07] },
+      "holds": [{ "position": [0, 0.06, -0.009], "takes": "t.paperroll.hung" }],
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.chrome" }],
+      "model": "props/home/paperholder",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.bath.paperroll.hung": {
+      "kind": "Entity",
+      "description": "A half-used roll of white toilet paper that hangs on the bar of a holder, its axis level. The cardboard tube goes through its middle, open at both ends. The last sheet comes over the top from behind and hangs down in front.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.used"],
+      "box": { "min": [-0.051, -0.048, -0.061], "max": [0.051, 0.048, 0.048] },
+      "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "shared.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
+      "model": "props/home/paperroll_hung",
+      "occupancy": "Body"
+    },
+    "home.bath.paperroll.tube": {
+      "kind": "Entity",
+      "description": "The bare cardboard tube of a used up roll of toilet paper, without any paper left on it. It hangs on the bar of a holder, its axis level, open at both ends, with a thin wall.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.tube"],
+      "box": { "min": [-0.051, -0.021, -0.021], "max": [0.051, 0.021, 0.021] },
+      "materialSlots": [{ "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
+      "model": "props/home/paperroll_tube",
+      "occupancy": "Body"
+    },
+    "home.bath.paperroll": {
+      "kind": "Entity",
+      "description": "A full roll of white toilet paper that stands upright on one of its ends. Seen from above, the cardboard tube goes through its middle, open at both ends. The loose end of the paper lies flat on the roll, with its edge straight up and down at the back.",
+      "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll"],
+      "box": { "min": [-0.055, -0.055, 0], "max": [0.055, 0.055, 0.1] },
+      "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "shared.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
+      "model": "props/home/paperroll",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.mat": {
+      "kind": "Entity",
+      "description": "Fluffy bath mat with rounded corners, to step on after a bath.",
+      "topDown": "rect -0.35 -0.22 0.35 0.22 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "box": { "min": [-0.35, -0.22, 0], "max": [0.35, 0.22, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/bathmat",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.round": {
+      "kind": "Entity",
+      "description": "Small, round, fluffy bath mat.",
+      "topDown": "ellipse -0.25 -0.25 0.25 0.25",
+      "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/bathmat_round",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet.",
+      "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.narrow": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
+      "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
+      "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat_narrow",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.whole": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot.",
+      "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat_whole",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.bath.mat.toilet.whole.narrow": {
+      "kind": "Entity",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot; as narrow as the toilet itself, for tight rooms.",
+      "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
+      "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
+      "model": "props/home/toiletmat_whole_narrow",
+      "occupancy": "Surface",
+      "mount": "Floor"
+    },
+    "home.lamp.ceiling.flush": {
+      "kind": "Entity",
+      "description": "Round, flat ceiling lamp, close to the ceiling: a flat disc of white plastic, 34 cm across and 2 cm thick, with a slightly broken lower edge, and in it a shallow, smooth dome of milk glass, 31 cm across, that bulges 7 cm below the disc. The disc shows as a rim, 1.2 cm wide, around the glass. No screws, clips or knob. The glass glows most in the middle and up to a third weaker toward the rim.",
+      "tags": ["o.home", "t.lamp", "t.lamp.ceiling"],
+      "box": { "min": [-0.17, -0.17, -0.09], "max": [0.17, 0.17, 0] },
+      "materialSlots": [{ "slot": "base", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.0, "range": 4.5, "offset": [0, 0, -0.12] },
+      "model": "props/home/lamp_flush",
+      "occupancy": "Surface",
+      "mount": "Ceiling"
+    },
+    "home.lamp.ceiling.halogen": {
+      "kind": "Entity",
+      "description": "Small round halogen spotlight set into the ceiling: a chrome ring, 9 cm across and 1.4 cm wide, that stands 1.6 cm out of the ceiling and has rounded edges, around a disc of milk glass, 6.3 cm across. The glass bulges very slightly and lies a few millimetres behind the front of the ring. Several of them light one room.",
+      "topDown": "ellipse -0.045 -0.045 0.045 0.045",
+      "tags": ["o.home", "t.lamp", "t.lamp.spot", "c.modern"],
+      "box": { "min": [-0.045, -0.045, -0.02], "max": [0.045, 0.045, 0] },
+      "materialSlots": [{ "slot": "ring", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "light": { "kind": "Spot", "color": "#FFE9C8", "intensity": 0.35, "range": 4, "offset": [0, 0, -0.03], "direction": [0, 0, -1], "angle": 100,
+        "profile": [1, 0.95, 0.8, 0.6, 0.42, 0.26, 0.13, 0.04, 0] },
+      "model": "props/home/lamp_halogen",
+      "occupancy": "Surface",
+      "mount": "Ceiling"
+    },
+    "home.lamp.ceiling.pendant": {
+      "kind": "Entity",
+      "description": "Lamp hanging from the ceiling on a cable: a wide cone of cloth, open at the bottom and at the top, with the bulb in it. The cone is 40 cm across at the bottom, 22 cm at the top and 25 cm high, with straight sides, 3 mm thick and of the same cloth inside. At the ceiling is a round, flat cap, 10 cm across and 3 cm high, narrower toward the bottom; from it a straight cable, 6 mm thick, goes to a slim holder, 4 cm across and 10 cm high, whose upper end is tapered. Three thin, straight wires go from the holder to the upper edge of the shade. Cap and holder (slot holder), and cable and wires (slot cable) are of the same white plastic, but only cable and wires cast shadows: in the light of the bulb, three thin lines on the ceiling. The bulb is pear-shaped, 6 cm across, hangs with its round end down and ends 7 cm above the lower edge of the shade, so it is seen mostly from below. The cloth lets the bulb and the far side of the shade show through faintly. It glows most at the height of the bulb, weaker toward both edges and least at its lower and upper edge. There, 1.5 cm wide, outside and inside, the cloth is opaque (slot hem); its pattern runs on without a break, so nothing but that sets the edges apart.",
+      "tags": ["o.home", "t.lamp", "t.lamp.ceiling", "t.lamp.hanging", "f.living", "f.bedroom", "f.kitchen", "f.dining", "f.study"],
+      "box": { "min": [-0.2, -0.2, -0.6], "max": [0.2, 0.2, 0] },
+      "materialSlots": [
+        { "slot": "shade", "from": "Fixed", "material": "home.mat.lampshade.beige" },
+        { "slot": "cable", "from": "Fixed", "material": "home.mat.lamp.wire" },
+        { "slot": "bulb", "from": "Fixed", "material": "home.mat.glass.lamp" },
+        { "slot": "hem", "from": "Fixed", "material": "home.mat.lampshade.beige.hem" },
+        { "slot": "holder", "from": "Fixed", "material": "shared.mat.plastic.white" }
+      ],
+      "variants": [
+        { "tags": ["c.soviet"], "materials": { "shade": "home.mat.lampshade.patterned", "hem": "home.mat.lampshade.patterned.hem" } }
+      ],
+      "light": { "kind": "Point", "color": "#FFE2B8", "intensity": 1.2, "range": 5, "offset": [0, 0, -0.5], "direction": [0, 0, -1],
+        "profile": [1, 1, 1, 1, 1, 1, 0.75, 0.35, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.4, 0.8, 0.9, 0.9, 0.9] },
+      "model": "props/home/lamp_pendant",
+      "occupancy": "Body",
+      "mount": "Ceiling"
+    },
+    "home.lamp.wall": {
+      "kind": "Entity",
+      "description": "Wall lamp: a short arm with a closed globe of milk glass, 17 cm across, above its end. A round chrome plate, 10 cm across and 1.5 cm thick, lies on the wall, its middle 7 cm below the origin. From there a round chrome pipe, 1.4 cm thick, goes straight out and bends upward in a quarter circle (radius 3 cm) into a shallow, round chrome cup, 11 cm across and 2.5 cm high, in which the globe sits. The middle of the globe is 11.5 cm in front of the wall, and the globe is higher than the plate. No switch and no cable. The glass glows evenly, a little weaker just above the cup.",
+      "tags": ["o.home", "t.lamp", "t.lamp.wall"],
+      "box": { "min": [-0.09, 0, -0.12], "max": [0.09, 0.2, 0.12] },
+      "materialSlots": [{ "slot": "arm", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.lamp" }],
+      "light": { "kind": "Spot", "color": "#FFE2B8", "intensity": 0.6, "range": 3.5, "offset": [0, 0.14, 0.02], "direction": [0, 0, 1], "angle": 290 },
+      "model": "props/home/lamp_wall",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.radiator.panel": {
+      "kind": "Entity",
+      "description": "Flat panel radiator with a grille on top and a valve at one end.",
+      "tags": ["o.home", "t.radiator", "c.modern"],
+      "box": { "min": [-0.4, 0, -0.3], "max": [0.4, 0.1, 0.3] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "model": "props/home/radiator_panel",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    },
+    "home.radiator.ribbed": {
+      "kind": "Entity",
+      "description": "Cast-iron radiator of eight thick ribs, painted many times, with a pipe at one end.",
+      "tags": ["o.home", "t.radiator", "c.soviet", "c.old"],
+      "box": { "min": [-0.35, 0, -0.3], "max": [0.35, 0.16, 0.3] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.radiator.paint" }],
+      "model": "props/home/radiator_ribbed",
+      "occupancy": "Surface",
+      "mount": "Wall"
+    }
+  }
+}
