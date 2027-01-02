@@ -90,7 +90,9 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     // Nothing is drawn without a bidet, so those rooms don't change with it.
     if (planner.Find(BathroomFixtures.Bidet).Count > 0 && planner.Draws(Tuning.MatChance)) BathroomMats.LayAtBidets(planner);
     BathroomFixtures.StandPaper(planner);
-    SinkThings.Place(planner, hasCups: !planner.Brief.Tags.Contains(SharedTag));
+    var isShared = planner.Brief.Tags.Contains(SharedTag);
+    SinkThings.Place(planner, hasOwnThings: !isShared);
+    if (!isShared) ShowerThings.Place(planner); // nobody leaves their soap in a shower of several homes
   }
 
   /// <inheritdoc/>

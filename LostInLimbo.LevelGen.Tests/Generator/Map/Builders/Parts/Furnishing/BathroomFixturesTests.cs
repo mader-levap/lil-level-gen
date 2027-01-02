@@ -5,6 +5,7 @@ using LostInLimbo.LevelGen.Data.Result.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Result.Map.En;
 using LostInLimbo.LevelGen.Data.Theme;
+using LostInLimbo.LevelGen.Data.Theme.Assets;
 using LostInLimbo.LevelGen.Data.Theme.En;
 using LostInLimbo.LevelGen.Data.Utils.Geometry;
 using LostInLimbo.LevelGen.Internal.Generator.Map;
@@ -291,6 +292,79 @@ public sealed class BathroomFixturesTests
       Assert.Equal(0, run.World.Stats.FixturesLeftOut);
       Assert.Empty(run.With("t.shower.enclosure"));
     }
+  }
+
+  [Fact]
+  public void Tray_HoldsItsEnclosureOnTheRim()
+  {
+    var trays = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Furnish a bathroom.
+      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(4, 4, 3), seed);
+
+      // Assert: The tray holds it, as the rim alone is too narrow to stand on.
+      foreach (var enclosure in run.With("t.shower.enclosure"))
+      {
+        var tray = run.Map.Entities[enclosure.Support - 1];
+        Assert.Equal(0, enclosure.Hold);
+        Assert.Equal(run.Map.EntityTypes[tray.Type].Box.Max.Z, enclosure.Position.Z - tray.Position.Z, 1e-4f);
+        trays++;
+      }
+    }
+    Assert.True(trays > 0, "No tray was drawn.");
+  }
+
+  [Fact]
+  public void Tray_ThatHoldsNothing_CarriesItsEnclosureOnItsTop()
+  {
+    // Arrange: A theme whose tray is flat on top, with one surface all over it.
+    var catalog = ChangedHome.Change("t.shower.tray", asset => asset with
+    {
+      Holds = [], Surfaces = [new ThmSurface { Min = asset.Box!.Min with { Z = asset.Box.Max.Z }, Max = asset.Box.Max }],
+    });
+    var trays = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Furnish a bathroom.
+      var run = Furnish(planner => BathroomFixtures.Place(planner, true), new(4, 4, 3), seed, catalog: catalog);
+
+      // Assert: Every tray has one, which stands on it.
+      var enclosures = run.With("t.shower.enclosure");
+      Assert.Equal(run.With("t.shower.tray").Select(tray => tray.Id), enclosures.Select(enclosure => enclosure.Support));
+      Assert.All(enclosures, enclosure => Assert.Null(enclosure.Hold));
+      trays += enclosures.Count;
+    }
+    Assert.True(trays > 0, "No tray was drawn.");
+  }
+
+  [Fact]
+  public void Tray_WithoutEnclosure_HasRoomForABottleOnItsRimOnly()
+  {
+    const float basin = 0.326f; // half the width of its lower part, which the rim goes around; a bottle may stand 4 mm over it
+    var standing = 0;
+    var catalog = ChangedHome.Without("t.shower.enclosure");
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: Put a bottle on each tray, in a theme without screens and curtains.
+      var run = Furnish(planner =>
+      {
+        BathroomFixtures.Place(planner, true);
+        var bottle = planner.Candidates(["t.soap"]).Single(candidate => candidate.Key == "home.bath.soap.bottle");
+        foreach (var (tray, _) in planner.Find("t.shower.tray")) Assert.NotNull(planner.StandOn(tray, bottle));
+      }, new(4, 4, 3), seed, catalog: catalog);
+
+      // Assert: Nothing of it is over the lower part.
+      foreach (var bottle in run.With("t.soap"))
+      {
+        var tray = run.Map.Entities[bottle.Support - 1];
+        var half = run.Map.EntityTypes[bottle.Type].Box.Max.X;
+        var place = Vector3.Transform(bottle.Position - tray.Position, Quaternion.Inverse(tray.Rotation));
+        Assert.True(MathF.Max(MathF.Abs(place.X), MathF.Abs(place.Y)) - half >= basin - 1e-3f, $"Seed {seed}: the bottle is at {place}.");
+        standing++;
+      }
+    }
+    Assert.True(standing > 0, "No tray was drawn.");
   }
 
   [Fact]

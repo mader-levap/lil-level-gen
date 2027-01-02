@@ -201,7 +201,7 @@
     "era": {
       "default": "modern",
       "values": {
-        "modern": { "weight": 3, "context": { "prefer": { "c.modern": 3, "c.soviet": 0.3, "c.old": 0.3 } }, "exclude": ["c.unfinished", "t.cistern", "t.tub.freestanding", "t.sink.iron"] },
+        "modern": { "weight": 3, "context": { "prefer": { "c.modern": 3, "c.soviet": 0.3, "c.old": 0.3, "t.shower.tray": 3 } }, "exclude": ["c.unfinished", "t.cistern", "t.tub.freestanding", "t.sink.iron"] },
         "soviet": {
           "weight": 2,
           "context": { "prefer": { "c.soviet": 3, "c.old": 0.7 } },

@@ -26,10 +26,10 @@ public sealed class SinkThingsTests
   private const float Tolerance = 0.002f;
 
   /// <summary>Roles of everything that is put at sinks.</summary>
-  private static readonly string[] Roles = [SinkThings.Soap, SinkThings.Cup, SinkThings.Detergent];
+  private static readonly string[] Roles = [SinkThings.Soap, SinkThings.Cup, SinkThings.Detergent, SinkThings.ShavingFoam];
 
-  /// <summary>Tuning that wants everything.</summary>
-  private static readonly RoomTuning Always = RoomTuning.Default with { SoapChance = 1f, CupChance = 1f, DetergentChance = 1f };
+  /// <summary>Tuning that wants everything at sinks, and nothing in showers.</summary>
+  private static readonly RoomTuning Always = RoomTuning.Default with { SoapChance = 1f, ShowerSoapChance = 0f, ShampooChance = 0f, CupChance = 1f, DetergentChance = 1f, ShavingFoamChance = 1f };
 
   /// <summary>Build a bathroom, or a separate toilet; the result must be sound.</summary>
   private static RoomRun Build(RoomTuning tuning, long seed, string era, bool isToilet = false, string[]? tags = null) =>
@@ -55,7 +55,7 @@ public sealed class SinkThingsTests
   [InlineData("old", true)]
   public void Place_StandsThingsWhereTheyBelong(string era, bool isToilet)
   {
-    var (sinks, cabinets) = (0, 0);
+    var (sinks, cabinets, roomySinks, roomyCans) = (0, 0, 0, 0);
     var counts = Roles.ToDictionary(role => role, _ => 0);
     var sides = Roles.ToDictionary(role => role, _ => new HashSet<bool>());
     for (var seed = 0; seed < Seeds; seed++)
@@ -70,6 +70,11 @@ public sealed class SinkThingsTests
         var surfaces = run.Map.EntityTypes[sink.Type].Surfaces;
         if (surfaces.Any(surface => !surface.IsOpenAbove)) cabinets++;
         var things = Roles.SelectMany(role => run.With(role).Where(thing => thing.Support == sink.Id).Select(thing => (Role: role, Entity: thing))).ToList();
+        if (run.KeyOf(sink) != "home.bath.handbasin") // soap and a cup can fill that one
+        {
+          roomySinks++;
+          roomyCans += things.Count(thing => thing.Role == SinkThings.ShavingFoam);
+        }
         foreach (var (role, thing) in things)
         {
           // Assert: All of it is on one surface: in the cabinet only what belongs there, everything else on top.
@@ -105,6 +110,13 @@ public sealed class SinkThingsTests
       Assert.True(counts[SinkThings.Cup] >= sinks * 0.95f, $"{counts[SinkThings.Cup]} cups at {sinks} sinks.");
       Assert.Equal(2, sides[SinkThings.Cup].Count);
     }
+    if (isToilet || era != "modern")
+      Assert.Equal(0, counts[SinkThings.ShavingFoam]);
+    else
+    {
+      Assert.True(roomySinks > 0 && roomyCans >= roomySinks * 0.95f, $"{roomyCans} cans at {roomySinks} sinks.");
+      Assert.Equal(2, sides[SinkThings.ShavingFoam].Count);
+    }
     Assert.Equal(cabinets, counts[SinkThings.Detergent]);
     Assert.Equal(cabinets > 0, era == "modern" && !isToilet);
     if (cabinets > 0) Assert.Equal(2, sides[SinkThings.Detergent].Count);
@@ -114,8 +126,8 @@ public sealed class SinkThingsTests
   public void Place_ByDefault_PutsThemAsOftenAsTheChancesSay()
   {
     // Act: Modern bathrooms with the usual tuning.
-    var tuning = RoomTuning.Default;
-    var (sinks, soaps, cups, cabinets, detergents) = (0, 0, 0, 0, 0);
+    var tuning = RoomTuning.Default with { ShowerSoapChance = 0f, ShampooChance = 0f };
+    var (sinks, soaps, cups, cabinets, detergents, cans) = (0, 0, 0, 0, 0, 0);
     for (var seed = 0; seed < ManyRooms; seed++)
     {
       var run = RoomRun.Of(new BathroomBuilder(tuning), new LilPoint(3, 3, 3), seed, "modern");
@@ -123,12 +135,14 @@ public sealed class SinkThingsTests
       sinks += at.Count;
       cabinets += at.Count(sink => run.Map.EntityTypes[sink.Type].Surfaces.Any(surface => !surface.IsOpenAbove));
       (soaps, cups, detergents) = (soaps + run.With(SinkThings.Soap).Count, cups + run.With(SinkThings.Cup).Count, detergents + run.With(SinkThings.Detergent).Count);
+      cans += run.With(SinkThings.ShavingFoam).Count;
     }
 
     // Assert: The chances hold.
     AssertOften(soaps, sinks, tuning.SoapChance, "Soap");
     AssertOften(cups, sinks, tuning.CupChance, "Cups");
     AssertOften(detergents, cabinets, tuning.DetergentChance, "Detergent");
+    AssertOften(cans, sinks, tuning.ShavingFoamChance, "Shaving foam");
   }
 
   [Theory]
@@ -149,7 +163,7 @@ public sealed class SinkThingsTests
   [Fact]
   public void Place_WithoutChances_PutsNothing()
   {
-    var never = RoomTuning.Default with { SoapChance = 0f, CupChance = 0f, DetergentChance = 0f };
+    var never = RoomTuning.Default with { SoapChance = 0f, ShowerSoapChance = 0f, ShampooChance = 0f, CupChance = 0f, DetergentChance = 0f, ShavingFoamChance = 0f };
     for (var seed = 0; seed < Seeds; seed++)
       foreach (var isToilet in new[] { false, true })
       {
@@ -161,17 +175,20 @@ public sealed class SinkThingsTests
       }
   }
 
-  [Fact]
-  public void Place_InASharedBathroom_LeavesNoCup()
+  [Theory]
+  [InlineData("old")]
+  [InlineData("modern")]
+  public void Place_InASharedBathroom_LeavesNothingOfAnyones(string era)
   {
     var soaps = 0;
     for (var seed = 0; seed < Seeds; seed++)
     {
       // Act: A bathroom of several homes that would like everything.
-      var run = Build(Always, seed, "old", tags: [BathroomBuilder.SharedTag]);
+      var run = Build(Always, seed, era, tags: [BathroomBuilder.SharedTag]);
 
-      // Assert: Nobody's cup.
+      // Assert: Nobody's cup or shaving foam.
       Assert.Empty(run.With(SinkThings.Cup));
+      Assert.Empty(run.With(SinkThings.ShavingFoam));
       soaps += run.With(SinkThings.Soap).Count;
     }
 

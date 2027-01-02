@@ -1,3 +1,4 @@
+using System.Numerics;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Edit.Map;
 using LostInLimbo.LevelGen.Data.Result.Graph;
@@ -224,6 +225,54 @@ public sealed class PoiPlacerTests
       var (machine, pois) = (run.With("t.washingmachine").Single(), PoisOf(run));
       Assert.Equal((machine.Id, machine.Id, 0),
         (pois[EnPoiType.Goal].Single().Support, pois[EnPoiType.Solution].Single().Support, pois[EnPoiType.Exit].Single().Support));
+    }
+  }
+
+  [Theory]
+  [InlineData(false)]
+  [InlineData(true)]
+  public void Place_OnFurnitureWithTwoSurfaces_UsesOnlyThoseThatAllowPois(bool allowsOne)
+  {
+    // Arrange: A washing machine whose top is two halves. The left one doesn't allow POIs, the right one only in one case.
+    var catalog = ChangedHome.Change("t.washingmachine", asset => asset with
+    {
+      Surfaces = [.. asset.Surfaces.SelectMany(top => new[] { top with { Max = top.Max with { X = 0f }, AllowPoi = false }, top with { Min = top.Min with { X = 0f }, AllowPoi = allowsOne } })],
+    });
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A goal that would go onto the machine.
+      var run = Build(new(4, 4, 3), seed, (planner, pois) =>
+      {
+        Assert.True(pois.Keep());
+        Assert.NotNull(planner.PlaceAtWall(planner.Choose(["t.washingmachine"]).Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry)).ToList()));
+        pois.Place();
+      }, [EnPoiType.Goal], catalog: catalog).AssertSound($"Seed {seed}");
+
+      // Assert: It is on the right half, or on the floor when neither allows it.
+      var (machine, goal) = (run.With("t.washingmachine").Single(), PoisOf(run)[EnPoiType.Goal].Single());
+      Assert.Equal(allowsOne ? machine.Id : 0, goal.Support);
+      if (allowsOne) Assert.True(Vector3.Transform(goal.Position - machine.Position, Quaternion.Inverse(machine.Rotation)).X > 0f, $"Seed {seed}: on the left half.");
+    }
+  }
+
+  [Fact]
+  public void Place_NeverPutsAGoalInAShowerCabin()
+  {
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A cabin has shelves, but behind its door.
+      var run = Build(new(4, 4, 3), seed, (planner, pois) =>
+      {
+        Assert.True(pois.Keep());
+        var cabins = planner.Choose([ShowerSet.Shower]).Where(candidate => !candidate.Entry.Tags.Contains(ShowerSet.Tray)).ToList();
+        Assert.NotNull(planner.PlaceAtWall(cabins.Select(candidate => LayoutItem.Of(candidate.Key, candidate.Entry)).ToList()));
+        pois.Place();
+      }, [EnPoiType.Exit, EnPoiType.Goal, EnPoiType.Solution]).AssertSound($"Seed {seed}");
+
+      // Assert: The cabin is there with its shelves, and nothing stands on them.
+      var cabin = run.With(ShowerSet.Shower).Single();
+      Assert.NotEmpty(run.AssetOf(cabin)!.Surfaces);
+      Assert.DoesNotContain(run.Entities, other => other.Support == cabin.Id);
     }
   }
 

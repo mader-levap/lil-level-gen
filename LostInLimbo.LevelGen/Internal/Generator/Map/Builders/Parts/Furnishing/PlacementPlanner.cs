@@ -277,7 +277,7 @@ internal sealed class PlacementPlanner
     spec = spec with { SpaceId = SpaceId, Type = CatalogEntries.AddEntityType(Editor, _context.Catalog, key) };
     if (_context.Themes.Versions.HasVersions(key))
     {
-      // All versions take the same space, so the place found for one suits every other.
+      // No version takes more space than its base, which the place was found with, so it suits every version.
       key = _context.Themes.Versions.For(key, WallContact.SidesOf(_context.Map, EntityOf(spec)));
       spec = spec with { Type = CatalogEntries.AddEntityType(Editor, _context.Catalog, key) };
     }
@@ -329,12 +329,16 @@ internal sealed class PlacementPlanner
     return null;
   }
 
-  /// <summary>Stand a small item somewhere on a piece of furniture or in it, turned like it, and all of it on one surface, which is picked at random.</summary>
+  /// <summary>Stand a small item somewhere on a piece of furniture or in it, and all of it on one surface, which is picked at random.</summary>
   /// <param name="support">The furniture.</param>
   /// <param name="item">The item; it has to be able to rest on its bottom.</param>
   /// <param name="isInside">Whether it goes into a compartment, such as the inside of a cabinet, instead of on a surface that is open above.</param>
+  /// <param name="isFacingMiddle">
+  /// Whether its front faces the middle of all surfaces on that side of the furniture, e.g. the inside of a tray from its rim; where there is no room for
+  /// that, it stands a quarter turn to it. Otherwise it is turned like the furniture.
+  /// </param>
   /// <returns>Id of the entity; null when no surface is large and free enough.</returns>
-  public int? StandOn(LilEntity support, ThmCandidate<ThmAsset> item, bool isInside = false)
+  public int? StandOn(LilEntity support, ThmCandidate<ThmAsset> item, bool isInside = false, bool isFacingMiddle = false)
   {
     var face = SupportFrame.RestingFace(_context.Map, support);
     if (face == EnRestFaces.None) return null;
@@ -345,21 +349,69 @@ internal sealed class PlacementPlanner
     foreach (var index in surfaces)
     {
       if (Editor.FindSurfaceHeadroom(support.Id, index) < box.Max.Z - box.Min.Z) continue;
-      var (min, max) = SupportFrame.SurfaceBounds(type.Surfaces[index]);
-      var (low, free) = (min - box.Min, max - min - (box.Max - box.Min));
-      if (free.X < 0 || free.Y < 0) continue;
+      var bounds = SupportFrame.SurfaceBounds(type.Surfaces[index]);
+      if (!isFacingMiddle)
+      {
+        if (StandWithin(bounds, box.Min, box.Max, frame) is { } id) return id;
+        continue;
+      }
+      var facing = QuarterTurnsToMiddle(type, face, bounds);
+      foreach (var quarters in new[] { facing, facing + 1 })
+      {
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, quarters * MathF.PI / 2);
+        var (turnedMin, turnedMax) = StackingRules.TurnedBounds(box.Min, box.Max, turn);
+        if (StandWithin(bounds, turnedMin, turnedMax, frame * turn) is { } id) return id;
+      }
+    }
+    return null;
+
+    // Tries random places on one surface. The box is that of the item, turned as it is to stand, in the frame of the surface.
+    int? StandWithin((Vector3 Min, Vector3 Max) bounds, Vector3 boxMin, Vector3 boxMax, Quaternion rotation)
+    {
+      var (low, free) = (bounds.Min - boxMin, bounds.Max - bounds.Min - (boxMax - boxMin));
+      if (free.X < 0 || free.Y < 0) return null;
       for (var attempt = 0; attempt < StandTries; attempt++)
       {
         var place = new Vector3(low.X + Random.NextFloat(0f, free.X), low.Y + Random.NextFloat(0f, free.Y), low.Z);
         var position = support.Position + Vector3.Transform(place, frame);
         var spec = new LilEntitySpec
         {
-          Kind = EnEntityKind.Prop, Position = position, Rotation = frame, Anchor = SurfacePlacing.SurfaceAnchor(position, cells), Mount = EnMount.None,
+          Kind = EnEntityKind.Prop, Position = position, Rotation = rotation, Anchor = SurfacePlacing.SurfaceAnchor(position, cells), Mount = EnMount.None,
           Support = support.Id,
         };
         if (Add(item.Key, spec) is { } id) return id;
       }
+      return null;
     }
+  }
+
+  /// <summary>
+  /// How many quarter turns, counterclockwise from above, make the front (+Y) of something on a surface face the middle of all surfaces on the same side
+  /// of the furniture.
+  /// </summary>
+  /// <param name="type">Type of the furniture.</param>
+  /// <param name="face">Side of the furniture the surfaces are on.</param>
+  /// <param name="bounds">Bounds of the surface, in the frame of that side.</param>
+  /// <returns>0 to 3; 0 for a surface in the middle.</returns>
+  private static int QuarterTurnsToMiddle(LilEntityType type, EnRestFaces face, (Vector3 Min, Vector3 Max) bounds)
+  {
+    var all = type.Surfaces.Where(surface => surface.Face == face).Select(SupportFrame.SurfaceBounds).ToList();
+    var (min, max) = (all.Select(other => other.Min).Aggregate(Vector3.Min), all.Select(other => other.Max).Aggregate(Vector3.Max));
+    var way = (min + max - bounds.Min - bounds.Max) / 2;
+    if (MathF.Abs(way.X) > MathF.Abs(way.Y) + MapTolerances.PositionEpsilon) return way.X > 0 ? 3 : 1;
+    return way.Y < -MapTolerances.PositionEpsilon ? 2 : 0;
+  }
+
+  /// <summary>Stand the first small item of a role that fits somewhere on a piece of furniture or in it (<see cref="StandOn"/>), drawn by weight.</summary>
+  /// <param name="support">The furniture.</param>
+  /// <param name="role">Tag that the item must have.</param>
+  /// <param name="isInside">Whether it goes into a compartment instead of on a surface that is open above.</param>
+  /// <param name="isFacingMiddle">Whether its front faces the middle of the furniture, or stands a quarter turn to it, instead of being turned like it.</param>
+  /// <returns>Id of the entity; null when the area has no such asset, or none fits.</returns>
+  public int? StandFirst(LilEntity support, string role, bool isInside = false, bool isFacingMiddle = false)
+  {
+    foreach (var item in Choose([role]))
+      if (StandOn(support, item, isInside, isFacingMiddle) is { } id) return id;
     return null;
   }
 

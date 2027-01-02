@@ -58,6 +58,35 @@
       { "color": "#E0782E", "weight": 1 },
       { "color": "#C23A35", "weight": 1 },
       { "color": "#7B5AA6", "weight": 1 }
+    ],
+    "showergel": [
+      { "color": "#EFF1F0", "weight": 4 },
+      { "color": "#7CC7D2", "weight": 3 },
+      { "color": "#24508C", "weight": 3 },
+      { "color": "#8CC084", "weight": 2 },
+      { "color": "#EE8F72", "weight": 2 },
+      { "color": "#2B2E33", "weight": 2 },
+      { "color": "#B49BCB", "weight": 1 },
+      { "color": "#F0C86A", "weight": 1 }
+    ],
+    "shampoo": [
+      { "color": "#EFE7D8", "weight": 4 },
+      { "color": "#4E8A4B", "weight": 3 },
+      { "color": "#C9822C", "weight": 2 },
+      { "color": "#7A2C3C", "weight": 2 },
+      { "color": "#2C7C86", "weight": 2 },
+      { "color": "#E6A4B2", "weight": 2 },
+      { "color": "#A6C4DE", "weight": 2 },
+      { "color": "#574036", "weight": 1 }
+    ],
+    "shavingfoam": [
+      { "color": "#ECEDEC", "weight": 4 },
+      { "color": "#1F3F73", "weight": 3 },
+      { "color": "#26292E", "weight": 2 },
+      { "color": "#A9262B", "weight": 2 },
+      { "color": "#1F5A3F", "weight": 2 },
+      { "color": "#6FB3CF", "weight": 2 },
+      { "color": "#8D959B", "weight": 1 }
     ]
   },
   "textureSets": {
@@ -82,6 +111,40 @@
         { "rect": [8, 695, 240, 315], "weight": 2, "description": "LAVINELLE in violet, with two sprigs of lavender" },
         { "rect": [264, 695, 240, 315], "weight": 2, "description": "CAMOMILDA in green, with a chamomile flower" },
         { "rect": [520, 695, 240, 315], "weight": 1, "description": "PETALUNA in dark pink, with petals" }
+      ]
+    },
+    "label.showergel": {
+      "image": [1024, 1024],
+      "size": [0.048, 0.063],
+      "textures": [
+        { "rect": [8, 13, 240, 315], "weight": 2, "description": "MARELUNE in white on dark blue, with a moon over waves" },
+        { "rect": [264, 13, 240, 315], "weight": 2, "description": "MINTORELL in dark green, with mint leaves" },
+        { "rect": [520, 13, 240, 315], "weight": 2, "description": "ORANZELLA in orange, with a cut orange" },
+        { "rect": [776, 13, 240, 315], "weight": 1, "description": "KOKOVELLA in brown on cream, with half a coconut" },
+        { "rect": [8, 354, 240, 315], "weight": 2, "description": "ALPIVARO in white on grey, with mountains at a lake" },
+        { "rect": [264, 354, 240, 315], "weight": 1, "description": "ALOVINDA in green, with an aloe plant" }
+      ]
+    },
+    "label.shampoo": {
+      "image": [1024, 1024],
+      "size": [0.04, 0.0525],
+      "textures": [
+        { "rect": [520, 354, 240, 315], "weight": 2, "description": "VELLORINA in gold on dark violet, with a wave of hair" },
+        { "rect": [776, 354, 240, 315], "weight": 2, "description": "BETULINDA in green, with leaves of a birch" },
+        { "rect": [8, 695, 240, 315], "weight": 2, "description": "HONIVELLE in brown on yellow, with honeycombs" },
+        { "rect": [264, 695, 240, 315], "weight": 1, "description": "GRANATINDA in white on red, with a cut pomegranate" },
+        { "rect": [520, 695, 240, 315], "weight": 1, "description": "HOPSALINDA in dark green on cream, with cones of hops" },
+        { "rect": [776, 695, 240, 315], "weight": 2, "description": "MIRTILLOVA in blue, with blueberries" }
+      ]
+    },
+    "print.shavingfoam": {
+      "image": [2048, 2048],
+      "size": [0.156, 0.1331],
+      "textures": [
+        { "rect": [8, 8, 1008, 860], "weight": 2, "description": "RASELLO in white on a dark blue band, above the striped pole of a barber. Red and white stripes wind around the can, and every third one is bare" },
+        { "rect": [1032, 8, 1008, 860], "weight": 2, "description": "GLATTERO in white, above a razor that leaves a bare track in white foam all around the can. Fine, half-transparent lines above it" },
+        { "rect": [8, 884, 1008, 860], "weight": 2, "description": "SKUMBRISA in white, above a heap of foam on sea waves all around the can, of which the upper ones are half-transparent. Bubbles above them" },
+        { "rect": [1032, 884, 1008, 860], "weight": 1, "description": "CACTELLA in dark green, above a cactus in flower before a half-transparent sun. A desert with smaller ones all around the can, whose sky is bare" }
       ]
     }
   },

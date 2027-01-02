@@ -345,6 +345,31 @@
       "tags": ["o.home"],
       "params": { "color": "detergent", "material": "plastic/laminate", "wear": "plastic_colored" }
     },
+    "home.mat.showergel": {
+      "description": "Smooth, opaque plastic of a bottle of shower gel in one plain, fresh color, which every bottle draws for itself, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "showergel", "material": "plastic/laminate", "wear": "plastic_colored" }
+    },
+    "home.mat.label.showergel": {
+      "description": "Label on a bottle of shower gel: coated paper or film, satin, printed with a made-up brand name and a simple picture. Every bottle shows one of several, whatever the color of its plastic. The labels for bathrooms have an image of their own.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "label/bathroom", "roughness": "0.34", "textureSet": "label.showergel", "wear": "paper" }
+    },
+    "home.mat.shampoo": {
+      "description": "Smooth, opaque plastic of a bottle of shampoo and its cap in one plain, slightly pearly color, which every bottle draws for itself, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "shampoo", "material": "plastic/laminate", "wear": "plastic_colored" }
+    },
+    "home.mat.label.shampoo": {
+      "description": "Label on a bottle of shampoo: coated paper or film, satin, printed with a made-up brand name and a simple picture. Every bottle shows one of several, whatever the color of its plastic. It shares the image of the labels for bathrooms.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "label/bathroom", "roughness": "0.34", "textureSet": "label.shampoo", "wear": "paper" }
+    },
+    "home.mat.shavingfoam": {
+      "description": "Lacquered tin of a can of shaving foam, satin, in one plain color, which every can draws for itself. It has no label: a made-up brand name, a picture, a pattern and, at the back, small text are printed right on it, all around. Every can shows one of several such prints, whatever its color, which is seen wherever there is no ink, and a little through thin ink. Where it comes off, print and all, the tin rusts.",
+      "tags": ["o.home"],
+      "params": { "color": "shavingfoam", "material": "print/cans", "printed": "true", "roughness": "0.34", "textureSet": "print.shavingfoam", "wear": "metal_paint" }
+    },
     "home.mat.label.detergent": {
       "description": "Label on a bottle of detergent: coated paper or film, satin, printed with a made-up brand name and a simple picture. Every bottle shows one of several, whatever the color of its plastic. All labels for the household are in one image.",
       "tags": ["o.home"],
@@ -404,6 +429,11 @@
       "description": "Lightly frosted shower glass, slightly bluish and mostly transparent: it only softens what is behind it. Its only image is a very faint grain (normal).",
       "tags": ["o.home"],
       "params": { "color": "#C7DDE0", "material": "glass/shower", "opacity": "0.25", "castsShadow": "true", "roughness": "0.2", "frost": "0.03", "wear": "glass" }
+    },
+    "home.mat.glass.shower.opaque": {
+      "description": "Opaque panes of a shower cabin where it stands at a wall: glossy white glass with a slight blue tint. Perfectly even, so it has no images.",
+      "tags": ["o.home"],
+      "params": { "color": "#E6EEF0", "material": "glass/opaque", "roughness": "0.12", "wear": "ceramic" }
     },
     "home.mat.curtain.shower": {
       "description": "Thin white plastic of a shower curtain, satin, with thin upright stripes of pale blue, a wide and a narrow one in turn, and soft creases. A little light shows through. Its images are only color and normal.",
@@ -1578,7 +1608,7 @@
     },
     "home.bath.shower.tray": {
       "kind": "Entity",
-      "description": "Low, square shower tray with a drain in the middle, under a round steel cover with slits. What goes around it is an asset of its own.",
+      "description": "Low, square shower tray with a drain in the middle, under a round steel cover with slits. What goes around it is an asset of its own. Small things can stand on its rim, which is flat and about 7 cm wide.",
       "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
       "meta": { "textureSize": 1024 },
@@ -1586,7 +1616,11 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }],
       "model": "props/home/shower_tray",
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.4, -0.4, 0.12], "max": [0.4, 0.4, 0.12] }],
+      "surfaces": [
+        { "min": [-0.38, -0.388, 0.12], "max": [0.38, -0.326, 0.12] }, { "min": [-0.38, 0.326, 0.12], "max": [0.38, 0.388, 0.12] },
+        { "min": [-0.388, -0.326, 0.12], "max": [-0.326, 0.326, 0.12] }, { "min": [0.326, -0.326, 0.12], "max": [0.388, 0.326, 0.12] }
+      ],
+      "holds": [{ "position": [0, 0, 0.12], "takes": "t.shower.enclosure" }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.4, 0.75, 0.15], "max": [0.4, 1.45, 0.85] }, "occupancy": "Body" }]
     },
@@ -1611,6 +1645,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.365, 0.4, 1.9] }, { "min": [0.365, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+        { "min": [-0.4, -0.4, 0], "max": [0.4, -0.388, 0.012] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back",
       "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
@@ -1626,6 +1665,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.365, 1.9] }, { "min": [0.365, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+        { "min": [-0.4, -0.4, 0], "max": [-0.388, 0.38, 0.012] }, { "min": [-0.135, -0.367, 0.686], "max": [0.176, -0.124, 1.83] }, { "min": [-0.074, -0.367, 0], "max": [0.074, -0.345, 1.9] },
+        { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left",
       "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
@@ -1641,6 +1685,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.365, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.365, 0.4, 1.9] },
+        { "min": [0.388, -0.4, 0], "max": [0.4, 0.38, 0.012] }, { "min": [-0.135, -0.367, 0.686], "max": [0.176, -0.124, 1.83] }, { "min": [-0.074, -0.367, 0], "max": [0.074, -0.345, 1.9] },
+        { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_right",
       "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
@@ -1656,6 +1705,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [0.365, -0.4, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.388, 0.012] },
+        { "min": [-0.4, -0.4, 0], "max": [-0.388, 0.38, 0.012] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left",
       "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.343, 0, 0] }],
@@ -1671,6 +1725,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.365, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.388, 0.012] },
+        { "min": [0.388, -0.4, 0], "max": [0.4, 0.38, 0.012] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_right",
       "movingParts": [{ "asset": "home.bath.shower.door", "position": [-0.1725, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
@@ -1686,6 +1745,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.365, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.388, 0.38, 0.012] },
+        { "min": [0.388, -0.4, 0], "max": [0.4, 0.38, 0.012] }, { "min": [-0.135, -0.367, 0.686], "max": [0.176, -0.124, 1.83] }, { "min": [-0.074, -0.367, 0], "max": [0.074, -0.345, 1.9] },
+        { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left_right",
       "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
@@ -1701,6 +1765,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.4, 0.345, 0], "max": [0.4, 0.38, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.388, 0.012] }, { "min": [-0.4, -0.4, 0], "max": [-0.388, 0.38, 0.012] },
+        { "min": [0.388, -0.4, 0], "max": [0.4, 0.38, 0.012] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left_right",
       "movingParts": [{ "asset": "home.bath.shower.door.wall", "position": [-0.178, 0.3715, 0.02], "slide": [0.354, 0, 0] }],
@@ -1752,6 +1821,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.342, 0.4, 1.9] }, { "min": [0.342, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+        { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back",
       "occupancy": "Body",
@@ -1766,6 +1840,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.342, 1.9] }, { "min": [0.342, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+        { "min": [-0.135, -0.397, 0.686], "max": [0.176, -0.149, 1.83] }, { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_left",
       "occupancy": "Body",
@@ -1780,6 +1859,11 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.342, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.342, 0.4, 1.9] },
+        { "min": [-0.135, -0.397, 0.686], "max": [0.176, -0.149, 1.83] }, { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true },
+        { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_right",
       "occupancy": "Body",
@@ -1794,6 +1878,10 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [0.342, -0.4, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] },
+        { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_left",
       "occupancy": "Body",
@@ -1808,6 +1896,10 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [-0.342, 0.4, 1.9] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] },
+        { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_right",
       "occupancy": "Body",
@@ -1822,6 +1914,10 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.4, -0.4, 0], "max": [0.4, -0.342, 1.9] }, { "min": [-0.135, -0.397, 0.686], "max": [0.176, -0.149, 1.83] },
+        { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true }, { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_left_right",
       "occupancy": "Body",
@@ -1836,6 +1932,10 @@
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
+      "mapCollisions": [
+        { "min": [-0.01, 0.342, 0], "max": [0.4, 0.4, 1.9] }, { "min": [-0.135, -0.4, 0.686], "max": [0.176, -0.179, 1.83] }, { "min": [-0.4, 0.342, 0], "max": [-0.01, 0.4, 1.9], "clear": true },
+        { "min": [-0.325, -0.325, 0], "max": [0.325, 0.325, 1.9], "clear": true }, { "min": [-0.4, -0.4, 0.25], "max": [0.4, 0.4, 1.9], "clear": true }
+      ],
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_left_right",
       "occupancy": "Body",
@@ -1844,8 +1944,8 @@
     },
     "home.bath.shower.cabin": {
       "kind": "Entity",
-      "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray with a round steel cover over its drain, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
-      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
+      "description": "Shower cabin in one piece, closed all around, for the middle of a room or where a wall has a window; its versions for walls have opaque panes there. It is a white plastic tray with a round steel cover over its drain, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head. In both corners beside it, 1.15 m above the floor, is a small white shelf for bottles with a low edge around it.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
       "meta": { "textureSize": 1024 },
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
@@ -1853,6 +1953,126 @@
       "model": "props/home/shower_cabin",
       "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
       "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.back": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "YMinus",
+      "description": "The shower cabin with a wall behind it: the pane there is opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_back",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "XMinus",
+      "description": "The shower cabin with a wall at its -X side: the pane there is opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "XPlus",
+      "description": "The shower cabin with a wall at its +X side: the pane there is opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.back.left": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "YMinus, XMinus",
+      "description": "The shower cabin with walls behind it and at its -X side: the panes there are opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_back_left",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.back.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "YMinus, XPlus",
+      "description": "The shower cabin with walls behind it and at its +X side: the panes there are opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_back_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "XMinus, XPlus",
+      "description": "The shower cabin with walls at its -X side and at its +X side: the panes there are opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
+      "mount": "Floor",
+      "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
+    },
+    "home.bath.shower.cabin.back.left.right": {
+      "kind": "Entity",
+      "versionOf": "home.bath.shower.cabin",
+      "needsWalls": "YMinus, XMinus, XPlus",
+      "description": "The shower cabin with walls behind it, at its -X side and at its +X side: the panes there are opaque white glass instead of clear glass. Frame, tray, door, column and shelves are the same.",
+      "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05; rect -0.42 -0.42 -0.196 -0.305; rect 0.196 -0.42 0.42 -0.305",
+      "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
+      "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }, { "slot": "panel", "from": "Fixed", "material": "home.mat.glass.shower.opaque" }],
+      "model": "props/home/shower_cabin_back_left_right",
+      "movingParts": [{ "asset": "home.bath.shower.door.cabin", "position": [-0.1925, 0.4215, 0.17], "slide": [0.383, 0, 0] }],
+      "occupancy": "Body",
+      "surfaces": [{ "min": [-0.402, -0.402, 1.15], "max": [-0.202, -0.311, 1.41] }, { "min": [0.202, -0.402, 1.15], "max": [0.402, -0.311, 1.41] }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.45, 0.7, 0.15], "max": [0.45, 1.4, 0.85] }, "occupancy": "Body" }]
     },
@@ -2074,6 +2294,56 @@
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.cup" }],
       "variantScope": "Piece",
       "model": "props/home/cup",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.showergel": {
+      "kind": "Entity",
+      "description": "Bottle of shower gel for the rim of a shower tray: an upright bottle of colored plastic, flat in front and behind, with well-rounded edges and soft shoulders, and on it a low, wide, white flip-top cap with a thin gap around its lid and a small lip for the thumb in front. On the front a label with rounded corners, flush with the plastic, with a made-up brand name and a simple picture. The colors of the plastic and the label differ from bottle to bottle, independent of each other.",
+      "topDown": "rect -0.038 -0.021 0.038 0.021 r0.012; rect -0.027 -0.017 0.027 0.017 r0.0135",
+      "tags": ["o.home", "t.small", "t.showergel", "c.modern"],
+      "box": { "min": [-0.038, -0.021, 0], "max": [0.038, 0.021, 0.205] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.showergel" },
+        { "slot": "label", "from": "Fixed", "material": "home.mat.label.showergel" },
+        { "slot": "cap", "from": "Fixed", "material": "shared.mat.plastic.white" }
+      ],
+      "variantScope": "Piece",
+      "model": "props/home/showergel",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shavingfoam": {
+      "kind": "Entity",
+      "description": "Can of shaving foam for a sink: an upright, round can of lacquered tin with a thin, shiny metal rim at its foot and another below its cap, and a tall, white plastic cap, a little narrower than the can, with a softly domed top. The tin itself is printed all around, without a label: in front a made-up brand name, a simple picture, the kind of product and its volume, a pattern that goes on to the back and lets the color of the can through, and small text that nobody can read at the back. The colors of the can and the print differ from can to can, independent of each other.",
+      "topDown": "ellipse -0.0253 -0.0253 0.0253 0.0253; ellipse -0.0232 -0.0232 0.0232 0.0232",
+      "tags": ["o.home", "t.small", "t.shavingfoam", "c.modern"],
+      "box": { "min": [-0.0253, -0.0253, 0], "max": [0.0253, 0.0253, 0.1712] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.shavingfoam" },
+        { "slot": "rim", "from": "Fixed", "material": "shared.mat.chrome" },
+        { "slot": "cap", "from": "Fixed", "material": "shared.mat.plastic.white" }
+      ],
+      "variantScope": "Piece",
+      "model": "props/home/shavingfoam",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.shampoo": {
+      "kind": "Entity",
+      "description": "Bottle of shampoo for the rim of a shower tray: a tall, upright bottle of colored plastic, flat in front and behind, with rounded edges and long shoulders that slope to a round neck, and on it a short, round cap of the same color, as wide as the neck, with a round disc to press in its top. On the front a label with rounded corners, flush with the plastic, with a made-up brand name and a simple picture. The colors of the plastic and the label differ from bottle to bottle, independent of each other.",
+      "topDown": "rect -0.033 -0.0225 0.033 0.0225 r0.0115; ellipse -0.016 -0.016 0.016 0.016",
+      "tags": ["o.home", "t.small", "t.shampoo", "c.modern"],
+      "box": { "min": [-0.033, -0.0225, 0], "max": [0.033, 0.0225, 0.229] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.shampoo" },
+        { "slot": "label", "from": "Fixed", "material": "home.mat.label.shampoo" }
+      ],
+      "variantScope": "Piece",
+      "model": "props/home/shampoo",
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"

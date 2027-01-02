@@ -142,7 +142,8 @@ public sealed record ThmAsset
 
   /// <summary>
   /// Key of the entity asset this one takes the place of where the walls of <see cref="NeedsWalls"/> are: its base, which needs no walls and fits
-  /// anywhere. A version is never chosen on its own; it takes the same space as its base and has the same tags. Null for an asset that is no version.
+  /// anywhere. A version is never chosen on its own; it has the same box and tags as its base, and
+  /// may leave more of it free (<see cref="MapCollisions"/>), but never less. Null for an asset that is no version.
   /// <see cref="EnThmAssetKind.Entity"/> only.
   /// </summary>
   public string? VersionOf { get; init; }

@@ -52,9 +52,11 @@ internal static class CatalogCases
     new("texture resolution 0", CatalogMetaInvalid, "assets", parts => parts.Meta = new ThmCatalogMeta { TextureRes = 0 }),
     new("budget 0 of an asset", CatalogMetaInvalid, "assets/vase", parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { Triangles = 0 } })),
     new("texture size 0 of an asset", CatalogMetaInvalid, "assets/vase",
-      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureSize = 0 } })),
-    new("negative texture size of an asset", CatalogMetaInvalid, "assets/vase",
-      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureSize = -1 } })),
+      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureSize = new ThmPixelSize(0, 0) } })),
+    new("texture size without a width", CatalogMetaInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureSize = new ThmPixelSize(0, 64) } })),
+    new("texture size with a negative height", CatalogMetaInvalid, "assets/vase",
+      parts => parts.Asset("vase", asset => asset with { Meta = new ThmAssetMeta { TextureSize = new ThmPixelSize(64, -1) } })),
     new("material tag", CatalogTagInvalid, "materials/wood", parts => parts.Materials["wood"] = new ThmMaterial { Tags = ["x.wood"] }),
     new("variant tag", CatalogTagInvalid, "assets/sofa", parts => parts.Asset("sofa", asset => asset with { Variants = [new ThmVariant { Tags = ["worn"] }] })),
     new("undefined kind", CatalogEnumUndefined, "assets/vase", parts => parts.Asset("vase", asset => asset with { Kind = (EnThmAssetKind)99 })),
@@ -353,8 +355,14 @@ internal static class CatalogCases
       parts => Version(parts, asset => asset with { Box = asset.Box! with { Max = new Vector3(0.5f, 0.4f, 1.1f) } })),
     new("version with another inner box", CatalogWallVersionInvalid, "assets/sofa.old.back",
       parts => Version(parts, asset => asset with { InnerBox = asset.Box! with { Max = new Vector3(0.4f, 0.4f, 1f) } })),
-    new("version with other map collisions", CatalogWallVersionInvalid, "assets/sofa.old.back",
-      parts => Version(parts, asset => asset with { MapCollisions = [new(asset.Box!.Min, asset.Box.Max)] })),
+    new("version that collides outside its base", CatalogWallVersionInvalid, "assets/sofa.old.back",
+      parts => Version(parts, asset => asset with { MapCollisions = [new(asset.Box!.Min, asset.Box.Max + new Vector3(0f, 0f, 0.1f))] })),
+    new("version that is solid where its base is only clear", CatalogWallVersionInvalid, "assets/sofa.old.back", parts =>
+    {
+      // Arrange: The base and its versions keep their box clear, all but one.
+      foreach (var key in new[] { "sofa.old", "sofa.old.corner" })
+        parts.Asset(key, asset => asset with { MapCollisions = [new(asset.Box!.Min, asset.Box.Max, Clear: true)] });
+    }),
     new("version with another occupancy", CatalogWallVersionInvalid, "assets/sofa.old.back",
       parts => Version(parts, asset => asset with { Occupancy = EnOccupancy.Body | EnOccupancy.Surface })),
     new("version that rests on other faces", CatalogWallVersionInvalid, "assets/sofa.old.back",

@@ -44,6 +44,29 @@ public sealed class AssetChecksTests
     IssueAssert.Clean(parts.Validate());
   }
 
+  [Theory]
+  [InlineData(false, false, true)] // part of a solid box
+  [InlineData(false, true, true)] // something solid is there anyway, so keeping it clear takes nothing more
+  [InlineData(true, true, true)]
+  [InlineData(true, false, false)]
+  public void Check_LetsAVersionForWallsTakeLessSpace(bool isBaseClear, bool isClear, bool isSound)
+  {
+    // Arrange: A version with two boxes that don't fill the one of its base, of which the base lists none if it is solid.
+    var parts = new TestCatalogs.Valid();
+    var box = parts.Assets["sofa.old"].Box!;
+    if (isBaseClear)
+      foreach (var key in new[] { "sofa.old", "sofa.old.corner" }) parts.Asset(key, asset => asset with { MapCollisions = [new(box.Min, box.Max, true)] });
+    var middle = (box.Min + box.Max) / 2;
+    parts.Asset("sofa.old.back", asset => asset with { MapCollisions = [new(box.Min, middle, isClear), new(middle, box.Max, true)] });
+
+    // Act: Check it.
+    var result = parts.Validate();
+
+    // Assert: Only something solid in a space that is merely kept clear is too much.
+    if (isSound) IssueAssert.Clean(result);
+    else IssueAssert.SingleIssue(result, EnIssueCode.CatalogWallVersionInvalid, LilIssueSubject.Catalog("assets/sofa.old.back"));
+  }
+
   [Fact]
   public void Check_OfOtherVersion_IsReportedAtTheSharedTables()
   {

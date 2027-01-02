@@ -30,6 +30,20 @@ public sealed class CatalogSerializationTests
       DeepAssert.Equal(catalog.Themes["test"], LevelGenSerializer.DeserializeTheme(LevelGenSerializer.SerializeTheme(catalog.Themes["test"])));
     }
 
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(""", "allowPoi": true""", true)]
+    [InlineData(""", "allowPoi": false""", false)]
+    public void Deserialize_OfASurface_AllowsPoisUnlessItSaysOtherwise(string field, bool expected)
+    {
+      // Act: An asset with one surface, whose field may be left out.
+      var assets = LevelGenSerializer.DeserializeAssets(
+        $$"""{ "assets": { "table": { "kind": "Entity", "surfaces": [{ "min": [0, 0, 1], "max": [1, 1, 1]{{field}} }] } } }""");
+
+      // Assert: True is the default.
+      Assert.Equal(expected, Assert.Single(assets.Assets["table"].Surfaces).AllowPoi);
+    }
+
     [Fact]
     public void Serialize_WithEntriesInOppositeOrder_WritesSameText()
     {
@@ -254,23 +268,62 @@ public sealed class CatalogSerializationTests
         {
           "id": "test", "description": "Low poly.",
           "meta": { "textureRes": 128, "triangleBudget": { "t.lamp": 300, "t.door": 1000 } },
-          "assets": { "a": { "meta": { "triangles": 500, "textureSize": 512 } }, "b": { "meta": { "textureSize": 64 } }, "c": { "meta": {} }, "d": {} }
+          "assets": { "a": { "meta": { "triangles": 500, "textureSize": 512 } }, "b": { "meta": { "textureSize": [64, 32] } }, "c": { "meta": {} }, "d": {} }
         }
         """);
 
       // Assert: Read; what is missing is null.
       Assert.Equal((128, 300, 1000), (assets.Meta!.TextureRes, assets.Meta.TriangleBudget["t.lamp"], assets.Meta.TriangleBudget["t.door"]));
-      Assert.Equal([new ThmAssetMeta { Triangles = 500, TextureSize = 512 }, new ThmAssetMeta { TextureSize = 64 }, new ThmAssetMeta(), null],
+      Assert.Equal([new ThmAssetMeta { Triangles = 500, TextureSize = new ThmPixelSize(512, 512) }, new ThmAssetMeta { TextureSize = new ThmPixelSize(64, 32) }, new ThmAssetMeta(), null],
         assets.Assets.Values.Select(asset => asset.Meta));
 
-      // Assert: Written below the description, and only what is there.
+      // Assert: Written below the description, and only what is there. A square is one number again.
       using var document = JsonDocument.Parse(LevelGenSerializer.SerializeAssets(assets));
       Assert.Equal(["description", "meta"], document.RootElement.EnumerateObject().Skip(2).Take(2).Select(property => property.Name));
       Assert.Equal(1000, document.RootElement.GetProperty("meta").GetProperty("triangleBudget").GetProperty("t.door").GetInt32());
       var written = document.RootElement.GetProperty("assets");
       Assert.Equal(512, written.GetProperty("a").GetProperty("meta").GetProperty("textureSize").GetInt32());
+      Assert.Equal([64, 32], written.GetProperty("b").GetProperty("meta").GetProperty("textureSize").EnumerateArray().Select(side => side.GetInt32()));
       Assert.False(written.GetProperty("b").GetProperty("meta").TryGetProperty("triangles", out _), "A missing number is written.");
       Assert.False(written.GetProperty("d").TryGetProperty("meta", out _), "Missing facts are written.");
+    }
+
+    [Theory]
+    [InlineData("[128, 128]", "128")]
+    [InlineData("128", "128")]
+    [InlineData("[128, 64]", "[128,64]")]
+    [InlineData("[64, 128]", "[64,128]")]
+    public void TextureSize_IsWrittenAsShortAsPossible(string size, string expected)
+    {
+      // Act: Read and write it.
+      var written = LevelGenSerializer.SerializeAssets(LevelGenSerializer.DeserializeAssets($$"""{ "assets": { "a": { "meta": { "textureSize": {{size}} } } } }"""));
+
+      // Assert: One number is a square.
+      using var document = JsonDocument.Parse(written);
+      var value = document.RootElement.GetProperty("assets").GetProperty("a").GetProperty("meta").GetProperty("textureSize");
+      Assert.Equal(expected, JsonSerializer.Serialize(value));
+    }
+
+    [Theory]
+    [InlineData("\"128\"")]
+    [InlineData("\"128x64\"")]
+    [InlineData("128.5")]
+    [InlineData("[]")]
+    [InlineData("[128]")]
+    [InlineData("[128, 64, 1]")]
+    [InlineData("[128, 64.5]")]
+    [InlineData("{ \"width\": 128, \"height\": 64 }")]
+    public void TextureSize_OfAnotherForm_IsRefused(string size)
+    {
+      // Act/Assert: Only a whole number or two of them in an array.
+      Assert.ThrowsAny<ArgumentException>(() => LevelGenSerializer.DeserializeAssets($$"""{ "assets": { "a": { "meta": { "textureSize": {{size}} } } } }"""));
+    }
+
+    [Fact]
+    public void ImageOfTextureSet_AsOneNumber_IsRefused()
+    {
+      // Act/Assert: The short form is only for the size of an asset's images.
+      Assert.ThrowsAny<ArgumentException>(() => LevelGenSerializer.DeserializeAssets("""{ "textureSets": { "label": { "image": 1024, "size": [1, 1] } } }"""));
     }
 
     [Theory]

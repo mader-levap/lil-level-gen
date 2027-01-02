@@ -596,7 +596,7 @@ public enum EnIssueCode : ushort
   CatalogMovingPartInvalid,
   /// <summary>
   /// A version of an entity for walls names no wall or no base, a base that is a version itself, or the same walls as another version, or it differs from its
-  /// base in the space it takes or in its tags.
+  /// base in its box or tags, or collides where its base does not.
   /// </summary>
   CatalogWallVersionInvalid,
   /// <summary>

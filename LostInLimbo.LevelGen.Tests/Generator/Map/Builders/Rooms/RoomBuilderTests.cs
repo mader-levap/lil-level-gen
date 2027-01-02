@@ -215,14 +215,14 @@ public sealed class RoomBuilderTests
   }
 
   /// <summary>
-  /// What a look has no asset for on purpose: only a modern one has halogen lamps, and a radiator for bathrooms. Only rich homes, which these rooms aren't,
-  /// have bidets.
+  /// What a look has no asset for on purpose: only a modern one has halogen lamps, a radiator for bathrooms, shower gel, shampoo and shaving foam. Only rich homes, which
+  /// these rooms aren't, have bidets.
   /// </summary>
   private static string[] GapsOf(string room, string era)
   {
     string[] bidets = room == BathroomBuilder.BuilderName ? [$"Entity {BathroomFixtures.Bidet}"] : [];
     if (era == "modern") return bidets;
-    return room == BathroomBuilder.BuilderName ? [.. bidets, $"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}"] : [$"Entity {Lighting.Spotlight}"];
+    return room == BathroomBuilder.BuilderName ? [.. bidets, $"Entity {Lighting.Spotlight}", $"Entity {Radiators.BathRadiator}", $"Entity {ShowerThings.Gel}", $"Entity {ShowerThings.Shampoo}", $"Entity {SinkThings.ShavingFoam}"] : [$"Entity {Lighting.Spotlight}"];
   }
 
   /// <summary>Most sets of furniture in a room that isn't huge: one in an ordinary room, otherwise one per usual floor, up to four.</summary>

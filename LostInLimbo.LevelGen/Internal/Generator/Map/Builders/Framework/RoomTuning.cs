@@ -100,8 +100,17 @@ internal sealed record RoomTuning
   /// <summary>Chance, from 0 to 1, that a sink has soap: a bar or a bottle, as the theme likes them.</summary>
   public float SoapChance { get; init; } = 0.85f;
 
+  /// <summary>Chance, from 0 to 1, that a shower has shower gel, or soap in homes without gel: on the rim of a tray, if a wall leaves room for it, or on a shelf of a cabin.</summary>
+  public float ShowerSoapChance { get; init; } = 0.6f;
+
+  /// <summary>Chance, from 0 to 1, that a shower has shampoo in the same places, where the home has such a thing.</summary>
+  public float ShampooChance { get; init; } = 0.6f;
+
   /// <summary>Chance, from 0 to 1, that the sink of a bathroom has a cup.</summary>
   public float CupChance { get; init; } = 0.6f;
+
+  /// <summary>Chance, from 0 to 1, that the sink of a bathroom has a can of shaving foam, where the home has such a thing.</summary>
+  public float ShavingFoamChance { get; init; } = 0.35f;
 
   /// <summary>Chance, from 0 to 1, that a cabinet below a sink has detergent in it.</summary>
   public float DetergentChance { get; init; } = 0.5f;

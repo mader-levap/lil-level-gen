@@ -58,7 +58,7 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
     BathroomFixtures.StandPaper(planner);
-    SinkThings.Place(planner, hasCups: false);
+    SinkThings.Place(planner, hasOwnThings: false);
   }
 
   /// <inheritdoc/>

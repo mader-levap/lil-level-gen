@@ -11,7 +11,8 @@ using LostInLimbo.LevelGen.Internal.Theme.Selection;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// Showers: a cabin in one piece, or a tray with a screen or a curtain standing on it. One set per area, which draws its enclosure once;
+/// Showers: a cabin in one piece, or a tray with a screen or a curtain on it. The tray holds it, where it has a hold for it; otherwise it stands on the
+/// tray, which then needs a surface all over its top. One set per area, which draws its enclosure once;
 /// the planner then gives each tray the version of it for the walls it touches. Deterministic for the same map and random sequence.
 /// </summary>
 internal sealed class ShowerSet
@@ -42,7 +43,7 @@ internal sealed class ShowerSet
   /// </summary>
   /// <param name="item">The item; also anything else.</param>
   /// <returns>The tray with that space; the item itself when nothing goes around it.</returns>
-  public LayoutItem WithEnclosure(LayoutItem item) => EnclosureFor(item.Key) is { } enclosure ? Enclosed(item, [enclosure]) : item;
+  public LayoutItem WithEnclosure(LayoutItem item) => EnclosureFor(item.Key) is { } enclosure ? Enclosed(item, AssetOf(item.Key), [enclosure]) : item;
 
   /// <summary>As <see cref="WithEnclosure"/>, but with the space of every enclosure a tray may get, for when none is drawn yet.</summary>
   /// <param name="item">The item; also anything else.</param>
@@ -50,22 +51,35 @@ internal sealed class ShowerSet
   /// <param name="enclosuresOf">Finds the enclosures whose boxes are no larger than a size.</param>
   /// <returns>The tray with that space; the item itself when nothing goes around it.</returns>
   public static LayoutItem WithAnyEnclosure(LayoutItem item, ThmAsset asset, Func<Vector3, IReadOnlyList<ThmCandidate<ThmAsset>>> enclosuresOf) =>
-    asset.Tags.Contains(Tray) && enclosuresOf(LargestEnclosure(asset)) is { Count: > 0 } enclosures ? Enclosed(item, enclosures) : item;
+    asset.Tags.Contains(Tray) && enclosuresOf(LargestEnclosure(asset)) is { Count: > 0 } enclosures ? Enclosed(item, asset, enclosures) : item;
 
   /// <summary>A tray that also takes the space of enclosures standing on it.</summary>
-  private static LayoutItem Enclosed(LayoutItem tray, IReadOnlyList<ThmCandidate<ThmAsset>> enclosures)
+  private static LayoutItem Enclosed(LayoutItem tray, ThmAsset asset, IReadOnlyList<ThmCandidate<ThmAsset>> enclosures)
   {
-    var up = new Vector3(0, 0, tray.Box.Max.Z);
+    var offset = PlaceOn(asset).Offset;
     return tray with
     {
       MapCollisions =
       [
         .. tray.MapCollisions,
         .. enclosures.SelectMany(enclosure => LayoutItem.Of(enclosure.Key, enclosure.Entry).MapCollisions)
-          .Select(collision => collision with { Min = collision.Min + up, Max = collision.Max + up }),
+          .Select(collision => collision with { Min = collision.Min + offset, Max = collision.Max + offset }),
       ],
     };
   }
+
+  /// <summary>Where the enclosure of a tray goes: to the first place that holds enclosures, or else on top of the tray.</summary>
+  /// <param name="tray">Asset of the tray.</param>
+  /// <returns>Index of the hold, null without one; and where the pivot of the enclosure is, meters, in the frame of the tray.</returns>
+  private static (int? Hold, Vector3 Offset) PlaceOn(ThmAsset tray)
+  {
+    for (var index = 0; index < tray.Holds.Count; index++)
+      if (tray.Holds[index].Takes == Enclosure) return (index, tray.Holds[index].Position);
+    return (null, new Vector3(0, 0, tray.Box!.Max.Z));
+  }
+
+  /// <summary>An asset of the area's catalog.</summary>
+  private ThmAsset AssetOf(string key) => _planner.Context.Catalog.Assets.Assets[key];
 
   /// <summary>Size of the largest box that fits on a tray, however high.</summary>
   private static Vector3 LargestEnclosure(ThmAsset tray) => (tray.Box!.Max - tray.Box.Min) with { Z = float.MaxValue };
@@ -81,7 +95,7 @@ internal sealed class ShowerSet
     return _planner.Editor.FindEntityConflicts(new LilEntitySpec
     {
       Kind = EnEntityKind.Prop, Type = type, SpaceId = _planner.SpaceId, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None,
-      Position = place.Position + new Vector3(0, 0, place.Item.Box.Max.Z),
+      Position = place.Position + Vector3.Transform(PlaceOn(AssetOf(place.Item.Key)).Offset, place.Rotation),
     }).Count == 0;
   }
 
@@ -92,10 +106,11 @@ internal sealed class ShowerSet
   {
     var id = _planner.Add(place);
     if (id is null || EnclosureFor(place.Item.Key) is not { } enclosure) return id;
+    var (hold, offset) = PlaceOn(AssetOf(place.Item.Key));
     _planner.Add(enclosure.Key, new LilEntitySpec
     {
-      Kind = EnEntityKind.Prop, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None, Support = id.Value,
-      Position = place.Position + new Vector3(0, 0, place.Item.Box.Max.Z),
+      Kind = EnEntityKind.Prop, Rotation = place.Rotation, Anchor = place.Anchor, Mount = EnMount.None, Support = id.Value, Hold = hold,
+      Position = place.Position + Vector3.Transform(offset, place.Rotation),
     });
     return id;
   }
@@ -104,7 +119,7 @@ internal sealed class ShowerSet
   private ThmCandidate<ThmAsset>? EnclosureFor(string key)
   {
     if (_enclosures.TryGetValue(key, out var known)) return known;
-    var asset = _planner.Context.Catalog.Assets.Assets[key];
+    var asset = AssetOf(key);
     ThmCandidate<ThmAsset>? drawn = null;
     if (asset.Tags.Contains(Tray))
       drawn = _planner.FirstDrawn(_planner.Candidates([Enclosure], LargestEnclosure(asset))) is [var first, ..] ? first : null;

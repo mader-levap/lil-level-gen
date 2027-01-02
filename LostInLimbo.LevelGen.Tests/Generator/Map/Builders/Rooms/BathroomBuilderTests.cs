@@ -46,6 +46,26 @@ public sealed class BathroomBuilderTests
   }
 
   [Fact]
+  public void ModernBathrooms_HaveTraysAboutAsOftenAsCabins()
+  {
+    const int rooms = 400;
+
+    // Act: Modern bathrooms, and how many have which shower.
+    var (trays, cabins) = (0, 0);
+    for (var seed = 0; seed < rooms; seed++)
+    {
+      var run = RoomRun.Of(Bathroom, new(3, 3, 3), seed, "modern");
+      var showers = run.With(ShowerSet.Shower).Select(shower => run.AssetOf(shower)!.Tags.Contains(ShowerSet.Tray)).ToList();
+      if (showers.Contains(true)) trays++;
+      if (showers.Contains(false)) cabins++;
+    }
+
+    // Assert: Both are common, and neither is much more so.
+    Assert.True(trays > rooms / 5 && cabins > rooms / 5, $"{trays} trays and {cabins} cabins in {rooms} rooms.");
+    Assert.True(MathF.Abs(trays - cabins) < rooms * 0.12f, $"{trays} trays and {cabins} cabins in {rooms} rooms.");
+  }
+
+  [Fact]
   public void Bathroom_GeneratedAlone_SometimesHasAWashingMachine()
   {
     const int rooms = 500;

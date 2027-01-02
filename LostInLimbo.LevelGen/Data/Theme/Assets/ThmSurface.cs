@@ -18,4 +18,10 @@ public sealed record ThmSurface
 
   /// <summary>The face the asset rests on while the surface holds things: exactly one.</summary>
   public EnRestFaces Face { get; init; } = EnRestFaces.Bottom;
+
+  /// <summary>
+  /// Whether points of interest may be put here. True only permits it: the surface must still be in reach, large enough, and not in a compartment behind a
+  /// door. False forbids it where all of that is fine. Counts for points of interest only; other things may stand here either way.
+  /// </summary>
+  public bool AllowPoi { get; init; } = true;
 }

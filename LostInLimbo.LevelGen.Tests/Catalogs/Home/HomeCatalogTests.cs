@@ -357,6 +357,7 @@ public sealed class HomeCatalogTests
   [Theory]
   [InlineData("home.bath.shower.screen", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
   [InlineData("home.bath.shower.curtain", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
+  [InlineData("home.bath.shower.cabin", "back", "back.left", "back.left.right", "back.right", "left", "left.right", "right")]
   [InlineData("home.bath.tub", "back", "back.left", "back.left.right", "back.right")]
   [InlineData("home.bath.toilet.highcistern", "back")]
   [InlineData("home.bath.sink.cabinet", "back")]
@@ -381,9 +382,25 @@ public sealed class HomeCatalogTests
   [Fact]
   public void VersionsForWalls_AreThoseOfShowersSinksTubAndToilet() =>
     // Act/Assert: No other asset has any, or the test above lacks it.
-    Assert.Equal(["home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.sink.cabinet", "home.bath.sink.iron", "home.bath.toilet.highcistern",
+    Assert.Equal(["home.bath.shower.cabin", "home.bath.shower.curtain", "home.bath.shower.screen", "home.bath.sink.cabinet", "home.bath.sink.iron", "home.bath.toilet.highcistern",
       "home.bath.tub"],
       HomeCatalog.Shared.Assets.Assets.Values.Select(asset => asset.VersionOf).OfType<string>().Distinct().Order(StringComparer.Ordinal));
+
+  [Fact]
+  public void CabinVersions_HaveOpaquePanes_AndOtherwiseTheSameSlots()
+  {
+    // Arrange: The cabin that stands free has clear glass only.
+    var assets = HomeCatalog.Shared.Assets.Assets;
+    var slots = assets["home.bath.shower.cabin"].MaterialSlots.Select(slot => slot.Slot).ToList();
+    Assert.DoesNotContain("panel", slots);
+
+    // Act/Assert: Each version has one slot more, whose material isn't transparent.
+    foreach (var version in assets.Values.Where(asset => asset.VersionOf == "home.bath.shower.cabin"))
+    {
+      Assert.Equal([.. slots, "panel"], version.MaterialSlots.Select(slot => slot.Slot));
+      Assert.DoesNotContain("opacity", HomeCatalog.Shared.Assets.Materials[version.MaterialSlots[^1].Material!].Params.Keys);
+    }
+  }
 
   [Theory]
   [InlineData("modern", "home.bath.toilet.enclosed")]
