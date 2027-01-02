@@ -73,11 +73,11 @@ internal sealed class OpeningPieces
   /// <summary>The asset's own model: on the outline, never scaled.</summary>
   private PieceData OwnModel(OpeningLayout layout, PieceAsset asset, ThmAsset model) =>
     new(asset.KeyId, layout.Look, layout.PositionAt(model.Place, null), PanelFrame.Rotation(layout.Normal, layout.IsTurnedAt(model.Place)), Vector3.One, default,
-      ColorSeedOf(layout, asset, layout.Look));
+      SetSeedOf(layout, asset, layout.Look));
 
   /// <summary>What decides the colors of a part of an opening: the same for all of them, as the opening's own asset says whether others share it.</summary>
-  private int ColorSeedOf(OpeningLayout layout, PieceAsset part, int look) =>
-    _context.ColorSeedOf(part, look, layout.Area?.Leaf, PieceContext.SourceOf(layout.Opening.Id, 0), layout.Model?.VariantScope);
+  private int SetSeedOf(OpeningLayout layout, PieceAsset part, int look) =>
+    _context.SetSeedOf(part, look, layout.Area?.Leaf, PieceContext.SourceOf(layout.Opening.Id, 0), layout.Model?.VariantScope);
 
   /// <summary>What stands in for a missing asset: a box in the clear area, as deep as the wall.</summary>
   private PieceData Missing(OpeningLayout layout) => Missing(layout, layout.DepthAt(EnOpeningPlace.Middle), layout.IsTurned, 2 * layout.Half);
@@ -98,7 +98,7 @@ internal sealed class OpeningPieces
     var look = layout.Area is { } area ? _context.Variants.OfComponent(asset, layout.Look, area.Leaf, layout.Opening.Id, index) : 0;
     var scale = isThrough ? Vector3.One with { Y = MathF.Max(2 * layout.Half, PieceContext.MinDepth) } : Vector3.One;
     return new PieceData(part.KeyId, look, layout.PositionOf(component), PanelFrame.Rotation(layout.Normal, isTurned), scale, default,
-      ColorSeedOf(layout, part, look));
+      SetSeedOf(layout, part, look));
   }
 
   /// <summary>
@@ -125,7 +125,7 @@ internal sealed class OpeningPieces
     var source = PieceContext.SourceOf(opening.Id, isBack ? DressingPart + 1 : DressingPart);
     var look = PieceVariants.Shared(asset, _context.LookOf(chosen, layout.Area?.Leaf, source));
     return new PieceData(drawn.KeyId, look, layout.PositionAt(n, isTurned, share), PanelFrame.Rotation(layout.Normal, isTurned), scale, default,
-      _context.ColorSeedOf(drawn, look, layout.Area?.Leaf, source, chosen.Asset!.VariantScope));
+      _context.SetSeedOf(drawn, look, layout.Area?.Leaf, source, chosen.Asset!.VariantScope));
   }
 
   /// <summary>The box of a dressing that has none.</summary>

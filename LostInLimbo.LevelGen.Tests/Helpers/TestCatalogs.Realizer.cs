@@ -107,6 +107,12 @@ internal static partial class TestCatalogs
     /// <summary>Further materials that name a color set, by key.</summary>
     public Dictionary<string, string> ColorSetMaterials { get; } = new();
 
+    /// <summary>Texture sets.</summary>
+    public Dictionary<string, ThmTextureSet> TextureSets { get; } = new();
+
+    /// <summary>Further materials that name a texture set, by key.</summary>
+    public Dictionary<string, string> TextureSetMaterials { get; } = new();
+
     /// <summary>Knobs of <see cref="Main"/>.</summary>
     public Dictionary<string, ThmKnob> Knobs { get; } = new();
 
@@ -146,12 +152,15 @@ internal static partial class TestCatalogs
       Id = "tests.realizer",
       BoundaryTypes = DebugThemeCatalog.Shared.Assets.BoundaryTypes,
       ColorSets = ColorSets,
+      TextureSets = TextureSets,
       Materials = new Dictionary<string, ThmMaterial>(DebugThemeCatalog.Shared.Assets.Materials.Concat(
         new[] { OtherWallpaper, OtherFacade, OtherFloor, OtherCeiling, OtherUnderside, OtherRoof, OtherMass, Tiles }
           .Select(key => new KeyValuePair<string, ThmMaterial>(key, new ThmMaterial { Tags = [Tag] })))
         .Concat(MoreMaterials.Select(pair => new KeyValuePair<string, ThmMaterial>(pair.Key, new ThmMaterial { Tags = pair.Value })))
         .Concat(ColorSetMaterials.Select(pair => new KeyValuePair<string, ThmMaterial>(pair.Key,
-          new ThmMaterial { Tags = [Tag], Params = new Dictionary<string, string> { [MaterialColorSets.ColorParameter] = pair.Value } })))),
+          new ThmMaterial { Tags = [Tag], Params = new Dictionary<string, string> { [MaterialColorSets.ColorParameter] = pair.Value } })))
+        .Concat(TextureSetMaterials.Select(pair => new KeyValuePair<string, ThmMaterial>(pair.Key,
+          new ThmMaterial { Tags = [Tag], Params = new Dictionary<string, string> { [MaterialTextureSets.TextureSetParameter] = pair.Value } })))),
       Assets = Assets,
     };
 

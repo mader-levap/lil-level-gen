@@ -331,7 +331,7 @@ internal static class MapBinaryWriter
     writer.Write(piece.Materials.M0);
     writer.Write(piece.Materials.M1);
     writer.Write(piece.Materials.M2);
-    writer.Write(piece.ColorSeed);
+    writer.Write(piece.SetSeed);
     WriteFlags(writer, piece.HiddenSides, "LilPiece.HiddenSides");
   }
 

@@ -17,8 +17,8 @@ using Catalog = LostInLimbo.LevelGen.Tests.Helpers.TestCatalogs.Realizer;
 
 namespace LostInLimbo.LevelGen.Tests.Generator.Map.Realizers.Pieces;
 
-/// <summary>Tests of <see cref="PieceContext.ColorSeedOf"/>: which pieces get a <see cref="LilPiece.ColorSeed"/>, and which share it.</summary>
-public sealed class PieceColorTests
+/// <summary>Tests of <see cref="PieceContext.SetSeedOf"/>: which pieces get a <see cref="LilPiece.SetSeed"/>, and which share it.</summary>
+public sealed class PieceSetSeedTests
 {
   /// <summary>Keys of entities: two kinds of mats with the same color set, a towel with another, and a box without any.</summary>
   private const string Mat = "test.mat", RoundMat = "test.mat.round", Towel = "test.towel", Box = "test.box";
@@ -86,7 +86,7 @@ public sealed class PieceColorTests
 
   /// <summary>Color seeds of the things of a kind in a room.</summary>
   private static int[] SeedsOf(ThemePlan plan, int room, string kind) => Enumerable.Range(0, Things)
-    .Select(thing => PieceOf(plan.Map, EnPieceSource.Entity, 1 + (room * Kinds.Length + Array.IndexOf(Kinds, kind)) * Things + thing).ColorSeed).ToArray();
+    .Select(thing => PieceOf(plan.Map, EnPieceSource.Entity, 1 + (room * Kinds.Length + Array.IndexOf(Kinds, kind)) * Things + thing).SetSeed).ToArray();
 
   [Fact]
   public void ThingsOfARoom_ShareTheirNumber_ThoseOfOtherRoomsNot()
@@ -162,7 +162,7 @@ public sealed class PieceColorTests
     plan.RealizeAndCompare();
 
     // Assert: The first color is used.
-    Assert.Equal(0, PieceOf(plan.Map, EnPieceSource.Entity, id).ColorSeed);
+    Assert.Equal(0, PieceOf(plan.Map, EnPieceSource.Entity, id).SetSeed);
   }
 
   [Theory]
@@ -184,7 +184,30 @@ public sealed class PieceColorTests
     plan.RealizeAndCompare();
 
     // Assert: A number only where a set is used.
-    Assert.Equal(hasNumber, PieceOf(plan.Map, EnPieceSource.Entity, id).ColorSeed != 0);
+    Assert.Equal(hasNumber, PieceOf(plan.Map, EnPieceSource.Entity, id).SetSeed != 0);
+  }
+
+  [Fact]
+  public void ThingWithOnlyATextureSet_HasANumber()
+  {
+    // Arrange: A box without a color set that gets a label, and a catalog without any color sets.
+    const string label = "test.label";
+    var catalog = new Catalog();
+    catalog.TextureSets[label] = new ThmTextureSet
+    {
+      Image = new ThmPixelSize(8, 8), Size = Vector2.One, Textures = [new ThmTexture { Rect = new ThmPixelRect(0, 0, 8, 8) }],
+    };
+    catalog.TextureSetMaterials[label] = label;
+    catalog.Assets[Box] = catalog.Assets[DebugKeys.LampCeiling] with { MaterialSlots = DebugMaterials.Fixed(label) };
+    var plan = new ThemePlan(catalog.Create());
+    plan.Area(new LilBox(new LilPoint(0, 0, 0), new LilPoint(1, 1, 2)));
+    var id = Put(plan, Box);
+
+    // Act: Realize.
+    plan.RealizeAndCompare();
+
+    // Assert: It can draw its label.
+    Assert.NotEqual(0, PieceOf(plan.Map, EnPieceSource.Entity, id).SetSeed);
   }
 
   [Theory]
@@ -204,7 +227,7 @@ public sealed class PieceColorTests
     plan.RealizeAndCompare();
 
     // Assert: The entity has a number for its drawer.
-    Assert.Equal(hasNumber, PieceOf(plan.Map, EnPieceSource.Entity, id).ColorSeed != 0);
+    Assert.Equal(hasNumber, PieceOf(plan.Map, EnPieceSource.Entity, id).SetSeed != 0);
   }
 
   [Theory]
@@ -228,7 +251,7 @@ public sealed class PieceColorTests
 
     // Assert: One number per door, and one for all of them if the door says so.
     var seeds = doors.Select(id => Assert.Single(
-      new[] { Catalog.WideDoor, Catalog.WideLining, Catalog.WideLeaf }.Select(key => PartOf(plan.Map, id, key).ColorSeed).Distinct())).ToArray();
+      new[] { Catalog.WideDoor, Catalog.WideLining, Catalog.WideLeaf }.Select(key => PartOf(plan.Map, id, key).SetSeed).Distinct())).ToArray();
     Assert.DoesNotContain(0, seeds);
     Assert.Equal(scope == EnVariantScope.Piece ? doors.Length : 1, seeds.Distinct().Count());
   }
@@ -252,11 +275,11 @@ public sealed class PieceColorTests
     plan.RealizeAndCompare();
 
     // Assert: One number for both, or one each; the window itself has none.
-    var seeds = PiecesOfOpening(plan.Map, window).Where(piece => plan.KeyOf(piece) == Catalog.RowCurtain).Select(piece => piece.ColorSeed).ToArray();
+    var seeds = PiecesOfOpening(plan.Map, window).Where(piece => plan.KeyOf(piece) == Catalog.RowCurtain).Select(piece => piece.SetSeed).ToArray();
     Assert.Equal(2, seeds.Length);
     Assert.DoesNotContain(0, seeds);
     Assert.Equal(expected, seeds.Distinct().Count());
-    Assert.Equal(0, ModelOf(plan.Map, window).ColorSeed);
+    Assert.Equal(0, ModelOf(plan.Map, window).SetSeed);
   }
 
   [Fact]
@@ -272,7 +295,7 @@ public sealed class PieceColorTests
     Realize(editor, catalog.Create());
 
     // Assert: Only the stairs have one.
-    Assert.NotEqual(0, PieceOf(editor.Map, EnPieceSource.Feature, id).ColorSeed);
-    Assert.All(editor.Map.Pieces.Where(piece => piece.Source.Kind != EnPieceSource.Feature), piece => Assert.Equal(0, piece.ColorSeed));
+    Assert.NotEqual(0, PieceOf(editor.Map, EnPieceSource.Feature, id).SetSeed);
+    Assert.All(editor.Map.Pieces.Where(piece => piece.Source.Kind != EnPieceSource.Feature), piece => Assert.Equal(0, piece.SetSeed));
   }
 }

@@ -329,19 +329,22 @@ internal sealed class PlacementPlanner
     return null;
   }
 
-  /// <summary>Stand a small item somewhere on a piece of furniture, turned like it, and all of it on one surface.</summary>
+  /// <summary>Stand a small item somewhere on a piece of furniture or in it, turned like it, and all of it on one surface, which is picked at random.</summary>
   /// <param name="support">The furniture.</param>
   /// <param name="item">The item; it has to be able to rest on its bottom.</param>
+  /// <param name="isInside">Whether it goes into a compartment, such as the inside of a cabinet, instead of on a surface that is open above.</param>
   /// <returns>Id of the entity; null when no surface is large and free enough.</returns>
-  public int? StandOn(LilEntity support, ThmCandidate<ThmAsset> item)
+  public int? StandOn(LilEntity support, ThmCandidate<ThmAsset> item, bool isInside = false)
   {
     var face = SupportFrame.RestingFace(_context.Map, support);
     if (face == EnRestFaces.None) return null;
     var (box, type, frame) = (item.Entry.Box!, TypeOf(support), SupportFrame.Frame(support, face));
     var cells = EntityFootprint.Cells(support, type);
-    for (var index = 0; index < type.Surfaces.Count; index++)
+    var surfaces = Enumerable.Range(0, type.Surfaces.Count).Where(index => type.Surfaces[index].Face == face && type.Surfaces[index].IsOpenAbove != isInside).ToList();
+    Random.Shuffle(surfaces);
+    foreach (var index in surfaces)
     {
-      if (type.Surfaces[index].Face != face || Editor.FindSurfaceHeadroom(support.Id, index) < box.Max.Z - box.Min.Z) continue;
+      if (Editor.FindSurfaceHeadroom(support.Id, index) < box.Max.Z - box.Min.Z) continue;
       var (min, max) = SupportFrame.SurfaceBounds(type.Surfaces[index]);
       var (low, free) = (min - box.Min, max - min - (box.Max - box.Min));
       if (free.X < 0 || free.Y < 0) continue;

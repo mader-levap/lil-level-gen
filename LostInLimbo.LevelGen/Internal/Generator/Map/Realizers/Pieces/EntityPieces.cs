@@ -83,8 +83,8 @@ internal sealed class EntityPieces
     var shift = DrawnFit.Of(map, root).Shift;
     var asset = _context.Assets.Of(map.EntityTypes[entity.Type].Key);
     var look = LookOf(entity, asset);
-    var colorSeed = _context.ColorSeedOf(asset, look, AreaOf(entity), PieceContext.SourceOf(entity.Id, 0));
-    _context.Add(new PieceData(asset.KeyId, look, entity.Position + shift, entity.Rotation, Vector3.One, MaterialsOf(entity, asset), colorSeed), entity.SpaceId,
+    var setSeed = _context.SetSeedOf(asset, look, AreaOf(entity), PieceContext.SourceOf(entity.Id, 0));
+    _context.Add(new PieceData(asset.KeyId, look, entity.Position + shift, entity.Rotation, Vector3.One, MaterialsOf(entity, asset), setSeed), entity.SpaceId,
       new LilPieceSource(EnPieceSource.Entity, null, null, entity.Id));
   }
 

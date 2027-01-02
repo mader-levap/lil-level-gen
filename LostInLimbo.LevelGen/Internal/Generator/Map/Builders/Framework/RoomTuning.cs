@@ -79,7 +79,7 @@ internal sealed record RoomTuning
   /// <summary>Chance that a bathroom with a radiator has a towel rail too; one without a radiator always wants a rail.</summary>
   public ChanceRange TowelRailBesideRadiatorChance { get; init; } = new(0.25f, 0.4f);
 
-  /// <summary>Chance of a mat around the toilet, and of one at the bath or shower, each drawn for itself.</summary>
+  /// <summary>Chance of a mat around the toilet, of one at the bath or shower, and of one around the bidet, each drawn for itself.</summary>
   public ChanceRange MatChance { get; init; } = new(0.35f, 0.7f);
 
   /// <summary>Chance, from 0 to 1, that the holder for toilet paper at a toilet holds a roll with paper on it.</summary>
@@ -96,6 +96,15 @@ internal sealed record RoomTuning
   /// there is none, so fewer toilets have one.
   /// </summary>
   public float PaperRollChance { get; init; } = 0.5f;
+
+  /// <summary>Chance, from 0 to 1, that a sink has soap: a bar or a bottle, as the theme likes them.</summary>
+  public float SoapChance { get; init; } = 0.85f;
+
+  /// <summary>Chance, from 0 to 1, that the sink of a bathroom has a cup.</summary>
+  public float CupChance { get; init; } = 0.6f;
+
+  /// <summary>Chance, from 0 to 1, that a cabinet below a sink has detergent in it.</summary>
+  public float DetergentChance { get; init; } = 0.5f;
 
   /// <summary>Chance, from 0 to 1, that a bathroom that could have a window has one.</summary>
   public float BathroomWindowChance { get; init; } = 0.15f;

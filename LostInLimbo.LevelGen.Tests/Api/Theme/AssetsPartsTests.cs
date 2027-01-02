@@ -17,6 +17,7 @@ public sealed class AssetsPartsTests
       "catalogVersion": 1, "id": "test", "description": "All of it.", "meta": { "textureRes": 512 },
       "boundaryTypes": { "wall.thin": { "kind": "Wall", "thickness": 0.1 } },
       "colorSets": { "towel": [{ "color": "#112233", "weight": 2 }] },
+      "textureSets": { "label": { "image": [64, 32], "size": [0.1, 0.1], "textures": [{ "rect": [0, 0, 32, 32] }] } },
       "materials": { "test.wood": { "params": { "color": "#445566" } } },
       "assets": { "test.chair": { "kind": "Entity", "description": "A chair." } }
     }
@@ -54,7 +55,8 @@ public sealed class AssetsPartsTests
       {
         "boundaryTypes": { "wall.thick": { "kind": "Wall", "thickness": 0.4 } },
         "colorSets": { "mat": [{ "color": "#778899" }] },
-        "materials": { "test.metal": { "params": { "color": "#AABBCC" } } },
+        "textureSets": { "poster": { "image": [8, 8], "size": [1, 1], "textures": [{ "rect": [0, 0, 8, 8] }] } },
+        "materials": { "test.metal": { "params": { "color": "#AABBCC", "textureSet": "label" } } },
         "assets": { "test.bench": { "kind": "Entity", "description": "A bench." } }
       }
       """;
@@ -63,7 +65,11 @@ public sealed class AssetsPartsTests
         "catalogVersion": 1, "id": "test", "description": "All of it.", "meta": { "textureRes": 512 },
         "boundaryTypes": { "wall.thin": { "kind": "Wall", "thickness": 0.1 }, "wall.thick": { "kind": "Wall", "thickness": 0.4 } },
         "colorSets": { "towel": [{ "color": "#112233", "weight": 2 }], "mat": [{ "color": "#778899" }] },
-        "materials": { "test.wood": { "params": { "color": "#445566" } }, "test.metal": { "params": { "color": "#AABBCC" } } },
+        "textureSets": {
+          "label": { "image": [64, 32], "size": [0.1, 0.1], "textures": [{ "rect": [0, 0, 32, 32] }] },
+          "poster": { "image": [8, 8], "size": [1, 1], "textures": [{ "rect": [0, 0, 8, 8] }] }
+        },
+        "materials": { "test.wood": { "params": { "color": "#445566" } }, "test.metal": { "params": { "color": "#AABBCC", "textureSet": "label" } } },
         "assets": { "test.chair": { "kind": "Entity", "description": "A chair." }, "test.bench": { "kind": "Entity", "description": "A bench." } }
       }
       """;
@@ -107,6 +113,7 @@ public sealed class AssetsPartsTests
   [Theory]
   [InlineData("""{ "boundaryTypes": { "wall.thin": { "kind": "Wall" } } }""", "boundaryTypes/wall.thin")]
   [InlineData("""{ "colorSets": { "towel": [{ "color": "#000000" }] } }""", "colorSets/towel")]
+  [InlineData("""{ "textureSets": { "label": {} } }""", "textureSets/label")]
   [InlineData("""{ "materials": { "test.wood": {} } }""", "materials/test.wood")]
   [InlineData("""{ "assets": { "test.chair": { "kind": "Entity" } } }""", "assets/test.chair")]
   [InlineData("""{ "assets": { "test.CHAIR": { "kind": "Entity" } } }""", "assets/test.CHAIR")]
@@ -129,7 +136,7 @@ public sealed class AssetsPartsTests
     var exception = Assert.Throws<ArgumentException>(() => Join(MainText, MainText));
 
     // Assert: The message names everything but the version, which every file may have.
-    string[] expected = ["id is", "description is", "meta is", "boundaryTypes/wall.thin", "colorSets/towel", "materials/test.wood", "assets/test.chair"];
+    string[] expected = ["id is", "description is", "meta is", "boundaryTypes/wall.thin", "colorSets/towel", "textureSets/label", "materials/test.wood", "assets/test.chair"];
     Assert.All(expected, what => Assert.Contains(what, exception.Message));
     Assert.DoesNotContain("catalogVersion", exception.Message);
   }

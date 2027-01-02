@@ -36,10 +36,17 @@ internal static partial class TestCatalogs
     ColorSets = Map<string, IReadOnlyList<ThmColor>>(reversed,
       ("cloth", List(new ThmColor { Color = "#a0B0c0", Weight = 2.5f }, new ThmColor { Color = "#FFFFFF", Weight = 0.5f })),
       ("Towel", List(new ThmColor()))),
+    TextureSets = Map(reversed,
+      ("label", new ThmTextureSet
+      {
+        Image = new ThmPixelSize(512, 256), Size = new Vector2(0.06f, 0.08f),
+        Textures = List(new ThmTexture { Rect = new ThmPixelRect(8, 16, 120, 160), Weight = 2.5f, Description = "A lemon." }, new ThmTexture()),
+      }),
+      ("Poster", new ThmTextureSet())),
     Materials = Map(reversed,
       ("paint.b", new ThmMaterial { Description = "Flat paint.", Tags = List("t.paint", "c.cheap"), Params = Map(reversed, ("texture", "paint_b"), ("color", "#102030")) }),
       ("paint.a", new ThmMaterial()),
-      ("terry", new ThmMaterial { Params = Map(reversed, ("repeat", "0.5"), ("color", "cloth")) })),
+      ("terry", new ThmMaterial { Params = Map(reversed, ("repeat", "0.5"), ("color", "cloth"), ("textureSet", "label")) })),
     Assets = Map(reversed, ("test.full", FullAsset(reversed)), ("test.empty", new ThmAsset())),
   };
 

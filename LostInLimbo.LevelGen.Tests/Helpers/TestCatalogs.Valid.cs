@@ -42,6 +42,16 @@ internal static partial class TestCatalogs
       ["towels"] = [new ThmColor { Color = "#A0b0C0", Weight = 2f }, new ThmColor { Color = "#405060" }],
     };
 
+    /// <summary>Texture sets.</summary>
+    public Dictionary<string, ThmTextureSet> TextureSets { get; } = new()
+    {
+      ["label"] = new()
+      {
+        Image = new ThmPixelSize(64, 32), Size = new Vector2(0.1f, 0.1f),
+        Textures = [new ThmTexture { Rect = new ThmPixelRect(0, 0, 32, 32), Weight = 2f }, new ThmTexture { Rect = new ThmPixelRect(32, 0, 32, 32) }],
+      },
+    };
+
     /// <summary>Materials.</summary>
     public Dictionary<string, ThmMaterial> Materials { get; } = new()
     {
@@ -50,6 +60,7 @@ internal static partial class TestCatalogs
       ["paint.neon"] = new() { Tags = ["t.paint", "c.modern"] },
       ["wood"] = new() { Tags = ["t.wood"] },
       ["terry"] = new() { Tags = ["t.cloth"], Params = new Dictionary<string, string> { ["color"] = "towels" } },
+      ["paper"] = new() { Tags = ["t.paper"], Params = new Dictionary<string, string> { ["textureSet"] = "label" } },
     };
 
     /// <summary>Assets.</summary>
@@ -84,7 +95,8 @@ internal static partial class TestCatalogs
     /// <summary>The shared tables.</summary>
     public ThmAssets Tables => new()
     {
-      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, ColorSets = ColorSets, Materials = Materials, Assets = Assets,
+      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, ColorSets = ColorSets, TextureSets = TextureSets, Materials = Materials,
+      Assets = Assets,
     };
 
     /// <summary>Change one asset.</summary>

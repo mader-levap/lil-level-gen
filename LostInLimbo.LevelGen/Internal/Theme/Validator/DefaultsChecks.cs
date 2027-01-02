@@ -58,7 +58,7 @@ internal static class DefaultsChecks
     foreach (var (role, key) in defaults.Finishes)
     {
       checks.Find(path, checks.Assets.Materials, key, $"{role} material");
-      ColorSetChecks.CheckSurface(checks, path, key, $"{role} material");
+      SurfaceMaterialChecks.CheckMaterial(checks, path, key, $"{role} material");
     }
     foreach (var (role, key) in defaults.BoundaryTypes)
     {

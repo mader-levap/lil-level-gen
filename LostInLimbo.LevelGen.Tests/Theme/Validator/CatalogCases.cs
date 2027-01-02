@@ -88,6 +88,33 @@ internal static class CatalogCases
     new("panel with a color set", CatalogColorSetInvalid, "assets/panel",
       parts => parts.Asset("panel", asset => asset with { MaterialSlots = [.. asset.MaterialSlots, new ThmMaterialSlot { Slot = "trim", Material = "terry" }] })),
 
+    new("material with an unknown texture set", CatalogReferenceMissing, "materials/wood", parts => TextureSet(parts, "wood", "gone")),
+    new("material with an empty texture set", CatalogReferenceMissing, "materials/wood", parts => TextureSet(parts, "wood", "")),
+    new("texture set key with a space", CatalogKeyInvalid, "textureSets/my set", parts =>
+    {
+      parts.TextureSets["my set"] = parts.TextureSets["label"];
+      parts.Materials["card"] = new ThmMaterial();
+      TextureSet(parts, "card", "my set");
+    }),
+    new("texture set without pictures", CatalogTextureSetInvalid, "textureSets/label", parts => Label(parts, set => set with { Textures = [] })),
+    new("texture set whose image has no width", CatalogTextureSetInvalid, "textureSets/label", parts => Label(parts, set => set with { Image = new ThmPixelSize(0, 32) })),
+    new("texture set whose image has no height", CatalogTextureSetInvalid, "textureSets/label", parts => Label(parts, set => set with { Image = new ThmPixelSize(64, -32) })),
+    new("texture set with pictures of width 0", CatalogTextureSetInvalid, "textureSets/label", parts => Label(parts, set => set with { Size = new Vector2(0f, 0.1f) })),
+    new("texture set with pictures of endless height", CatalogTextureSetInvalid, "textureSets/label",
+      parts => Label(parts, set => set with { Size = new Vector2(0.1f, float.PositiveInfinity) })),
+    new("picture that starts left of the image", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(-1, 0, 32, 32))),
+    new("picture that starts above the image", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, -1, 32, 32))),
+    new("picture that reaches out at the right", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(33, 0, 32, 32))),
+    new("picture that reaches out at the bottom", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, 1, 32, 32))),
+    new("picture of a size no number can hold", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(1, 0, int.MaxValue, 32))),
+    new("picture without a width", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, 0, 0, 32))),
+    new("picture without a height", CatalogTextureSetInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, 0, 32, 0))),
+    new("picture weight 0", CatalogWeightInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, 0, 32, 32), 0f)),
+    new("picture weight that is no number", CatalogWeightInvalid, "textureSets/label", parts => Picture(parts, new ThmPixelRect(0, 0, 32, 32), float.NaN)),
+    new("texture set that nothing uses", CatalogTextureSetUnused, "textureSets/new", parts => parts.TextureSets["new"] = parts.TextureSets["label"], Warning),
+    new("panel with a texture set", CatalogTextureSetInvalid, "assets/panel",
+      parts => parts.Asset("panel", asset => asset with { MaterialSlots = [.. asset.MaterialSlots, new ThmMaterialSlot { Slot = "trim", Material = "paper" }] })),
+
     new("undefined boundary kind", CatalogEnumUndefined, "boundaryTypes/new",
       parts => parts.BoundaryTypes["new"] = parts.BoundaryTypes["wall.inner"] with { Kind = (EnBoundaryKind)99 }),
     new("undefined boundary flag", CatalogEnumUndefined, "boundaryTypes/new",
@@ -552,6 +579,8 @@ internal static class CatalogCases
       parts => parts.Old(value => value with { Defaults = new ThmDefaults { Filler = "gone" } })),
     new("finish with a color set", CatalogColorSetInvalid, "home/defaults",
       parts => parts.HomeDefaults = parts.HomeDefaults with { Finishes = Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Roof, "terry") }),
+    new("finish with a texture set", CatalogTextureSetInvalid, "home/defaults",
+      parts => parts.HomeDefaults = parts.HomeDefaults with { Finishes = Valid.With(parts.HomeDefaults.Finishes, EnSurfaceRole.Roof, "paper") }),
     new("panel as a filler", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Filler = "panel" }),
     new("filler as a seam", CatalogAssetKindWrong, "home/defaults", parts => parts.HomeDefaults = parts.HomeDefaults with { Seams = parts.HomeDefaults.Seams! with { Wall = "filler" } }),
     new("seamless kind without a namespace", CatalogTagInvalid, "home/defaults",
@@ -680,6 +709,17 @@ internal static class CatalogCases
   /// <summary>Put a second color into the color set that is used.</summary>
   private static void Colors(Valid parts, string color, float weight = 1f) =>
     parts.ColorSets["towels"] = [parts.ColorSets["towels"][0], new ThmColor { Color = color, Weight = weight }];
+
+  /// <summary>Set the parameter <c>textureSet</c> of a material.</summary>
+  private static void TextureSet(Valid parts, string material, string set) =>
+    parts.Materials[material] = parts.Materials[material] with { Params = new Dictionary<string, string> { ["textureSet"] = set } };
+
+  /// <summary>Change the texture set that is used.</summary>
+  private static void Label(Valid parts, Func<ThmTextureSet, ThmTextureSet> change) => parts.TextureSets["label"] = change(parts.TextureSets["label"]);
+
+  /// <summary>Put a second picture into the texture set that is used.</summary>
+  private static void Picture(Valid parts, ThmPixelRect rect, float weight = 1f) =>
+    Label(parts, set => set with { Textures = [set.Textures[0], new ThmTexture { Rect = rect, Weight = weight }] });
 
   /// <summary>Change the first moving part of the shelf, its drawer.</summary>
   private static void MovingPart(Valid parts, Func<ThmMovingPart, ThmMovingPart> change) =>

@@ -444,6 +444,17 @@ public sealed class MapCatalogChecksTests
     }, (EnIssueSeverity.Error, EnIssueCode.MapFinishColorSet,
       $"Finish {FinishCount()} \"terry\" has the color set \"towels\", but walls and floors need one color."));
 
+    [Fact]
+    public void FinishWithATextureSet_IsAnError() => AssertIssues(plan => plan.Editor.AddFinish("paper"), catalog =>
+    {
+      catalog.TextureSets["label"] = new ThmTextureSet
+      {
+        Image = new ThmPixelSize(8, 8), Size = System.Numerics.Vector2.One, Textures = [new ThmTexture { Rect = new ThmPixelRect(0, 0, 8, 8) }],
+      };
+      catalog.TextureSetMaterials["paper"] = "label";
+    }, (EnIssueSeverity.Error, EnIssueCode.MapFinishTextureSet,
+      $"Finish {FinishCount()} \"paper\" has the texture set \"label\", but walls and floors can't show single pictures."));
+
     /// <summary>Number of finishes the house has, so the index of the next one.</summary>
     private static int FinishCount() => House(Catalog.Shared).Map.Finishes.Count;
   }

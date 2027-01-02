@@ -67,7 +67,11 @@ public static class LevelGenSerializer
     UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     // Without this the last of two equal keys silently wins, so an entry pasted twice would lose one copy.
     AllowDuplicateProperties = false,
-    Converters = { new JsonStringEnumConverter(allowIntegerValues: false), new Vector2JsonConverter(), new Vector3JsonConverter() },
+    Converters =
+    {
+      new JsonStringEnumConverter(allowIntegerValues: false), new Vector2JsonConverter(), new Vector3JsonConverter(), new PixelSizeJsonConverter(),
+      new PixelRectJsonConverter(),
+    },
   };
 
   /// <summary>Creates the options for theme catalogs (see <see cref="CatalogOptions"/>).</summary>

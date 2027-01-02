@@ -250,9 +250,10 @@ internal sealed class PoiPlacer
     {
       if (entity.Kind != EnEntityKind.Prop || map.EntityTypes[entity.Type].Surfaces is not { Count: > 0 } surfaces) continue;
       if (!_planner.UseCells(entity).Any(reach.ContainsKey)) continue;
+      var hasDoors = _planner.AssetOf(entity) is { MovingParts.Count: > 0 }; // behind them nobody would see it
       var face = SupportFrame.RestingFace(map, entity);
       for (var index = 0; index < surfaces.Count; index++)
-        if (surfaces[index].Face == face && IsLowEnough(entity, surfaces[index])) tops.Add((entity, index));
+        if (surfaces[index].Face == face && (surfaces[index].IsOpenAbove || !hasDoors) && IsLowEnough(entity, surfaces[index])) tops.Add((entity, index));
     }
     _planner.Context.Random.Shuffle(tops);
     foreach (var (support, index) in tops)

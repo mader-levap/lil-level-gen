@@ -13,9 +13,13 @@ internal static class HandWrittenCatalog
       "colorSets": {
         "towel": [ { "color": "#D9CDB4", "weight": 3 }, { "color": "#4F6480" } ]
       },
+      "textureSets": {
+        "label": { "image": [1024, 512], "size": [0.06, 0.08], "textures": [ { "rect": [8, 16, 240, 320], "weight": 2, "description": "A lemon" }, { "rect": [264, 16, 240, 320] } ] }
+      },
       "materials": {
         "wallpaper.floral.green": { "tags": ["t.wallpaper", "c.floral", "c.cheap"], "params": { "texture": "wp_floral_green", "tiling": "1" } },
-        "terry": { "params": { "color": "towel" } }
+        "terry": { "params": { "color": "towel" } },
+        "paper": { "params": { "color": "#FFFFFF", "textureSet": "label" } }
       },
       "assets": {
         "home.tv.crt": {

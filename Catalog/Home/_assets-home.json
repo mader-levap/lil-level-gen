@@ -325,6 +325,36 @@
       "tags": ["o.home"],
       "params": { "color": "#F0F0EC", "wear": "cloth" }
     },
+    "home.mat.soap": {
+      "description": "Soap of a bar, satin and slightly waxy, with very faint, soft streaks along the bar and a few tiny dents. One plain color, pale, which every bar draws for itself; the image itself is light grey and is tinted. It is 0.25 m wide.",
+      "tags": ["o.home"],
+      "params": { "color": "soap", "material": "soap/bar", "repeat": "0.25", "roughness": "0.42", "wear": "soap" }
+    },
+    "home.mat.soap.bottle": {
+      "description": "Smooth, opaque plastic of a bottle of liquid soap, in the color of its soap, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "soap", "material": "plastic/laminate", "wear": "plastic_colored" }
+    },
+    "home.mat.cup": {
+      "description": "Smooth plastic of a cup in one plain color, which every cup draws for itself, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "cup", "material": "plastic/laminate", "wear": "plastic_colored" }
+    },
+    "home.mat.detergent": {
+      "description": "Smooth, opaque plastic of a bottle of detergent in one plain, strong color, which every bottle draws for itself, satin.",
+      "tags": ["o.home"],
+      "params": { "color": "detergent", "material": "plastic/laminate", "wear": "plastic_colored" }
+    },
+    "home.mat.label.detergent": {
+      "description": "Label on a bottle of detergent: coated paper or film, satin, printed with a made-up brand name and a simple picture. Every bottle shows one of several, whatever the color of its plastic. All labels for the household are in one image.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "label/household", "roughness": "0.34", "textureSet": "label.detergent", "wear": "paper" }
+    },
+    "home.mat.label.soap": {
+      "description": "Label on a bottle of liquid soap: coated paper or film, satin, printed with a made-up brand name and a simple picture of what it smells of. Every bottle shows one of several, whatever the color of its soap. In the same image as the labels of detergent.",
+      "tags": ["o.home"],
+      "params": { "color": "#FFFFFF", "material": "label/household", "roughness": "0.34", "textureSet": "label.soap", "wear": "paper" }
+    },
     "home.mat.terry": {
       "description": "Fluffy terry cloth of a bath mat, matte, with short, dense loops about 4 mm wide that lie in no rows. One plain color, pale or muted, which the mats of a room share; the image itself is light grey and is tinted. It is 0.5 m wide.",
       "tags": ["o.home"],
@@ -1178,6 +1208,7 @@
       "description": "Old toilet for a place without a wall behind it: a ceramic bowl on a waisted foot with a wider plinth, and high up behind it a cast iron cistern with a flat lid and two raised bands around it. The cistern stands on two slender iron posts with round feet on the floor behind the bowl, joined by two bars. A painted iron pipe runs straight down from it and bends into the back of the bowl. A metal lever on its lid reaches forward over the edge, a little toward +X, and from it hangs a chain with a ceramic handle to pull. Seat of varnished wood on metal hinges. Under the lid is a seat ring, and in the bowl water that stands over the dark outlet. The lid is an asset of its own. The same with a wall behind it is an asset of its own.",
       "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
@@ -1200,6 +1231,7 @@
       "description": "The old toilet for a place with a wall behind it: the same as the one without, but the cistern stands on two iron brackets on the wall instead of posts, and two clips hold the pipe to the wall.",
       "topDown": "rect -0.183 -0.25 0.183 0.35 r0.05/0.18; rect -0.175 -0.35 0.175 -0.15 r0.02",
       "tags": ["o.home", "t.toilet", "t.sanitary", "t.cistern", "c.old"],
+      "meta": { "triangles": 4600 },
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 1.9] },
       "materialSlots": [
         { "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" },
@@ -1242,6 +1274,7 @@
       "description": "Bathroom sink on a pedestal, both of white ceramic. The sink is rounded in front and bulges below; its basin is oval, with a flat rim about 9 cm wide on both sides to put things on, and a wide one behind it. There stands one chromed tap with a curved spout and two knobs, one at each side of it: hot, with a red mark, on the left, seen from the front, and cold, with a blue one, on the right. In the back of the basin is a small overflow with a chromed ring, and at its lowest place a round steel cover over the drain. The pedestal is waisted, wider at the foot, and closed also at the back. It hides the pipes.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.02/0.12; ellipse -0.2 -0.1 0.2 0.185; rect -0.075 -0.19 0.075 -0.14 r0.02; rect -0.01 -0.165 0.01 -0.02",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1262,6 +1295,7 @@
       "description": "Modern bathroom sink: a flat top of white ceramic, 3 cm high, with a rectangular basin whose corners are rounded, and with about 9 cm of room on both sides of it. It lies on a low cabinet of smooth white boards with two plain doors, and reaches over them by 2 cm. Below the doors the cabinet stands back a little. Behind the basin stands one chromed tap with a straight spout and a lever on top. In the back of the basin is a small overflow with a chromed ring, and in its bottom a round steel cover over the drain. The doors open to both sides and are assets of their own. Inside there is one space without a shelf, with the underside of the basin and a white plastic drain with a bottle trap, which goes into the floor of the cabinet. The back is a board like the others, so it can stand anywhere.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.01; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.022 -0.187 0.022 -0.143 r0.02; rect -0.012 -0.165 0.012 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1278,7 +1312,10 @@
         { "asset": "home.bath.sink.cabinet.door.right", "position": [0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": -85 }
       ],
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] }],
+      "surfaces": [
+        { "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] },
+        { "min": [-0.275, -0.195, 0.096], "max": [-0.045, 0.175, 0.7] }, { "min": [0.045, -0.195, 0.096], "max": [0.275, 0.175, 0.7] }
+      ],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
@@ -1289,6 +1326,7 @@
       "description": "The modern sink on a cabinet for a place with a wall behind it: the same as the one without, but the cabinet has no back, only a narrow board at the top, by which it is fixed to the wall. So the wall is seen inside it, and the drain goes from its bottle trap straight back into the wall, with a flat white collar around the pipe there. Nothing goes into the floor of the cabinet.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.01; rect -0.2 -0.11 0.2 0.17 r0.06; rect -0.022 -0.187 0.022 -0.143 r0.02; rect -0.012 -0.165 0.012 -0.03",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.bathroom", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.97] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1305,7 +1343,10 @@
         { "asset": "home.bath.sink.cabinet.door.right", "position": [0.2965, 0.2035, 0.084], "axis": "Z", "openAngle": -85 }
       ],
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] }],
+      "surfaces": [
+        { "min": [-0.29, -0.2, 0.85], "max": [-0.205, 0.1, 0.85] }, { "min": [0.205, -0.2, 0.85], "max": [0.29, 0.1, 0.85] },
+        { "min": [-0.275, -0.195, 0.096], "max": [-0.045, 0.175, 0.7] }, { "min": [0.045, -0.195, 0.096], "max": [0.275, 0.175, 0.7] }
+      ],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
@@ -1336,6 +1377,7 @@
       "description": "Old bathroom sink: a heavy rectangular sink of white ceramic with rounded corners, a high front edge and, at the back, an edge that is raised by 10 cm and bends around both corners. It lies on a frame of cast iron, painted dark green, with four slender turned legs on round feet, bars below the sink, and lower down a bar on each side and one at the back. So it stands freely. The basin is oval, with a flat rim about 7 cm wide on both sides. Behind it stand two separate chromed taps, each with a short spout and a cross handle on top with a disc of enamel in its middle: the hot one with a red disc on the left, seen from the front, the cold one with a blue disc on the right. A small overflow is in the back of the basin, and a round steel cover lies over its drain. Below it everything can be seen: an iron drain pipe goes down, through a trap bent like an S, and into the floor.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
       "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "meta": { "triangles": 4600, "textureSize": 1024 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1348,7 +1390,10 @@
       ],
       "model": "props/home/sink_iron",
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.14, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.14, 0.85] }],
+      "surfaces": [
+        { "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.1, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.1, 0.85] },
+        { "min": [-0.285, 0.104, 0.85], "max": [-0.213, 0.176, 0.85] }, { "min": [0.213, 0.104, 0.85], "max": [0.285, 0.176, 0.85] }
+      ],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
@@ -1359,6 +1404,7 @@
       "description": "The old sink on an iron frame for a place with a wall behind it: the same as the one without, but the drain pipe, painted like the frame, bends down and up again below the sink and then goes straight back into the wall, with a flat round collar there. Nothing goes into the floor but the four legs.",
       "topDown": "rect -0.3 -0.225 0.3 0.225 r0.03/0.05; rect -0.28 -0.205 0.28 0.205 r0.02/0.03; ellipse -0.222 -0.098 0.222 0.178; ellipse -0.145 -0.175 -0.085 -0.115; ellipse 0.085 -0.175 0.145 -0.115",
       "tags": ["o.home", "t.sink", "t.sink.iron", "t.sanitary", "f.bathroom", "c.old", "c.soviet"],
+      "meta": { "triangles": 4600, "textureSize": 1024 },
       "box": { "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.95] },
       "mapCollisions": [{ "min": [-0.3, -0.225, 0], "max": [0.3, 0.225, 0.85] }, { "min": [-0.3, -0.225, 0.85], "max": [0.3, -0.05, 0.95] }, { "min": [-0.3, 0.225, 1], "max": [0.3, 0.625, 1.8], "clear": true }],
       "materialSlots": [
@@ -1371,7 +1417,10 @@
       ],
       "model": "props/home/sink_iron_back",
       "occupancy": "Body",
-      "surfaces": [{ "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.14, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.14, 0.85] }],
+      "surfaces": [
+        { "min": [-0.285, -0.12, 0.85], "max": [-0.23, 0.1, 0.85] }, { "min": [0.23, -0.12, 0.85], "max": [0.285, 0.1, 0.85] },
+        { "min": [-0.285, 0.104, 0.85], "max": [-0.213, 0.176, 0.85] }, { "min": [0.213, 0.104, 0.85], "max": [0.285, 0.176, 0.85] }
+      ],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.3, 0.925, 0.15], "max": [0.3, 1.625, 0.85] }, "occupancy": "Body" }]
     },
@@ -1380,6 +1429,7 @@
       "description": "Very small hand basin for a WC, of white ceramic, on a thin pedestal that is waisted and closed on all sides. Rounded in front, with an oval basin and a narrow rim. Behind the basin stands one chromed tap for cold water, with a short spout and a round handle on top with a disc of blue enamel. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain.",
       "topDown": "rect -0.18 -0.15 0.18 0.15 r0.02/0.12; ellipse -0.135 -0.055 0.135 0.125; ellipse -0.02 -0.122 0.02 -0.082; rect -0.008 -0.102 0.008 -0.015",
       "tags": ["o.home", "t.sink", "t.sanitary", "f.toilet"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.9] },
       "mapCollisions": [{ "min": [-0.18, -0.15, 0], "max": [0.18, 0.15, 0.8] }, { "min": [-0.18, 0.15, 1], "max": [0.18, 0.55, 1.8], "clear": true }],
       "materialSlots": [
@@ -1391,6 +1441,7 @@
       ],
       "model": "props/home/handbasin",
       "occupancy": "Body",
+      "surfaces": [{ "min": [-0.166, -0.14, 0.8], "max": [-0.042, -0.06, 0.8] }, { "min": [0.042, -0.14, 0.8], "max": [0.166, -0.06, 0.8] }],
       "mount": "Floor",
       "clearance": [{ "box": { "min": [-0.18, 1, 0.15], "max": [0.18, 1.7, 0.85] }, "occupancy": "Body" }]
     },
@@ -1399,6 +1450,7 @@
       "description": "Bidet of white ceramic in one piece, made to match the toilet with the low cistern: the same rim, as high and as wide, on the same waisted foot on the floor, but without a seat, a lid or water. Its basin is oval and shallow. On the wide flat part behind it stands one chromed tap with a curved spout and two knobs: hot, with a red mark, on the left, seen from the front, cold, with a blue one, on the right. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain. It is finished on all sides, so it can stand anywhere.",
       "topDown": "rect -0.177 -0.295 0.177 0.295 r0.05/0.177; ellipse -0.128 -0.085 0.128 0.245; rect -0.075 -0.21 0.075 -0.16 r0.02; rect -0.01 -0.185 0.01 -0.05",
       "tags": ["o.home", "t.bidet", "t.sanitary", "f.bathroom"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.18, -0.3, 0], "max": [0.18, 0.3, 0.5] },
       "mapCollisions": [{ "min": [-0.18, -0.3, 0], "max": [0.18, 0.3, 0.5] }, { "min": [-0.25, -0.1, 1], "max": [0.25, 0.3, 1.5], "clear": true }],
       "materialSlots": [
@@ -1418,6 +1470,7 @@
       "description": "Modern bidet, made to match the modern toilet: the same smooth bowl with free space below it, hung on a box as wide and as deep as that of the toilet, but only 60 cm high, so that the fronts of both are in line. The box is covered on all sides and on top with the tiles or whatever else is on the wall behind it; where no wall is behind it, that is blue glass mosaic, of which no tile is cut. The bowl has no seat, lid or water, and its basin is oval and shallow. On the flat part behind it stands one chromed tap with a straight spout and a lever on top. A small overflow with a chromed ring is in the back of the basin, and a round steel cover lies over its drain. The box stands on the floor and is closed on all sides, so it can stand anywhere.",
       "topDown": "rect -0.2 -0.35 0.2 -0.2; rect -0.177 -0.2 0.177 0.346 r0.03/0.177; ellipse -0.128 -0.034 0.128 0.296; rect -0.022 -0.157 0.022 -0.113 r0.02; rect -0.012 -0.135 0.012 0",
       "tags": ["o.home", "t.bidet", "t.bidet.hung", "t.sanitary", "f.bathroom", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.6] },
       "mapCollisions": [{ "min": [-0.2, -0.35, 0], "max": [0.2, 0.35, 0.6] }, { "min": [-0.25, -0.15, 1], "max": [0.25, 0.35, 1.6], "clear": true }],
       "materialSlots": [
@@ -1528,6 +1581,7 @@
       "description": "Low, square shower tray with a drain in the middle, under a round steel cover with slits. What goes around it is an asset of its own.",
       "topDown": "rect -0.4 -0.4 0.4 0.4 r0.04; rect -0.33 -0.33 0.33 0.33 r0.06; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.shower.tray", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 0.12] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.ceramic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }],
       "model": "props/home/shower_tray",
@@ -1540,6 +1594,7 @@
       "kind": "Entity",
       "description": "Glass around a shower tray on all four sides, for a place without walls: in front rails, a fixed pane at +X and the place of a sliding door at -X, which is an asset of its own; fixed panes at the other sides, and thin square metal profiles around them. Open at the top. The shower head with its rail, hose and tap hangs on a slender metal ladder in front of the pane at the back. The same with walls at some sides are assets of their own, one for each combination.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen",
@@ -1554,6 +1609,7 @@
       "needsWalls": "YMinus",
       "description": "The glass shower screen for a tray with a wall behind it: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back",
@@ -1568,6 +1624,7 @@
       "needsWalls": "XMinus",
       "description": "The glass shower screen for a tray with a wall at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left",
@@ -1582,6 +1639,7 @@
       "needsWalls": "XPlus",
       "description": "The glass shower screen for a tray with a wall at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_right",
@@ -1596,6 +1654,7 @@
       "needsWalls": "YMinus, XMinus",
       "description": "The glass shower screen for a tray with walls behind it and at its -X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left",
@@ -1610,6 +1669,7 @@
       "needsWalls": "YMinus, XPlus",
       "description": "The glass shower screen for a tray with walls behind it and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_right",
@@ -1624,6 +1684,7 @@
       "needsWalls": "XMinus, XPlus",
       "description": "The glass shower screen for a tray with walls at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the metal ladder in front of the pane at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_left_right",
@@ -1638,6 +1699,7 @@
       "needsWalls": "YMinus, XMinus, XPlus",
       "description": "The glass shower screen for a tray with walls behind it, at its -X side and at its +X side: there it is open, with only a thin metal profile along the wall. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_screen_back_left_right",
@@ -1674,6 +1736,7 @@
       "kind": "Entity",
       "description": "Shower curtain that hangs in folds from a bent chrome rail around a shower tray, half open in front. It fits anywhere: the rail goes all around and stands on slim posts. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain",
@@ -1687,6 +1750,7 @@
       "needsWalls": "YMinus",
       "description": "The shower curtain for a tray with a wall behind it: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back",
@@ -1700,6 +1764,7 @@
       "needsWalls": "XMinus",
       "description": "The shower curtain for a tray with a wall at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_left",
@@ -1713,6 +1778,7 @@
       "needsWalls": "XPlus",
       "description": "The shower curtain for a tray with a wall at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_right",
@@ -1726,6 +1792,7 @@
       "needsWalls": "YMinus, XMinus",
       "description": "The shower curtain for a tray with walls behind it and at its -X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_left",
@@ -1739,6 +1806,7 @@
       "needsWalls": "YMinus, XPlus",
       "description": "The shower curtain for a tray with walls behind it and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_right",
@@ -1752,6 +1820,7 @@
       "needsWalls": "XMinus, XPlus",
       "description": "The shower curtain for a tray with walls at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on a metal ladder at the back.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_left_right",
@@ -1765,6 +1834,7 @@
       "needsWalls": "YMinus, XMinus, XPlus",
       "description": "The shower curtain for a tray with walls behind it, at its -X side and at its +X side: the rail ends there, and the other sides have a curtain, the front half open. The shower head with its rail, hose and tap hangs on the wall behind.",
       "tags": ["o.home", "t.shower.enclosure", "t.sanitary"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.4, -0.4, 0], "max": [0.4, 0.4, 1.9] },
       "materialSlots": [{ "slot": "rail", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "curtain", "from": "Fixed", "material": "home.mat.curtain.shower" }],
       "model": "props/home/shower_curtain_back_left_right",
@@ -1777,6 +1847,7 @@
       "description": "Shower cabin in one piece, closed all around, so it fits anywhere: a white plastic tray with a round steel cover over its drain, glass on all sides in chromed profiles, in front only the fixed pane at +X. The sliding door at -X is an asset of its own. Open at the top. Inside, a white column at the back, as high as the glass, carries the tap, a hand shower and, on a short pipe that bends down, a flat round shower head.",
       "topDown": "rect -0.45 -0.45 0.45 0.45; rect -0.4 -0.4 0.4 0.37; rect -0.25 0.37 0.25 0.45; ellipse -0.09 -0.36 0.09 -0.18; ellipse -0.05 -0.05 0.05 0.05",
       "tags": ["o.home", "t.shower", "t.sanitary", "c.modern"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.45, -0.45, 0], "max": [0.45, 0.45, 2.0] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "shared.mat.plastic.white" }, { "slot": "drain", "from": "Fixed", "material": "shared.mat.drain" }, { "slot": "frame", "from": "Fixed", "material": "shared.mat.chrome" }, { "slot": "fittings", "from": "Fixed", "material": "shared.mat.fittings" }, { "slot": "glass", "from": "Fixed", "material": "home.mat.glass.shower" }],
       "model": "props/home/shower_cabin",
@@ -1935,6 +2006,7 @@
       "kind": "Entity",
       "description": "A half-used roll of white toilet paper that hangs on the bar of a holder, its axis level. The cardboard tube goes through its middle, open at both ends. The last sheet comes over the top from behind and hangs down in front.",
       "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.used"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.051, -0.048, -0.061], "max": [0.051, 0.048, 0.048] },
       "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "shared.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
       "model": "props/home/paperroll_hung",
@@ -1944,6 +2016,7 @@
       "kind": "Entity",
       "description": "The bare cardboard tube of a used up roll of toilet paper, without any paper left on it. It hangs on the bar of a holder, its axis level, open at both ends, with a thin wall.",
       "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll.hung", "t.paperroll.tube"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.051, -0.021, -0.021], "max": [0.051, 0.021, 0.021] },
       "materialSlots": [{ "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
       "model": "props/home/paperroll_tube",
@@ -1953,9 +2026,71 @@
       "kind": "Entity",
       "description": "A full roll of white toilet paper that stands upright on one of its ends. Seen from above, the cardboard tube goes through its middle, open at both ends. The loose end of the paper lies flat on the roll, with its edge straight up and down at the back.",
       "tags": ["o.home", "t.small", "t.toiletpaper", "t.paperroll"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.055, -0.055, 0], "max": [0.055, 0.055, 0.1] },
       "materialSlots": [{ "slot": "paper", "from": "Fixed", "material": "shared.mat.paper.white" }, { "slot": "tube", "from": "Fixed", "material": "shared.mat.cardboard" }],
       "model": "props/home/paperroll",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.soap": {
+      "kind": "Entity",
+      "description": "Bar of soap that lies directly on a sink, a little used: rounded all around, with a shallow oval hollow pressed into its top. No text, no dish. Satin and a little waxy.",
+      "topDown": "rect -0.027 -0.038 0.027 0.038 r0.02; ellipse -0.016 -0.025 0.016 0.025",
+      "tags": ["o.home", "t.small", "t.soap"],
+      "meta": { "textureSize": 512 },
+      "box": { "min": [-0.027, -0.038, 0], "max": [0.027, 0.038, 0.024] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.soap" }],
+      "variantScope": "Piece",
+      "model": "props/home/soap",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.soap.bottle": {
+      "kind": "Entity",
+      "description": "Bottle of liquid soap: a plain, round, opaque plastic bottle with soft shoulders, as if colored by the soap in it, and on it a white pump with a ribbed collar, a thin stem and a flat head whose short spout points forward. On the front a label that follows the curve of the bottle, with a made-up brand name and a picture of what the soap smells of; it differs from bottle to bottle.",
+      "topDown": "ellipse -0.029 -0.029 0.029 0.029; rect -0.006 -0.01 0.006 0.03 r0.004",
+      "tags": ["o.home", "t.small", "t.soap", "c.modern"],
+      "box": { "min": [-0.03, -0.03, 0], "max": [0.03, 0.03, 0.17] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.soap.bottle" },
+        { "slot": "label", "from": "Fixed", "material": "home.mat.label.soap" },
+        { "slot": "pump", "from": "Fixed", "material": "shared.mat.plastic.white" }
+      ],
+      "variantScope": "Piece",
+      "model": "props/home/soap_bottle",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.cup": {
+      "kind": "Entity",
+      "description": "Plain plastic cup for a bathroom, without a handle: round, a little wider at the top, with a thin wall, a rounded rim and a slightly raised bottom. Empty, so its inside is seen.",
+      "topDown": "ellipse -0.035 -0.035 0.035 0.035; ellipse -0.032 -0.032 0.032 0.032",
+      "tags": ["o.home", "t.small", "t.cup"],
+      "box": { "min": [-0.035, -0.035, 0], "max": [0.035, 0.035, 0.095] },
+      "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.cup" }],
+      "variantScope": "Piece",
+      "model": "props/home/cup",
+      "occupancy": "Body",
+      "restFaces": "Bottom",
+      "mount": "Floor"
+    },
+    "home.bath.detergent": {
+      "kind": "Entity",
+      "description": "Large bottle of detergent for the cabinet below a sink: colored plastic with rounded edges, flat in front and behind, with a handle formed by a hole at its upper right, seen from the front, and a ribbed white screw cap on a short neck at the upper left. On the front a label with rounded corners, flush with the plastic, with a made-up brand name and a simple picture. The colors of the plastic and the label differ from bottle to bottle, independent of each other.",
+      "topDown": "rect -0.055 -0.035 0.055 0.035 r0.02; ellipse 0.004 -0.0195 0.043 0.0195",
+      "tags": ["o.home", "t.small", "t.detergent"],
+      "box": { "min": [-0.055, -0.035, 0], "max": [0.055, 0.035, 0.26] },
+      "materialSlots": [
+        { "slot": "body", "from": "Fixed", "material": "home.mat.detergent" },
+        { "slot": "label", "from": "Fixed", "material": "home.mat.label.detergent" },
+        { "slot": "cap", "from": "Fixed", "material": "shared.mat.plastic.white" }
+      ],
+      "variantScope": "Piece",
+      "model": "props/home/detergent",
       "occupancy": "Body",
       "restFaces": "Bottom",
       "mount": "Floor"
@@ -1965,6 +2100,7 @@
       "description": "Fluffy bath mat with rounded corners, to step on after a bath.",
       "topDown": "rect -0.35 -0.22 0.35 0.22 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.35, -0.22, 0], "max": [0.35, 0.22, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/bathmat",
@@ -1976,6 +2112,7 @@
       "description": "Small, round, fluffy bath mat.",
       "topDown": "ellipse -0.25 -0.25 0.25 0.25",
       "tags": ["o.home", "t.mat", "t.mat.bath"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/bathmat_round",
@@ -1984,9 +2121,10 @@
     },
     "home.bath.mat.toilet": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet.",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet or bidet.",
       "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat",
@@ -1995,9 +2133,10 @@
     },
     "home.bath.mat.toilet.narrow": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet; as narrow as the toilet itself, for tight rooms.",
+      "description": "Fluffy mat with rounded corners and edges, and at the back a round cutout 25 cm wide and 9 cm deep, which goes around the foot of a toilet or bidet; as narrow as these themselves, for tight rooms.",
       "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.cutout"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat_narrow",
@@ -2006,9 +2145,10 @@
     },
     "home.bath.mat.toilet.whole": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot.",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets and bidets that hang on a wall and have no foot.",
       "topDown": "rect -0.25 -0.25 0.25 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.25, -0.25, 0], "max": [0.25, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat_whole",
@@ -2017,9 +2157,10 @@
     },
     "home.bath.mat.toilet.whole.narrow": {
       "kind": "Entity",
-      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets that hang on a wall and have no foot; as narrow as the toilet itself, for tight rooms.",
+      "description": "Fluffy mat with rounded corners and edges, without any cutout, for toilets and bidets that hang on a wall and have no foot; as narrow as these themselves, for tight rooms.",
       "topDown": "rect -0.2 -0.25 0.2 0.25 r0.07",
       "tags": ["o.home", "t.mat", "t.mat.toilet", "t.mat.toilet.whole"],
+      "meta": { "textureSize": 1024 },
       "box": { "min": [-0.2, -0.25, 0], "max": [0.2, 0.25, 0.01] },
       "materialSlots": [{ "slot": "body", "from": "Fixed", "material": "home.mat.terry" }],
       "model": "props/home/toiletmat_whole_narrow",

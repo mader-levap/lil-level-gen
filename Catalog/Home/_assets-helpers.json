@@ -28,6 +28,61 @@
       { "color": "#A98F76", "weight": 1 },
       { "color": "#4F6480", "weight": 1 },
       { "color": "#8A4A50", "weight": 1 }
+    ],
+    "soap": [
+      { "color": "#F1EDE0", "weight": 4 },
+      { "color": "#E8D9A8", "weight": 2 },
+      { "color": "#B9D3B0", "weight": 2 },
+      { "color": "#E3B7BE", "weight": 2 },
+      { "color": "#AFCBDD", "weight": 1 },
+      { "color": "#C9B3D6", "weight": 1 },
+      { "color": "#B98A4E", "weight": 1 }
+    ],
+    "cup": [
+      { "color": "#EDEDE8", "weight": 3 },
+      { "color": "#7FB2C9", "weight": 2 },
+      { "color": "#4F8F8B", "weight": 2 },
+      { "color": "#7F9F6A", "weight": 2 },
+      { "color": "#8A8F94", "weight": 2 },
+      { "color": "#C9544B", "weight": 1 },
+      { "color": "#E2B84C", "weight": 1 },
+      { "color": "#34466B", "weight": 1 },
+      { "color": "#D992A2", "weight": 1 }
+    ],
+    "detergent": [
+      { "color": "#2F6DB5", "weight": 4 },
+      { "color": "#EEEEEA", "weight": 4 },
+      { "color": "#3E9A57", "weight": 2 },
+      { "color": "#E9C63A", "weight": 2 },
+      { "color": "#2FA3A8", "weight": 2 },
+      { "color": "#E0782E", "weight": 1 },
+      { "color": "#C23A35", "weight": 1 },
+      { "color": "#7B5AA6", "weight": 1 }
     ]
+  },
+  "textureSets": {
+    "label.detergent": {
+      "image": [1024, 1024],
+      "size": [0.064, 0.084],
+      "textures": [
+        { "rect": [8, 13, 240, 315], "weight": 2, "description": "BLIXODA in white on blue, with soap bubbles" },
+        { "rect": [264, 13, 240, 315], "weight": 2, "description": "ZITRELLA in green, with a cut lemon and a leaf" },
+        { "rect": [520, 13, 240, 315], "weight": 1, "description": "PLIMSO in white on turquoise, with a stack of clean plates" },
+        { "rect": [776, 13, 240, 315], "weight": 1, "description": "FOAMUNDO in violet, with a heap of foam" },
+        { "rect": [8, 354, 240, 315], "weight": 2, "description": "KLARVO in blue, with one large drop of water" },
+        { "rect": [264, 354, 240, 315], "weight": 1, "description": "GRUNDEX in yellow on red, with a shining star" },
+        { "rect": [520, 354, 240, 315], "weight": 1, "description": "BLANKITOL in blue, with a white shirt" }
+      ]
+    },
+    "label.soap": {
+      "image": [1024, 1024],
+      "size": [0.046, 0.0604],
+      "textures": [
+        { "rect": [776, 354, 240, 315], "weight": 2, "description": "MELUNDA in brown on yellow, with a honeycomb" },
+        { "rect": [8, 695, 240, 315], "weight": 2, "description": "LAVINELLE in violet, with two sprigs of lavender" },
+        { "rect": [264, 695, 240, 315], "weight": 2, "description": "CAMOMILDA in green, with a chamomile flower" },
+        { "rect": [520, 695, 240, 315], "weight": 1, "description": "PETALUNA in dark pink, with petals" }
+      ]
+    }
   }
 }

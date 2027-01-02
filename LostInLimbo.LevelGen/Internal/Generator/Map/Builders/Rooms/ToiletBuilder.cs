@@ -6,7 +6,7 @@ using LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Rooms;
 
 /// <summary>A separate toilet: toilet and a small sink, sometimes with a cabinet or a shelf, more often when it is larger than
-/// usual, and sometimes with a mat or a spare roll of paper. See <see cref="RoomBuilder"/>.</summary>
+/// usual, and sometimes with a mat or a spare roll of paper. Mostly there is soap. See <see cref="RoomBuilder"/>.</summary>
 internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
 {
   /// <summary>Its registered name.</summary>
@@ -58,6 +58,7 @@ internal sealed class ToiletBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnywhere(planner, !isShelf);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
     BathroomFixtures.StandPaper(planner);
+    SinkThings.Place(planner, hasCups: false);
   }
 
   /// <inheritdoc/>

@@ -189,6 +189,27 @@ public sealed class HomeCatalogTests
     Assert.True(colors.Count > 1 && colors.Select(color => color.Color).Distinct().Count() == colors.Count, "The same color twice, or only one.");
   }
 
+  [Fact]
+  public void TextureSets_HaveDifferentPictures_InTheShapeOfTheirSize()
+  {
+    // Arrange: The texture sets.
+    const float tolerance = 0.01f;
+    var sets = HomeCatalog.Shared.Assets.TextureSets;
+    Assert.NotEmpty(sets);
+
+    // Act/Assert: Several pictures, each with a description, none twice, and none stretched.
+    Assert.All(sets.Values, set =>
+    {
+      Assert.True(set.Textures.Count > 1);
+      Assert.Equal(set.Textures.Count, set.Textures.Select(texture => texture.Rect).Distinct().Count());
+      Assert.All(set.Textures, texture =>
+      {
+        Assert.False(string.IsNullOrEmpty(texture.Description));
+        Assert.Equal(1f, texture.Rect.Width * set.Size.Y / (texture.Rect.Height * set.Size.X), tolerance);
+      });
+    });
+  }
+
   #endregion
 
   #region Selection

@@ -10,7 +10,7 @@ namespace LostInLimbo.LevelGen.Data.Status;
 /// Declared <c>ushort</c> (not <c>byte</c> like map-data enums) so map codes fit their ranges:
 /// 1-9 generic, 10-199 graph checks (10-29 fundamentals, 30-49 structure, 50+ reachability), 200-399 structural
 /// map checks (200-219 fundamentals, 220-239 references, 240-269 geometry, 270-369 objects, 370-399 against the theme catalog); 400-499 are reserved
-/// for map-graph consistency checks; 500-599 theme catalog checks (500-519 general, 520-549 assets, 550-579 themes, 580-599
+/// for map-graph consistency checks; 500-599 theme catalog checks (500-519 general, 520-559 assets, 560-579 themes, 580-599
 /// degeneration).
 /// </para>
 /// </remarks>
@@ -507,6 +507,8 @@ public enum EnIssueCode : ushort
   MapEntityHoldInvalid,
   /// <summary>A finish is a material with a color set, but walls and floors need one color.</summary>
   MapFinishColorSet,
+  /// <summary>A finish is a material with a texture set, but walls and floors can't show single pictures.</summary>
+  MapFinishTextureSet,
 
   #endregion
 
@@ -609,13 +611,20 @@ public enum EnIssueCode : ushort
   CatalogColorSetInvalid,
   /// <summary>No material names a color set (a warning).</summary>
   CatalogColorSetUnused,
+  /// <summary>
+  /// A texture set has no pictures, an image or pictures without a size, or a picture outside its image, or a wall, floor or similar surface
+  /// uses a material with a texture set.
+  /// </summary>
+  CatalogTextureSetInvalid,
+  /// <summary>No material names a texture set (a warning).</summary>
+  CatalogTextureSetUnused,
 
   #endregion
 
   #region Catalog: themes
 
   /// <summary>A theme names no builder, or a subtheme an empty one.</summary>
-  CatalogBuilderMissing = 550,
+  CatalogBuilderMissing = 560,
   /// <summary>No theme has a weight above 0, so none can be drawn for a config (a warning).</summary>
   CatalogNoThemeDrawable,
   /// <summary>A graph hint is out of range: node counts, relative sizes, or a suitability outside 0 to 1.</summary>

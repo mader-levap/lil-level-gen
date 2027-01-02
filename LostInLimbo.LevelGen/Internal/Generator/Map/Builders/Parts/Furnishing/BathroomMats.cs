@@ -13,21 +13,21 @@ using LostInLimbo.LevelGen.Internal.Theme.Selection;
 namespace LostInLimbo.LevelGen.Internal.Generator.Map.Builders.Parts.Furnishing;
 
 /// <summary>
-/// Small mats on the floor of bathrooms: one around the foot of a toilet, one where somebody steps out of the bath. They keep nothing
+/// Small mats on the floor of bathrooms: one around the foot of a toilet, the same at a bidet, and one where somebody steps out of the bath. They keep nothing
 /// clear and block nobody. Deterministic for the same map and random sequence.
 /// </summary>
 internal static class BathroomMats
 {
   /// <summary>
-  /// Role of a mat that lies at a toilet. Its pivot belongs under the middle of the toilet's front edge, so what lies
+  /// Role of a mat that lies at a toilet or a bidet. Its pivot belongs under the middle of the front edge of these, so what lies
   /// behind it is under the bowl.
   /// </summary>
   public const string ToiletMat = "t.mat.toilet";
 
-  /// <summary>Tag of a <see cref="ToiletMat"/> with a cutout for the foot of a toilet.</summary>
+  /// <summary>Tag of a <see cref="ToiletMat"/> with a cutout for the foot of a toilet or bidet.</summary>
   public const string CutoutMat = "t.mat.toilet.cutout";
 
-  /// <summary>Tag of a <see cref="ToiletMat"/> without a cutout, for toilets that have no foot.</summary>
+  /// <summary>Tag of a <see cref="ToiletMat"/> without a cutout, for toilets and bidets that have no foot.</summary>
   public const string WholeMat = "t.mat.toilet.whole";
 
   /// <summary>Role of a mat to step on, wet; its pivot is in its middle.</summary>
@@ -49,6 +49,23 @@ internal static class BathroomMats
     {
       var choice = planner.Choose([ToiletMat, kind.Key ? WholeMat : CutoutMat]);
       foreach (var (toilet, asset) in kind) LayBefore(planner, toilet, asset, choice, _ => 0f, toilet.Id);
+    }
+  }
+
+  /// <summary>
+  /// Lay a mat at each bidet, of the same kinds as at toilets: <see cref="LayAtToilets"/>. If a toilet has one already, which has to be laid before, that of
+  /// the bidet is alike where it fits.
+  /// </summary>
+  /// <param name="planner">Planner of the area.</param>
+  /// <exception cref="ArgumentNullException"><paramref name="planner"/> is null.</exception>
+  public static void LayAtBidets(PlacementPlanner planner)
+  {
+    if (planner is null) throw new ArgumentNullException(nameof(planner));
+    var laid = planner.Find(ToiletMat).Select(found => planner.ModelOf(found.Entity)).ToHashSet();
+    foreach (var (bidet, asset) in planner.Find(BathroomFixtures.Bidet))
+    {
+      var choice = planner.Choose([ToiletMat, asset.Tags.Contains(BathroomFixtures.HungBidet) ? WholeMat : CutoutMat]);
+      LayBefore(planner, bidet, asset, choice.OrderByDescending(mat => laid.Contains(mat.Key)).ToList(), _ => 0f, bidet.Id);
     }
   }
 

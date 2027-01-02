@@ -218,7 +218,7 @@ internal sealed class PieceHiddenSides
 
   /// <summary>What a piece is besides its space, source and marks.</summary>
   private static PieceData DataOf(LilPiece piece) =>
-    new(piece.AssetKey, piece.Variant, piece.Position, piece.Rotation, piece.Scale, piece.Materials, piece.ColorSeed);
+    new(piece.AssetKey, piece.Variant, piece.Position, piece.Rotation, piece.Scale, piece.Materials, piece.SetSeed);
 
   /// <summary>Compares pieces as objects, not by their values.</summary>
   private sealed class ReferenceComparer : IEqualityComparer<LilPiece>

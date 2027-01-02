@@ -62,29 +62,31 @@ internal sealed class PieceAssets
   }
 
   /// <summary>
-  /// Whether a material that an asset itself names has a color set (<see cref="MaterialColorSets"/>). Moving parts of an entity count as the
+  /// Whether a material that an asset itself names has a color set (<see cref="MaterialColorSets"/>) or a texture set
+  /// (<see cref="MaterialTextureSets"/>). Moving parts of an entity count as the
   /// entity itself: they have no pieces of their own.
   /// </summary>
   /// <param name="asset">The asset.</param>
   /// <param name="look">Its look.</param>
   /// <returns>False also for an asset the catalog lacks.</returns>
-  public bool UsesColorSet(PieceAsset asset, int look)
+  public bool UsesSet(PieceAsset asset, int look)
   {
-    if (_catalog.Assets.ColorSets.Count == 0 || asset.Asset is not { } found) return false;
-    if (NamesColorSet(found, look)) return true;
+    if (_catalog.Assets.ColorSets.Count + _catalog.Assets.TextureSets.Count == 0 || asset.Asset is not { } found) return false;
+    if (NamesSet(found, look)) return true;
     foreach (var part in found.MovingParts)
-      if (_catalog.Assets.Assets.TryGetValue(part.Asset, out var moving) && NamesColorSet(moving, PieceVariants.Shared(moving, look))) return true;
+      if (_catalog.Assets.Assets.TryGetValue(part.Asset, out var moving) && NamesSet(moving, PieceVariants.Shared(moving, look))) return true;
     return false;
   }
 
-  /// <summary>Whether a slot of an asset names a material with a color set, or its look does instead.</summary>
-  private bool NamesColorSet(ThmAsset asset, int look)
+  /// <summary>Whether a slot of an asset names a material with a color or texture set, or its look does instead.</summary>
+  private bool NamesSet(ThmAsset asset, int look)
   {
     var replaced = look > 0 && look <= asset.Variants.Count ? asset.Variants[look - 1].Materials : null;
     foreach (var slot in asset.MaterialSlots)
     {
       if (replaced == null || !replaced.TryGetValue(slot.Slot, out var key)) key = slot.Material;
-      if (key != null && _catalog.Assets.Materials.TryGetValue(key, out var material) && MaterialColorSets.SetOf(material) != null) return true;
+      if (key == null || !_catalog.Assets.Materials.TryGetValue(key, out var material)) continue;
+      if (MaterialColorSets.SetOf(material) != null || MaterialTextureSets.SetOf(material) != null) return true;
     }
     return false;
   }

@@ -37,10 +37,11 @@ public sealed record LilPiece
   public LilPieceMaterials Materials { get; set; }
 
   /// <summary>
-  /// Decides which color the piece gets for a material that names a color set (<see cref="Api.Map.MaterialColorSets.ColorOf"/>). Pieces with the
-  /// same number have the same color of a set, such as all in one room; 0 when none of its asset's own materials names a set, or no area decides.
+  /// Decides which color the piece gets for a material that names a color set (<see cref="Api.Map.MaterialColorSets.ColorOf"/>), and which
+  /// picture for one that names a texture set (<see cref="Api.Map.MaterialTextureSets.TextureOf"/>). Pieces with the same number get the same of
+  /// a set, such as all in one room; 0 when none of its asset's own materials names a set, or no area decides.
   /// </summary>
-  public int ColorSeed { get; set; }
+  public int SetSeed { get; set; }
 
   /// <summary>
   /// Sides of the piece's box, per local axis, that need not be drawn. Filled in by realization; default

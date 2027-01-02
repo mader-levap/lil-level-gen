@@ -15,8 +15,9 @@ public sealed record ThmMaterial
   public IReadOnlyList<string> Tags { get; init; } = [];
 
   /// <summary>
-  /// Parameters for the consumer (shader, texture, tint, tiling), by name; not null. The library reads only <c>color</c>: <c>#rrggbb</c>, or
-  /// the key of a color set (<see cref="ThmAssets.ColorSets"/>).
+  /// Parameters for the consumer (shader, texture, tint, tiling), by name; not null. The library reads only two:
+  /// <c>color</c>, which is <c>#rrggbb</c> or the key of a color set (<see cref="ThmAssets.ColorSets"/>), and <c>textureSet</c>, the key of a
+  /// texture set (<see cref="ThmAssets.TextureSets"/>).
   /// </summary>
   public IReadOnlyDictionary<string, string> Params { get; init; } = new Dictionary<string, string>();
 }

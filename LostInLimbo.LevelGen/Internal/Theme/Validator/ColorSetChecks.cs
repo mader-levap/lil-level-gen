@@ -1,19 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using LostInLimbo.LevelGen.Api.Map;
 using LostInLimbo.LevelGen.Data.Status;
 using LostInLimbo.LevelGen.Data.Theme.Assets;
-using LostInLimbo.LevelGen.Data.Theme.En;
 using static System.FormattableString;
 using static LostInLimbo.LevelGen.Internal.Theme.Validator.CatalogChecks;
 
 namespace LostInLimbo.LevelGen.Internal.Theme.Validator;
 
 /// <summary>
-/// Checks the color sets (<see cref="ThmAssets.ColorSets"/>), and that only what has one color seed per piece uses them: no walls, floors or
-/// fillers, which are large surfaces with sides in several rooms.
+/// Checks the color sets (<see cref="ThmAssets.ColorSets"/>) and the materials that name them.
 /// </summary>
 internal static class ColorSetChecks
 {
@@ -48,24 +45,6 @@ internal static class ColorSetChecks
       }
       if (!used.Contains(key)) checks.Warn(EnIssueCode.CatalogColorSetUnused, path, "no material names the color set.");
     }
-
-    foreach (var (key, asset) in assets.Assets)
-    {
-      if (asset.Kind is not (EnThmAssetKind.HalfPanel or EnThmAssetKind.Panel or EnThmAssetKind.Filler or EnThmAssetKind.Seam)) continue;
-      foreach (var material in asset.MaterialSlots.Select(slot => slot.Material).Concat(asset.Variants.SelectMany(variant => variant.Materials.Values)))
-        if (material != null) CheckSurface(checks, $"{AssetsPath}/{key}", material, "material");
-    }
-  }
-
-  /// <summary>Report a material of a wall, floor or similar surface that names a color set. One that doesn't exist is reported for the material already.</summary>
-  /// <param name="checks">The catalog and where issues go.</param>
-  /// <param name="path">Path of the entry that uses the material.</param>
-  /// <param name="key">Key of the material.</param>
-  /// <param name="what">How the message names it, e.g. "material".</param>
-  public static void CheckSurface(CatalogChecks checks, string path, string key, string what)
-  {
-    if (checks.Assets.Materials.TryGetValue(key, out var material) && MaterialColorSets.SetOf(material) is { } set && checks.Assets.ColorSets.ContainsKey(set))
-      checks.Error(EnIssueCode.CatalogColorSetInvalid, path, $"the {what} \"{key}\" has the color set \"{set}\", but walls, floors and similar surfaces need one color.");
   }
 
   /// <summary>Whether a text is a color.</summary>

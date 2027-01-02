@@ -151,10 +151,16 @@ internal sealed partial class MapCatalogChecks
     {
       var key = _map.Strings[_map.Finishes[index].Key];
       if (!_catalog.Assets.Materials.TryGetValue(key, out var material))
+      {
         _issues.Error(EnIssueCode.MapFinishUnknown, Invariant($"Finish {index} \"{key}\" is no material of the catalog."), LilIssueSubject.Finish(index));
-      else if (MaterialColorSets.SetOf(material) is { } set)
-        _issues.Error(EnIssueCode.MapFinishColorSet, Invariant($"Finish {index} \"{key}\" has the color set \"{set}\", but walls and floors need one color."),
+        continue;
+      }
+      if (MaterialColorSets.SetOf(material) is { } colors)
+        _issues.Error(EnIssueCode.MapFinishColorSet, Invariant($"Finish {index} \"{key}\" has the color set \"{colors}\", but walls and floors need one color."),
           LilIssueSubject.Finish(index));
+      if (MaterialTextureSets.SetOf(material) is { } textures)
+        _issues.Error(EnIssueCode.MapFinishTextureSet,
+          Invariant($"Finish {index} \"{key}\" has the texture set \"{textures}\", but walls and floors can't show single pictures."), LilIssueSubject.Finish(index));
     }
   }
 

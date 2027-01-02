@@ -18,9 +18,9 @@ namespace LostInLimbo.LevelGen.Internal.Generator.Map.Realizers.Pieces;
 /// <param name="Rotation">Rotation.</param>
 /// <param name="Scale">Scale.</param>
 /// <param name="Materials">Its materials.</param>
-/// <param name="ColorSeed">Decides its colors from color sets; 0 for none.</param>
+/// <param name="SetSeed">Decides what it gets from color and texture sets; 0 for none.</param>
 internal readonly record struct PieceData(int KeyId, int Variant, Vector3 Position, Quaternion Rotation, Vector3 Scale, LilPieceMaterials Materials,
-  int ColorSeed = 0);
+  int SetSeed = 0);
 
 /// <summary>
 /// What the parts of one realization share: the map, what changed in it, and how its areas, faces and openings look. Looks
@@ -106,17 +106,17 @@ internal sealed class PieceContext
     asset.Asset is { } found && scope is not null ? Variants.Of(asset.Key, found, scope, source) : 0;
 
   /// <summary>
-  /// The number that decides the colors of a piece from color sets (<see cref="LilPiece.ColorSeed"/>). It doesn't depend on the asset, so different
-  /// things in one area get the same color of a set.
+  /// The number that decides what a piece gets from color and texture sets (<see cref="LilPiece.SetSeed"/>). It doesn't depend on the asset, so
+  /// different things in one area get the same color of a set.
   /// </summary>
   /// <param name="asset">The asset of the piece.</param>
   /// <param name="look">Its look.</param>
   /// <param name="scope">The area that decides; null for none.</param>
-  /// <param name="source">Tells pieces of one area apart, where they don't share their colors.</param>
+  /// <param name="source">Tells pieces of one area apart, where they don't share their colors and pictures.</param>
   /// <param name="variants">Whether they do; null for what the asset says.</param>
-  /// <returns>The number; 0 without an area, and for an asset whose own materials name no color set.</returns>
-  public int ColorSeedOf(PieceAsset asset, int look, LookScope? scope, long source, EnVariantScope? variants = null) =>
-    scope is not null && asset.Asset is { } found && Assets.UsesColorSet(asset, look) ? PieceVariants.ColorSeed(scope, variants ?? found.VariantScope, source) : 0;
+  /// <returns>The number; 0 without an area, and for an asset whose own materials name no set.</returns>
+  public int SetSeedOf(PieceAsset asset, int look, LookScope? scope, long source, EnVariantScope? variants = null) =>
+    scope is not null && asset.Asset is { } found && Assets.UsesSet(asset, look) ? PieceVariants.SetSeed(scope, variants ?? found.VariantScope, source) : 0;
 
   /// <summary>Lay a panel that shows one side, stretched over a rectangle.</summary>
   /// <param name="normal">Normal of its plane.</param>
@@ -149,7 +149,7 @@ internal sealed class PieceContext
   public void Add(PieceData piece, int spaceId, LilPieceSource source)
   {
     if (!CoordinateLimits.IsPositionInLimits(piece.Position)) return;
-    Editor.AddPiece(piece.KeyId, piece.Variant, spaceId, piece.Position, piece.Rotation, piece.Scale, source, piece.Materials, piece.ColorSeed);
+    Editor.AddPiece(piece.KeyId, piece.Variant, spaceId, piece.Position, piece.Rotation, piece.Scale, source, piece.Materials, piece.SetSeed);
   }
 
   #region Sources

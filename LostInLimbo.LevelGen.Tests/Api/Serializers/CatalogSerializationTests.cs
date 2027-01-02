@@ -162,6 +162,11 @@ public sealed class CatalogSerializationTests
       Assert.Equal("wp_floral_green", assets.Materials["wallpaper.floral.green"].Params["texture"]);
       Assert.Equal([new ThmColor { Color = "#D9CDB4", Weight = 3f }, new ThmColor { Color = "#4F6480", Weight = 1f }], assets.ColorSets["towel"]);
       Assert.Equal("towel", assets.Materials["terry"].Params["color"]);
+      var labels = assets.TextureSets["label"];
+      Assert.Equal(new ThmPixelSize(1024, 512), labels.Image);
+      Assert.Equal(new Vector2(0.06f, 0.08f), labels.Size);
+      Assert.Equal([new ThmTexture { Rect = new ThmPixelRect(8, 16, 240, 320), Weight = 2f, Description = "A lemon" },
+        new ThmTexture { Rect = new ThmPixelRect(264, 16, 240, 320) }], labels.Textures);
       var television = assets.Assets["home.tv.crt"];
       Assert.Equal(EnThmAssetKind.Entity, television.Kind);
       Assert.Equal(new LilLocalBox(new Vector3(-0.3f, 0f, 0f), new Vector3(0.3f, 0.45f, 0.5f)), television.Box);
@@ -410,6 +415,28 @@ public sealed class CatalogSerializationTests
 
       // Assert: The message starts with the path.
       Assert.StartsWith($"{path} must not be null", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("image", "[1]")]
+    [InlineData("image", "[1, 2, 3]")]
+    [InlineData("image", "[1, 2.5]")]
+    [InlineData("image", "[1, 99999999999]")]
+    [InlineData("image", "[1, \"2\"]")]
+    [InlineData("image", "{ \"width\": 1, \"height\": 2 }")]
+    [InlineData("rect", "[1, 2, 3]")]
+    [InlineData("rect", "[1, 2, 3, 4, 5]")]
+    public void DeserializeAssets_WithBadPixels_ThrowsWrappingJsonException(string property, string pixels)
+    {
+      // Act: Read a texture set with them.
+      var content = $"\"{property}\": {pixels}";
+      if (property == "rect") content = $$""" "textures": [{ {{content}} }] """;
+      var json = $$"""{ "textureSets": { "a": { {{content}} } } }""";
+      var exception = Assert.Throws<ArgumentException>("json", () => LevelGenSerializer.DeserializeAssets(json));
+
+      // Assert: The cause is inside and tells where it is.
+      var cause = Assert.IsType<JsonException>(exception.InnerException);
+      Assert.Contains(property, cause.Path);
     }
 
     [Theory]

@@ -43,7 +43,7 @@ public sealed partial class LevelMapEditor
     CheckPiece(spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials, param);
     CheckHiddenSides(spec.HiddenSides, spec.Source.Kind, param);
     return AppendPiece(Intern(spec.Key), spec.Variant, spec.SpaceId, spec.Position, spec.Rotation, spec.Scale, spec.Source, spec.Materials,
-      spec.ColorSeed, spec.HiddenSides);
+      spec.SetSeed, spec.HiddenSides);
   }
 
   /// <summary>
@@ -58,7 +58,7 @@ public sealed partial class LevelMapEditor
   /// <param name="scale">Scale per axis; finite and above 0.</param>
   /// <param name="source">Geometry element it was generated from.</param>
   /// <param name="materials">Materials; each in the finish table.</param>
-  /// <param name="colorSeed">Decides its colors from color sets; 0 for none.</param>
+  /// <param name="setSeed">Decides what it gets from color and texture sets; 0 for none.</param>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
   /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyId"/> is not a string id, or <paramref name="variant"/> is negative.</exception>
   /// <exception cref="ArgumentException">
@@ -67,14 +67,14 @@ public sealed partial class LevelMapEditor
   /// </exception>
   /// <exception cref="InvalidOperationException">The source object lies in another space.</exception>
   internal int AddPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
-    LilPieceMaterials materials, int colorSeed = 0)
+    LilPieceMaterials materials, int setSeed = 0)
   {
     if (keyId < 0 || keyId >= Map.Strings.Count)
       throw new ArgumentOutOfRangeException(nameof(keyId), keyId, Invariant($"Not a string id ({Map.Strings.Count} strings)."));
     if (variant < 0) throw new ArgumentOutOfRangeException(nameof(variant), variant, "The variant must be at least 0.");
     CheckKey(Map.Strings[keyId], nameof(keyId));
     CheckPiece(spaceId, position, rotation, scale, source, materials, nameof(source));
-    return AppendPiece(keyId, variant, spaceId, position, rotation, scale, source, materials, colorSeed, EnPieceSides.None);
+    return AppendPiece(keyId, variant, spaceId, position, rotation, scale, source, materials, setSeed, EnPieceSides.None);
   }
 
   /// <summary>Reject invalid piece fields other than the key and variant (see <see cref="AddPiece(LilPieceSpec)"/>).</summary>
@@ -112,12 +112,12 @@ public sealed partial class LevelMapEditor
   /// <summary>Append a checked piece and stamp the chunk of its position.</summary>
   /// <returns>Its index in <see cref="LilMap.Pieces"/>.</returns>
   private int AppendPiece(int keyId, int variant, int spaceId, Vector3 position, Quaternion rotation, Vector3 scale, LilPieceSource source,
-    LilPieceMaterials materials, int colorSeed, EnPieceSides hiddenSides)
+    LilPieceMaterials materials, int setSeed, EnPieceSides hiddenSides)
   {
     var piece = new LilPiece
     {
       AssetKey = keyId, Variant = variant, SpaceId = spaceId, Position = position,
-      Rotation = rotation, Scale = scale, Source = source, Materials = materials, ColorSeed = colorSeed, HiddenSides = hiddenSides,
+      Rotation = rotation, Scale = scale, Source = source, Materials = materials, SetSeed = setSeed, HiddenSides = hiddenSides,
     };
     Map.Pieces.Add(piece);
     TouchPiece(piece);

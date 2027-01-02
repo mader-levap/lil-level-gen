@@ -71,6 +71,7 @@ public static class AssetsParts
       Meta = Single(copies, "meta", assets => assets.Meta, problems),
       BoundaryTypes = Table(copies, "boundaryTypes", assets => assets.BoundaryTypes, problems),
       ColorSets = Table(copies, "colorSets", assets => assets.ColorSets, problems),
+      TextureSets = Table(copies, "textureSets", assets => assets.TextureSets, problems),
       Materials = Table(copies, "materials", assets => assets.Materials, problems),
       Assets = Table(copies, "assets", assets => assets.Assets, problems),
     };

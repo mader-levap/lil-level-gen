@@ -211,6 +211,22 @@ public sealed class ThmCatalogTests
     }
 
     [Fact]
+    public void TextureSetOfAMaterial_GetsTheSpellingOfItsSet()
+    {
+      // Arrange: A material that names its texture set in capitals, with a color set of the same key.
+      var parts = new TestCatalogs.Valid();
+      parts.ColorSets["label"] = parts.ColorSets["towels"];
+      parts.Materials["paper"] = new ThmMaterial { Params = new Dictionary<string, string> { ["color"] = "LABEL", ["textureSet"] = "LABEL" } };
+
+      // Act: Build the catalog, with its checks.
+      var parameters = parts.Create().Assets.Materials["paper"].Params;
+
+      // Assert: Both are spelled like their sets.
+      Assert.Equal("label", parameters["textureSet"]);
+      Assert.Equal("label", parameters["color"]);
+    }
+
+    [Fact]
     public void Tags_StillMatchExactly()
     {
       // Arrange: A tag in capitals.
@@ -358,6 +374,16 @@ public sealed class ThmCatalogTests
       {
         "assets", "ColorSets[a][0].Color must",
         () => With(new ThmAssets { ColorSets = new Dictionary<string, IReadOnlyList<ThmColor>> { ["a"] = [new ThmColor { Color = null! }] } })
+      },
+      { "assets", "TextureSets must", () => With(new ThmAssets { TextureSets = null! }) },
+      { "assets", "TextureSets[a] must", () => With(new ThmAssets { TextureSets = new Dictionary<string, ThmTextureSet> { ["a"] = null! } }) },
+      {
+        "assets", "TextureSets[a].Textures must",
+        () => With(new ThmAssets { TextureSets = new Dictionary<string, ThmTextureSet> { ["a"] = new() { Textures = null! } } })
+      },
+      {
+        "assets", "TextureSets[a].Textures[0] must",
+        () => With(new ThmAssets { TextureSets = new Dictionary<string, ThmTextureSet> { ["a"] = new() { Textures = [null!] } } })
       },
       { "assets", "Meta.TriangleBudget must", () => With(new ThmAssets { Meta = new ThmCatalogMeta { TriangleBudget = null! } }) },
       { "assets", "Materials must", () => With(new ThmAssets { Materials = null! }) },

@@ -40,6 +40,9 @@ internal sealed class ThemeCopy
   /// <summary>Spellings of the color sets' keys, as far as known.</summary>
   private Dictionary<string, string> _colorSets = [];
 
+  /// <summary>Spellings of the texture sets' keys, as far as known.</summary>
+  private Dictionary<string, string> _textureSets = [];
+
   /// <summary>Spellings of the materials' keys, as far as known.</summary>
   private Dictionary<string, string> _materials = [];
 
@@ -67,6 +70,7 @@ internal sealed class ThemeCopy
   {
     _boundaryTypes = KeyTable.SpellingsOf(assets.BoundaryTypes?.Keys ?? []);
     _colorSets = KeyTable.SpellingsOf(assets.ColorSets?.Keys ?? []);
+    _textureSets = KeyTable.SpellingsOf(assets.TextureSets?.Keys ?? []);
     _materials = KeyTable.SpellingsOf(assets.Materials?.Keys ?? []);
     _assets = KeyTable.SpellingsOf(assets.Assets?.Keys ?? []);
   }
@@ -105,6 +109,8 @@ internal sealed class ThemeCopy
       },
       BoundaryTypes = copy.Map(assets.BoundaryTypes, "BoundaryTypes", (type, _) => type),
       ColorSets = copy.Map(assets.ColorSets, "ColorSets", (colors, path) => copy.List(colors, path, copy.Color)),
+      TextureSets = copy.Map(assets.TextureSets, "TextureSets",
+        (set, path) => set with { Textures = copy.List(set.Textures, path + ".Textures", (texture, _) => texture) }),
       Materials = copy.Map(assets.Materials, "Materials", copy.Material),
       Assets = copy.Map(assets.Assets, "Assets", copy.Asset),
     };
@@ -161,15 +167,16 @@ internal sealed class ThemeCopy
   private ThmMaterial Material(ThmMaterial source, string path) => source with
   {
     Tags = Texts(source.Tags, path + ".Tags"),
-    Params = WithSpelledColorSet(TextMap(source.Params, path + ".Params")),
+    Params = WithSpelled(MaterialTextureSets.TextureSetParameter, _textureSets,
+      WithSpelled(MaterialColorSets.ColorParameter, _colorSets, TextMap(source.Params, path + ".Params"))),
   };
 
-  /// <summary>Parameters in which the key of a color set is spelled as in its table.</summary>
-  private IReadOnlyDictionary<string, string> WithSpelledColorSet(IReadOnlyDictionary<string, string> parameters)
+  /// <summary>Parameters in which the key of a color or texture set is spelled as in its table.</summary>
+  private static IReadOnlyDictionary<string, string> WithSpelled(string name, Dictionary<string, string> table, IReadOnlyDictionary<string, string> parameters)
   {
-    if (!parameters.TryGetValue(MaterialColorSets.ColorParameter, out var text) || Spelled(_colorSets, text) is var spelled && spelled == text) return parameters;
+    if (!parameters.TryGetValue(name, out var text) || Spelled(table, text) is var spelled && spelled == text) return parameters;
     return new ReadOnlyDictionary<string, string>(new SortedDictionary<string, string>(
-      parameters.ToDictionary(pair => pair.Key, pair => pair.Key == MaterialColorSets.ColorParameter ? spelled : pair.Value), StringComparer.Ordinal));
+      parameters.ToDictionary(pair => pair.Key, pair => pair.Key == name ? spelled : pair.Value), StringComparer.Ordinal));
   }
 
   /// <summary>Copy an asset.</summary>

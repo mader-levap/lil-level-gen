@@ -503,6 +503,35 @@ public sealed class BathroomBuilderTests
   }
 
   [Fact]
+  public void Bidets_HaveMats_AsOftenAsTheTuningSays()
+  {
+    // Arrange: Large bathrooms of a rich home that always want a bidet, and never a mat, one as often as usual, or always.
+    const int rooms = 200;
+    (int Bidets, int Mats) Count(ChanceRange mats)
+    {
+      var builder = new BathroomBuilder(RoomTuning.Default with { BidetChance = ChanceRange.Always(1f), MatChance = mats });
+      var (bidets, atBidets) = (0, 0);
+      for (var seed = 0; seed < rooms; seed++)
+      {
+        // Act: The mat of the bidet is the one whose middle is under its front edge.
+        var run = RoomRun.Of(builder, new(4, 4, 3), seed, "modern", [BathroomBuilder.GrandTag], wealth: "rich").AssertSound($"Seed {seed}");
+        if (run.With(BathroomFixtures.Bidet) is not [var bidet]) continue;
+        bidets++;
+        var front = bidet.Position + Vector3.Transform(new(0, run.Map.EntityTypes[bidet.Type].Box.Max.Y, 0), bidet.Rotation);
+        if (run.With(BathroomMats.ToiletMat).Any(mat => Vector3.Distance(mat.Position, front) < 0.1f)) atBidets++;
+      }
+      return (bidets, atBidets);
+    }
+    var (never, usual, always) = (Count(ChanceRange.Always(0f)), Count(RoomTuning.Default.MatChance), Count(ChanceRange.Always(1f)));
+
+    // Assert: The share is the chance, out of the bidets with room for one.
+    Assert.Equal(0, never.Mats);
+    Assert.True(always.Mats > always.Bidets * 4 / 5, $"{always}");
+    var expected = (float)always.Mats / always.Bidets * RoomTuning.Default.MatChance.At(1f);
+    Assert.True(MathF.Abs((float)usual.Mats / usual.Bidets - expected) < 0.15f, $"{usual} instead of a share of {expected:P0}.");
+  }
+
+  [Fact]
   public void Bathroom_RarelyHasAWindow_ToiletNever()
   {
     const int rooms = 1500;

@@ -21,6 +21,9 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
   /// <summary>Area tag of a bathroom that is large on purpose, as in a mansion.</summary>
   public const string GrandTag = "m.grand";
 
+  /// <summary>Area tag of a bathroom that several homes share, so nobody leaves personal things in it.</summary>
+  public const string SharedTag = "m.shared";
+
   /// <summary>Role of a laundry basket.</summary>
   private const string LaundryBasket = "t.laundrybasket";
 
@@ -84,7 +87,10 @@ internal sealed class BathroomBuilder(RoomTuning tuning) : RoomBuilder(tuning)
     if (planner.Draws(Tuning.SecondPieceChance)) BathroomFixtures.HangAnother(planner, isShelf: true);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtToilets(planner);
     if (planner.Draws(Tuning.MatChance)) BathroomMats.LayAtBath(planner);
+    // Nothing is drawn without a bidet, so those rooms don't change with it.
+    if (planner.Find(BathroomFixtures.Bidet).Count > 0 && planner.Draws(Tuning.MatChance)) BathroomMats.LayAtBidets(planner);
     BathroomFixtures.StandPaper(planner);
+    SinkThings.Place(planner, hasCups: !planner.Brief.Tags.Contains(SharedTag));
   }
 
   /// <inheritdoc/>

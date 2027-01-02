@@ -39,6 +39,12 @@ public sealed record ThmAssets
   /// </summary>
   public IReadOnlyDictionary<string, IReadOnlyList<ThmColor>> ColorSets { get; init; } = new Dictionary<string, IReadOnlyList<ThmColor>>();
 
+  /// <summary>
+  /// Images with several pictures, by key; not null. A material with the parameter <c>textureSet</c> names one of these sets, and every piece
+  /// shows one of its pictures (<see cref="Api.Map.MaterialTextureSets"/>).
+  /// </summary>
+  public IReadOnlyDictionary<string, ThmTextureSet> TextureSets { get; init; } = new Dictionary<string, ThmTextureSet>();
+
   /// <summary>Surface looks, by key; not null. A finish in a map names one of these.</summary>
   public IReadOnlyDictionary<string, ThmMaterial> Materials { get; init; } = new Dictionary<string, ThmMaterial>();
 

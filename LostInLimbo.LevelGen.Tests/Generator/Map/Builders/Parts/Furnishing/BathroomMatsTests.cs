@@ -27,6 +27,16 @@ public sealed class BathroomMatsTests
     if (hasBath) BathroomMats.LayAtBath(planner);
   }), size, seed, era).AssertSound($"{size}, seed {seed}, {era}");
 
+  /// <summary>Build a large bathroom of a rich home with fixtures, a bidet and mats; the result must be sound.</summary>
+  private static RoomRun FurnishWithBidet(LilPoint size, long seed, string era, bool hasToiletMat = true) => RoomRun.Of(new PlannedRoomBuilder("bathroom", EnWindowWish.None, planner =>
+  {
+    BathroomFixtures.Place(planner, true);
+    BathroomFixtures.PlaceBidet(planner);
+    if (hasToiletMat) BathroomMats.LayAtToilets(planner);
+    BathroomMats.LayAtBath(planner);
+    BathroomMats.LayAtBidets(planner);
+  }, RoomTuning.Default with { BidetChance = ChanceRange.Always(1f) }), size, seed, era, wealth: "rich").AssertSound($"{size}, seed {seed}, {era}");
+
   /// <summary>Where something is drawn, without its height.</summary>
   private static (Vector2 Min, Vector2 Max) Drawn(RoomRun run, LilEntity entity)
   {
@@ -139,11 +149,73 @@ public sealed class BathroomMatsTests
       }
   }
 
+  [Theory]
+  [InlineData("modern")]
+  [InlineData("old")]
+  [InlineData("soviet")]
+  public void LayAtBidets_LaysItUnderTheFront_LikeThatOfTheToilet(string era)
+  {
+    var (bidets, laid, pairs, alike) = (0, 0, 0, 0);
+    for (var seed = 0; seed < Seeds; seed++)
+      foreach (var size in new LilPoint[] { new(4, 4, 3), new(5, 4, 3) })
+      {
+        // Act: Furnish a bathroom with a bidet, if there is room for one.
+        var what = $"{era}, {size}, seed {seed}";
+        var run = FurnishWithBidet(size, seed, era);
+        if (run.With(BathroomFixtures.Bidet) is not [var bidet]) continue;
+        bidets++;
+        var toilet = run.With(BathroomFixtures.Toilet).Single();
+        var mats = run.With(BathroomMats.ToiletMat);
+        var front = run.Map.EntityTypes[bidet.Type].Box.Max.Y;
+        var own = mats.Where(mat => mat.Rotation == bidet.Rotation && (Offset(run, bidet, mat) - new Vector2(0, front)).Length() < 0.06f).ToList();
+
+        // Assert: At most one for each of the two, with a cutout only around a foot.
+        Assert.True(own.Count <= 1 && mats.Count - own.Count <= 1, $"{what}: {own.Count} of {mats.Count} mats at the bidet. {run.Describe()}");
+        if (own is not [var at]) continue;
+        laid++;
+        Assert.Contains(at, run.With(run.With(BathroomFixtures.HungBidet).Count > 0 ? BathroomMats.WholeMat : BathroomMats.CutoutMat));
+
+        // Assert: It lies under nothing but the bidet, and on no other mat.
+        foreach (var other in new[] { "t.toilet", "t.sink", "t.tub", "t.shower", "t.mat" }.SelectMany(run.With).Where(other => other != at))
+          Assert.False(Overlap(Drawn(run, at), Drawn(run, other)), $"{what}: the mat meets {run.AssetOf(other)!.Tags[1]} {other.Id}. {run.Describe()}");
+
+        if (mats.FirstOrDefault(mat => mat != at) is not { } toilets) continue;
+        pairs++;
+        Assert.True(MathF.Abs(Offset(run, toilet, toilets).X) < 0.06f, $"{what}: the other mat isn't at the toilet.");
+        if (at.Type == toilets.Type) alike++;
+      }
+
+    // Assert: Nearly every bidet has room for one, and nearly always it is like that of the toilet.
+    Assert.True(bidets > Seeds / 2, $"{era}: {bidets} bidets.");
+    Assert.True(laid > bidets * 4 / 5, $"{era}: {laid} mats at {bidets} bidets.");
+    Assert.True(alike > pairs * 4 / 5, $"{era}: {alike} of {pairs} pairs are alike.");
+  }
+
+  [Fact]
+  public void LayAtBidets_NeedsNoMatAtTheToilet_AndDoesNothingWithoutABidet()
+  {
+    var laid = 0;
+    for (var seed = 0; seed < Seeds; seed++)
+    {
+      // Act: A bathroom with a bidet whose toilet has no mat, if there is room for a bidet.
+      var run = FurnishWithBidet(new(4, 4, 3), seed, "modern", hasToiletMat: false);
+      var (bidets, mats) = (run.With(BathroomFixtures.Bidet).Count, run.With(BathroomMats.ToiletMat).Count);
+
+      // Assert: No mat without a bidet.
+      Assert.True(mats <= bidets, $"Seed {seed}: {mats} mats, {bidets} bidets.");
+      laid += mats;
+    }
+
+    // Assert: There were some.
+    Assert.True(laid > Seeds / 2, $"{laid} of {Seeds}.");
+  }
+
   [Fact]
   public void InvalidInput_Throws()
   {
     // Act/Assert: A planner is needed.
     Assert.Throws<ArgumentNullException>(() => BathroomMats.LayAtToilets(null!));
     Assert.Throws<ArgumentNullException>(() => BathroomMats.LayAtBath(null!));
+    Assert.Throws<ArgumentNullException>(() => BathroomMats.LayAtBidets(null!));
   }
 }
