@@ -115,6 +115,34 @@ internal static class CatalogCases
     new("panel with a texture set", CatalogTextureSetInvalid, "assets/panel",
       parts => parts.Asset("panel", asset => asset with { MaterialSlots = [.. asset.MaterialSlots, new ThmMaterialSlot { Slot = "trim", Material = "paper" }] })),
 
+    new("material with an unknown wear set", CatalogReferenceMissing, "materials/wood", parts => WearOf(parts, "wood", "gone")),
+    new("material with an empty wear set", CatalogReferenceMissing, "materials/wood", parts => WearOf(parts, "wood", "")),
+    new("wear set key with a space", CatalogKeyInvalid, "wearSets/my wear", parts =>
+    {
+      parts.WearSets["my wear"] = parts.WearSets["threadbare"];
+      WearOf(parts, "wood", "my wear");
+    }),
+    new("wear set without a texture size", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { TextureSize = 0 })),
+    new("wear set that never repeats", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Repeat = float.PositiveInfinity })),
+    new("wear set that repeats after nothing", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Repeat = 0f })),
+    new("wear set without a loss", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = null })),
+    new("loss that starts below 0", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { Start = -0.1f } })),
+    new("loss that starts when all is over", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { Start = 1f } })),
+    new("loss of more than everything", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { Share = 1.1f } })),
+    new("loss that is endlessly deep", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { Depth = float.NegativeInfinity } })),
+    new("loss without a color", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { Color = "" } })),
+    new("loss with too much color of its own", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Loss = set.Loss! with { OwnColor = 1.5f } })),
+    new("deposit that starts when all is over", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Start = 1f } })),
+    new("deposit on less than nothing", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Share = -0.1f } })),
+    new("deposit with edges without a width", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Softness = 0f } })),
+    new("deposit with edges that are too soft", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Softness = 1.1f } })),
+    new("deposit with an opacity that is no number", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Opacity = float.NaN } })),
+    new("deposit with a color by name", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Color = "brown" } })),
+    new("deposit that is too rough", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Deposit = set.Deposit! with { Roughness = 2f } })),
+    new("age with a short color", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Age = set.Age! with { Color = "#FFF" } })),
+    new("age that gets smoother", CatalogWearSetInvalid, "wearSets/threadbare", parts => Wear(parts, set => set with { Age = set.Age! with { Roughness = -0.1f } })),
+    new("wear set that nothing uses", CatalogWearSetUnused, "wearSets/new", parts => parts.WearSets["new"] = parts.WearSets["threadbare"], Warning),
+
     new("undefined boundary kind", CatalogEnumUndefined, "boundaryTypes/new",
       parts => parts.BoundaryTypes["new"] = parts.BoundaryTypes["wall.inner"] with { Kind = (EnBoundaryKind)99 }),
     new("undefined boundary flag", CatalogEnumUndefined, "boundaryTypes/new",
@@ -716,6 +744,13 @@ internal static class CatalogCases
 
   /// <summary>Change the texture set that is used.</summary>
   private static void Label(Valid parts, Func<ThmTextureSet, ThmTextureSet> change) => parts.TextureSets["label"] = change(parts.TextureSets["label"]);
+
+  /// <summary>Set the parameter <c>wear</c> of a material.</summary>
+  private static void WearOf(Valid parts, string material, string set) =>
+    parts.Materials[material] = parts.Materials[material] with { Params = new Dictionary<string, string> { ["wear"] = set } };
+
+  /// <summary>Change the wear set that is used.</summary>
+  private static void Wear(Valid parts, Func<ThmWearSet, ThmWearSet> change) => parts.WearSets["threadbare"] = change(parts.WearSets["threadbare"]);
 
   /// <summary>Put a second picture into the texture set that is used.</summary>
   private static void Picture(Valid parts, ThmPixelRect rect, float weight = 1f) =>

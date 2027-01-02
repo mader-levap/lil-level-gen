@@ -52,6 +52,16 @@ internal static partial class TestCatalogs
       },
     };
 
+    /// <summary>Wear sets.</summary>
+    public Dictionary<string, ThmWearSet> WearSets { get; } = new()
+    {
+      ["threadbare"] = new()
+      {
+        TextureSize = 64, Repeat = 0.5f, Loss = new ThmWearLoss { Share = 0.4f, Depth = 0.001f, Color = "#6B5f4E" },
+        Deposit = new ThmWearDeposit { Share = 0.6f, Opacity = 0.5f }, Age = new ThmWearAge { Roughness = 0.1f },
+      },
+    };
+
     /// <summary>Materials.</summary>
     public Dictionary<string, ThmMaterial> Materials { get; } = new()
     {
@@ -61,6 +71,7 @@ internal static partial class TestCatalogs
       ["wood"] = new() { Tags = ["t.wood"] },
       ["terry"] = new() { Tags = ["t.cloth"], Params = new Dictionary<string, string> { ["color"] = "towels" } },
       ["paper"] = new() { Tags = ["t.paper"], Params = new Dictionary<string, string> { ["textureSet"] = "label" } },
+      ["rug"] = new() { Params = new Dictionary<string, string> { ["wear"] = "threadbare" } },
     };
 
     /// <summary>Assets.</summary>
@@ -95,8 +106,8 @@ internal static partial class TestCatalogs
     /// <summary>The shared tables.</summary>
     public ThmAssets Tables => new()
     {
-      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, ColorSets = ColorSets, TextureSets = TextureSets, Materials = Materials,
-      Assets = Assets,
+      Id = Id, Meta = Meta, BoundaryTypes = BoundaryTypes, ColorSets = ColorSets, TextureSets = TextureSets, WearSets = WearSets,
+      Materials = Materials, Assets = Assets,
     };
 
     /// <summary>Change one asset.</summary>

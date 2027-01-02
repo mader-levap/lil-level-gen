@@ -48,6 +48,8 @@ internal static class ColorSetChecks
   }
 
   /// <summary>Whether a text is a color.</summary>
-  private static bool IsColor(string text) =>
+  /// <param name="text">The text.</param>
+  /// <returns>True for <c>#rrggbb</c>, in capitals or not.</returns>
+  public static bool IsColor(string text) =>
     text.Length == ColorLength && text[0] == '#' && uint.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _);
 }

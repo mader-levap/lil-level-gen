@@ -211,17 +211,18 @@ public sealed class ThmCatalogTests
     }
 
     [Fact]
-    public void TextureSetOfAMaterial_GetsTheSpellingOfItsSet()
+    public void TextureAndWearSetOfAMaterial_GetTheSpellingOfTheirSets()
     {
-      // Arrange: A material that names its texture set in capitals, with a color set of the same key.
+      // Arrange: A material that names its texture set and its wear set in capitals, with a color set of the same key.
       var parts = new TestCatalogs.Valid();
       parts.ColorSets["label"] = parts.ColorSets["towels"];
-      parts.Materials["paper"] = new ThmMaterial { Params = new Dictionary<string, string> { ["color"] = "LABEL", ["textureSet"] = "LABEL" } };
+      parts.Materials["paper"] = new ThmMaterial { Params = new Dictionary<string, string> { ["color"] = "LABEL", ["textureSet"] = "LABEL", ["wear"] = "THREADbare" } };
 
       // Act: Build the catalog, with its checks.
       var parameters = parts.Create().Assets.Materials["paper"].Params;
 
-      // Assert: Both are spelled like their sets.
+      // Assert: All are spelled like their sets.
+      Assert.Equal("threadbare", parameters["wear"]);
       Assert.Equal("label", parameters["textureSet"]);
       Assert.Equal("label", parameters["color"]);
     }
@@ -384,6 +385,20 @@ public sealed class ThmCatalogTests
       {
         "assets", "TextureSets[a].Textures[0] must",
         () => With(new ThmAssets { TextureSets = new Dictionary<string, ThmTextureSet> { ["a"] = new() { Textures = [null!] } } })
+      },
+      { "assets", "WearSets must", () => With(new ThmAssets { WearSets = null! }) },
+      { "assets", "WearSets[a] must", () => With(new ThmAssets { WearSets = new Dictionary<string, ThmWearSet> { ["a"] = null! } }) },
+      {
+        "assets", "WearSets[a].Loss.Color must",
+        () => With(new ThmAssets { WearSets = new Dictionary<string, ThmWearSet> { ["a"] = new() { Loss = new ThmWearLoss { Color = null! } } } })
+      },
+      {
+        "assets", "WearSets[a].Deposit.Color must",
+        () => With(new ThmAssets { WearSets = new Dictionary<string, ThmWearSet> { ["a"] = new() { Deposit = new ThmWearDeposit { Color = null! } } } })
+      },
+      {
+        "assets", "WearSets[a].Age.Color must",
+        () => With(new ThmAssets { WearSets = new Dictionary<string, ThmWearSet> { ["a"] = new() { Age = new ThmWearAge { Color = null! } } } })
       },
       { "assets", "Meta.TriangleBudget must", () => With(new ThmAssets { Meta = new ThmCatalogMeta { TriangleBudget = null! } }) },
       { "assets", "Materials must", () => With(new ThmAssets { Materials = null! }) },

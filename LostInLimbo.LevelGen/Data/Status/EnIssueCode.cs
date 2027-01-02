@@ -618,6 +618,10 @@ public enum EnIssueCode : ushort
   CatalogTextureSetInvalid,
   /// <summary>No material names a texture set (a warning).</summary>
   CatalogTextureSetUnused,
+  /// <summary>A wear set lacks its loss, or has a size or number that is out of range or a text that isn't <c>#rrggbb</c>.</summary>
+  CatalogWearSetInvalid,
+  /// <summary>No material names a wear set (a warning).</summary>
+  CatalogWearSetUnused,
 
   #endregion
 

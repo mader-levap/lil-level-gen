@@ -6,7 +6,7 @@ Keys follow the dotted convention (the generator never parses them): `home.<cate
 
 **Files** *(2027-01-01, user's decision)*: the inventory is split into four files in `Catalog/Home/`, which are joined as if they were one (04, Data model, `ThmAssets`). Moving an entry between them changes nothing. What goes into the common file gets a key with `shared.`; its tags stay, also `o.home`, by which the theme picks its materials and assets.
 - `_assets.json`: `catalogVersion`, `id`, `description`.
-- `_assets-helpers.json`: `meta`, `boundaryTypes`, `colorSets`, `textureSets`.
+- `_assets-helpers.json`: `meta`, `boundaryTypes`, `colorSets`, `textureSets`, `wearSets`.
 - `_assets-common.json`: what many themes can use. For now the markers (`debug.poi.*`, `shared.marker.lock`) with their materials, and the basic materials: glass, mirror, chrome and fittings, ceramic, enamel, painted iron, white plastic, water, paper, cardboard, and metal and keyhole of handles.
 - `_assets-home.json`: everything else.
 

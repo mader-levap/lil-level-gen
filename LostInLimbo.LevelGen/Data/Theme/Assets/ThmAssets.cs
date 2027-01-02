@@ -45,6 +45,12 @@ public sealed record ThmAssets
   /// </summary>
   public IReadOnlyDictionary<string, ThmTextureSet> TextureSets { get; init; } = new Dictionary<string, ThmTextureSet>();
 
+  /// <summary>
+  /// Ways in which surfaces wear out, by key; not null. A material with the parameter <c>wear</c> names one of these sets
+  /// (<see cref="Api.Map.MaterialWearSets"/>). Only for consumers; generation never reads them.
+  /// </summary>
+  public IReadOnlyDictionary<string, ThmWearSet> WearSets { get; init; } = new Dictionary<string, ThmWearSet>();
+
   /// <summary>Surface looks, by key; not null. A finish in a map names one of these.</summary>
   public IReadOnlyDictionary<string, ThmMaterial> Materials { get; init; } = new Dictionary<string, ThmMaterial>();
 

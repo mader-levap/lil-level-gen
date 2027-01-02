@@ -84,5 +84,165 @@
         { "rect": [520, 695, 240, 315], "weight": 1, "description": "PETALUNA in dark pink, with petals" }
       ]
     }
+  },
+  "wearSets": {
+    "wood_paint": {
+      "description": "Painted or varnished wood: chips and cracks along the grain, which runs up, down to grey wood; grime",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.15, "share": 0.45, "depth": 0.0004, "color": "#8A7E6D" },
+      "deposit": { "start": 0.05, "share": 0.75, "softness": 0.6, "opacity": 0.55, "color": "#3A3022", "roughness": 0.9 },
+      "age": { "color": "#E2D0A4", "roughness": 0.25 }
+    },
+    "wood_floor": {
+      "description": "Floorboards with varnish, their grain to the right: trodden off down to grey wood, scratches, black water stains",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.55, "depth": 0.0003, "color": "#847766" },
+      "deposit": { "start": 0.15, "share": 0.5, "softness": 0.35, "opacity": 0.7, "color": "#221B14", "roughness": 0.8 },
+      "age": { "color": "#D6C8B0", "roughness": 0.3 }
+    },
+    "plaster": {
+      "description": "Plaster, painted or with wallpaper: hairline cracks, patches that came off, stains",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.4, "depth": 0.002, "color": "#A49986" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.7, "opacity": 0.6, "color": "#463A26", "roughness": 0.95 },
+      "age": { "color": "#DED0AC", "roughness": 0.1 }
+    },
+    "brick": {
+      "description": "Bricks: faces that burst off, crumbling beneath, damp",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.1, "share": 0.4, "depth": 0.006, "color": "#8C563E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.7, "opacity": 0.6, "color": "#2C2C22", "roughness": 0.95 },
+      "age": { "color": "#D4CCBC", "roughness": 0.05 }
+    },
+    "concrete": {
+      "description": "Concrete and stone: cracks, pieces that broke off down to the pebbles, damp that ran down",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.3, "depth": 0.006, "color": "#867B6E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.6, "opacity": 0.6, "color": "#322E26", "roughness": 0.9 },
+      "age": { "color": "#D6D0C0", "roughness": 0.1 }
+    },
+    "concrete_flat": {
+      "description": "Floors, ceilings and steps of concrete or stone: like concrete, but with stains instead of damp that ran down",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.05, "share": 0.3, "depth": 0.006, "color": "#867B6E" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.6, "opacity": 0.6, "color": "#322E26", "roughness": 0.9 },
+      "age": { "color": "#D6D0C0", "roughness": 0.1 }
+    },
+    "ceramic": {
+      "description": "Tiles and glazed ceramic: a net of hairline cracks, chips down to the clay, limescale that ran down",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.05, "share": 0.25, "depth": 0.0015, "color": "#AF9D84" },
+      "deposit": { "start": 0.05, "share": 0.65, "softness": 0.6, "opacity": 0.65, "color": "#6C4814", "roughness": 0.85 },
+      "age": { "color": "#E2D4AC", "roughness": 0.3 },
+      "corruptionFollowsImage": true
+    },
+    "ceramic_flat": {
+      "description": "Tiles of floors: like ceramic, but dirt lies there instead of running down",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.05, "share": 0.25, "depth": 0.0015, "color": "#AF9D84" },
+      "deposit": { "start": 0.05, "share": 0.65, "softness": 0.6, "opacity": 0.65, "color": "#423422", "roughness": 0.85 },
+      "age": { "color": "#E2D4AC", "roughness": 0.3 },
+      "corruptionFollowsImage": true
+    },
+    "metal_paint": {
+      "description": "Painted or enamelled metal: blisters that burst, rust, brown water that ran down",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.1, "share": 0.45, "depth": 0.0008, "color": "#60331B" },
+      "deposit": { "start": 0.1, "share": 0.6, "softness": 0.5, "opacity": 0.8, "color": "#803A0C", "roughness": 0.85 },
+      "age": { "color": "#DECEA4", "roughness": 0.25 },
+      "corruptionFollowsImage": true
+    },
+    "metal": {
+      "description": "Bare metal: dull stains, pits of rust",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.2, "share": 0.4, "depth": 0.0004, "color": "#5B301A" },
+      "deposit": { "start": 0, "share": 0.8, "softness": 0.7, "opacity": 0.7, "color": "#3E3226", "roughness": 0.75 },
+      "age": { "color": "#BEAC8E", "roughness": 0.3 },
+      "corruptionFollowsImage": true
+    },
+    "chrome": {
+      "description": "Chrome on brass or steel: rims of dried drops and limescale, small pits, then flakes that come off down to dull metal; hardly any rust, because chrome never rusts itself",
+      "textureSize": 1024, "repeat": 0.5,
+      "loss": { "start": 0.15, "share": 0.3, "depth": 0.0002, "color": "#7C7561" },
+      "deposit": { "start": 0, "share": 0.65, "softness": 0.4, "opacity": 0.55, "color": "#C4C0B4", "roughness": 0.8 },
+      "age": { "color": "#DED8CA", "roughness": 0.2 },
+      "corruptionFollowsImage": true
+    },
+    "plastic": {
+      "description": "White plastic: scratches, rubbed patches, yellowed and greasy",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.05, "share": 0.13, "depth": 0.0002, "color": "#B9AC90" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.7, "opacity": 0.6, "color": "#583E12", "roughness": 0.7 },
+      "age": { "color": "#DEC48A", "roughness": 0.3 },
+      "corruptionFollowsImage": true
+    },
+    "plastic_colored": {
+      "description": "Small things of plastic that is colored all the way through, such as bottles: dull, pale scratches and scuffs in a lighter tone of their own color, dust, dried drips",
+      "textureSize": 1024, "repeat": 0.5,
+      "loss": { "start": 0.05, "share": 0.2, "depth": 0.0001, "color": "#D5D5D1", "ownColor": 0.8 },
+      "deposit": { "start": 0, "share": 0.8, "softness": 0.9, "opacity": 0.65, "color": "#74654E", "roughness": 0.9 },
+      "age": { "color": "#DEDACE", "roughness": 0.35 },
+      "corruptionFollowsImage": true
+    },
+    "soap": {
+      "description": "Bars of soap, which never crack: round, shallow hollows washed out by water, opened bubbles, in a duller tone of their own color; a film of dried suds and dirt",
+      "textureSize": 512, "repeat": 0.25,
+      "loss": { "start": 0.05, "share": 0.42, "depth": 0.0001, "color": "#998E75", "ownColor": 0.68 },
+      "deposit": { "start": 0, "share": 0.7, "softness": 0.9, "opacity": 0.45, "color": "#7A6C56", "roughness": 0.85 },
+      "age": { "color": "#F8F2E2", "roughness": 0.35 },
+      "corruptionFollowsImage": true
+    },
+    "lino": {
+      "description": "Linoleum: cracks that tear open, pieces gone down to the felt, scuffs",
+      "textureSize": 1024, "repeat": 1.5,
+      "loss": { "start": 0.1, "share": 0.35, "depth": 0.002, "color": "#574736" },
+      "deposit": { "start": 0.05, "share": 0.7, "softness": 0.6, "opacity": 0.6, "color": "#322416", "roughness": 0.8 },
+      "age": { "color": "#D6C69E", "roughness": 0.25 }
+    },
+    "cloth": {
+      "description": "Cloth and carpet: worn thin down to the threads, stains with dark rims",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.15, "share": 0.4, "depth": 0.0006, "color": "#6B5F4E" },
+      "deposit": { "start": 0.05, "share": 0.6, "softness": 0.5, "opacity": 0.6, "color": "#543410", "roughness": 1 },
+      "age": { "color": "#D4C6A8" },
+      "corruptionFollowsImage": true
+    },
+    "paper": {
+      "description": "Soft paper: soon yellowed, brown rims that damp left, rusty specks, then torn patches that show the next layer",
+      "textureSize": 1024, "repeat": 0.5,
+      "loss": { "start": 0.3, "share": 0.4, "depth": 0.0003, "color": "#CBBB99" },
+      "deposit": { "start": 0, "share": 0.6, "softness": 0.25, "opacity": 0.6, "color": "#8E5816", "roughness": 1 },
+      "age": { "color": "#DECA98" },
+      "corruptionFollowsImage": true
+    },
+    "cardboard": {
+      "description": "Cardboard: dark patches of damp with mould, its smooth top layer peels off in strips down to rough, fuzzy pulp",
+      "textureSize": 1024, "repeat": 0.5,
+      "loss": { "start": 0.2, "share": 0.3, "depth": 0.0004, "color": "#907654" },
+      "deposit": { "start": 0.05, "share": 0.6, "softness": 0.5, "opacity": 0.65, "color": "#3A2C1C", "roughness": 1 },
+      "age": { "color": "#CEC0A4" },
+      "corruptionFollowsImage": true
+    },
+    "mirror": {
+      "description": "Mirrors: black spots where the silver is gone, dust",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.05, "share": 0.45, "depth": 0, "color": "#211A15" },
+      "deposit": { "start": 0.05, "share": 0.8, "softness": 0.9, "opacity": 0.45, "color": "#807666", "roughness": 0.9 },
+      "age": { "color": "#D6CEBA", "roughness": 0.25 }
+    },
+    "glass": {
+      "description": "Transparent glass: dust, smears, dried drops, streaks, fine scratches",
+      "textureSize": 1024, "repeat": 1,
+      "loss": { "start": 0.15, "share": 0.011, "depth": 0, "color": "#D1D5D5" },
+      "deposit": { "start": 0, "share": 1, "softness": 1, "opacity": 0.85, "color": "#786C58", "roughness": 0.9 },
+      "age": { "roughness": 0.05 }
+    },
+    "roof": {
+      "description": "Roofs: cushions of moss, dark lichen",
+      "textureSize": 1024, "repeat": 2,
+      "loss": { "start": 0.1, "share": 0.45, "depth": -0.006, "color": "#454526" },
+      "deposit": { "start": 0.05, "share": 0.6, "softness": 0.5, "opacity": 0.55, "color": "#28281E", "roughness": 0.95 },
+      "age": { "color": "#CCC8B8", "roughness": 0.05 }
+    }
   }
 }

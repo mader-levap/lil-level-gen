@@ -167,6 +167,12 @@ public sealed class CatalogSerializationTests
       Assert.Equal(new Vector2(0.06f, 0.08f), labels.Size);
       Assert.Equal([new ThmTexture { Rect = new ThmPixelRect(8, 16, 240, 320), Weight = 2f, Description = "A lemon" },
         new ThmTexture { Rect = new ThmPixelRect(264, 16, 240, 320) }], labels.Textures);
+      var expectedWear = new ThmWearSet
+      {
+        Description = "Torn patches", TextureSize = 512, Repeat = 0.25f, Loss = new ThmWearLoss { Start = 0.3f, Share = 0.4f, Depth = 0.0003f, Color = "#CBBB99" },
+        Deposit = new ThmWearDeposit { Share = 0.6f, Softness = 0.3f, Opacity = 0.5f, Color = "#000000", Roughness = 1f },
+      };
+      Assert.Equal(expectedWear, assets.WearSets["paper"]);
       var television = assets.Assets["home.tv.crt"];
       Assert.Equal(EnThmAssetKind.Entity, television.Kind);
       Assert.Equal(new LilLocalBox(new Vector3(-0.3f, 0f, 0f), new Vector3(0.3f, 0.45f, 0.5f)), television.Box);

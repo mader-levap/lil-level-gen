@@ -27,6 +27,7 @@ internal static class CatalogValidator
     HoldChecks.Check(checks);
     ColorSetChecks.Check(checks);
     TextureSetChecks.Check(checks);
+    WearSetChecks.Check(checks);
     SurfaceMaterialChecks.Check(checks);
     DegenerationChecks.Check(checks);
     ThemeChecks.Check(checks);

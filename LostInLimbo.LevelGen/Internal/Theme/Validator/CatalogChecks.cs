@@ -36,6 +36,9 @@ internal sealed class CatalogChecks
   /// <summary>Path of the texture sets.</summary>
   public const string TextureSetsPath = "textureSets";
 
+  /// <summary>Path of the wear sets.</summary>
+  public const string WearSetsPath = "wearSets";
+
   /// <summary>Path of the degeneration data.</summary>
   public const string DegenerationPath = "degeneration";
 

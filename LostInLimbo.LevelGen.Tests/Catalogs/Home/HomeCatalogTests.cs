@@ -190,6 +190,17 @@ public sealed class HomeCatalogTests
   }
 
   [Fact]
+  public void WearSets_SayWhatTheirImagesShow()
+  {
+    // Arrange: The wear sets.
+    var sets = HomeCatalog.Shared.Assets.WearSets;
+    Assert.NotEmpty(sets);
+
+    // Act/Assert: Each has a description, from which its images can be made again.
+    Assert.All(sets, set => Assert.False(string.IsNullOrWhiteSpace(set.Value.Description), $"{set.Key} has no description."));
+  }
+
+  [Fact]
   public void TextureSets_HaveDifferentPictures_InTheShapeOfTheirSize()
   {
     // Arrange: The texture sets.

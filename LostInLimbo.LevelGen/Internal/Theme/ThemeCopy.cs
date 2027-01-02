@@ -43,6 +43,9 @@ internal sealed class ThemeCopy
   /// <summary>Spellings of the texture sets' keys, as far as known.</summary>
   private Dictionary<string, string> _textureSets = [];
 
+  /// <summary>Spellings of the wear sets' keys, as far as known.</summary>
+  private Dictionary<string, string> _wearSets = [];
+
   /// <summary>Spellings of the materials' keys, as far as known.</summary>
   private Dictionary<string, string> _materials = [];
 
@@ -71,6 +74,7 @@ internal sealed class ThemeCopy
     _boundaryTypes = KeyTable.SpellingsOf(assets.BoundaryTypes?.Keys ?? []);
     _colorSets = KeyTable.SpellingsOf(assets.ColorSets?.Keys ?? []);
     _textureSets = KeyTable.SpellingsOf(assets.TextureSets?.Keys ?? []);
+    _wearSets = KeyTable.SpellingsOf(assets.WearSets?.Keys ?? []);
     _materials = KeyTable.SpellingsOf(assets.Materials?.Keys ?? []);
     _assets = KeyTable.SpellingsOf(assets.Assets?.Keys ?? []);
   }
@@ -111,6 +115,7 @@ internal sealed class ThemeCopy
       ColorSets = copy.Map(assets.ColorSets, "ColorSets", (colors, path) => copy.List(colors, path, copy.Color)),
       TextureSets = copy.Map(assets.TextureSets, "TextureSets",
         (set, path) => set with { Textures = copy.List(set.Textures, path + ".Textures", (texture, _) => texture) }),
+      WearSets = copy.Map(assets.WearSets, "WearSets", copy.Wear),
       Materials = copy.Map(assets.Materials, "Materials", copy.Material),
       Assets = copy.Map(assets.Assets, "Assets", copy.Asset),
     };
@@ -163,15 +168,24 @@ internal sealed class ThemeCopy
   /// <summary>Copy a color of a set.</summary>
   private ThmColor Color(ThmColor source, string path) => source with { Color = Require(source.Color, path + ".Color") };
 
+  /// <summary>Copy a wear set.</summary>
+  private ThmWearSet Wear(ThmWearSet source, string path)
+  {
+    if (source.Loss is { } loss) Require(loss.Color, path + ".Loss.Color");
+    if (source.Deposit is { } deposit) Require(deposit.Color, path + ".Deposit.Color");
+    if (source.Age is { } age) Require(age.Color, path + ".Age.Color");
+    return source;
+  }
+
   /// <summary>Copy a material.</summary>
   private ThmMaterial Material(ThmMaterial source, string path) => source with
   {
     Tags = Texts(source.Tags, path + ".Tags"),
-    Params = WithSpelled(MaterialTextureSets.TextureSetParameter, _textureSets,
-      WithSpelled(MaterialColorSets.ColorParameter, _colorSets, TextMap(source.Params, path + ".Params"))),
+    Params = WithSpelled(MaterialWearSets.WearParameter, _wearSets, WithSpelled(MaterialTextureSets.TextureSetParameter, _textureSets,
+      WithSpelled(MaterialColorSets.ColorParameter, _colorSets, TextMap(source.Params, path + ".Params")))),
   };
 
-  /// <summary>Parameters in which the key of a color or texture set is spelled as in its table.</summary>
+  /// <summary>Parameters in which the key of a color, texture or wear set is spelled as in its table.</summary>
   private static IReadOnlyDictionary<string, string> WithSpelled(string name, Dictionary<string, string> table, IReadOnlyDictionary<string, string> parameters)
   {
     if (!parameters.TryGetValue(name, out var text) || Spelled(table, text) is var spelled && spelled == text) return parameters;

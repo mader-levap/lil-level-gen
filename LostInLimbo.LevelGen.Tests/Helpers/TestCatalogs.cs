@@ -43,10 +43,19 @@ internal static partial class TestCatalogs
         Textures = List(new ThmTexture { Rect = new ThmPixelRect(8, 16, 120, 160), Weight = 2.5f, Description = "A lemon." }, new ThmTexture()),
       }),
       ("Poster", new ThmTextureSet())),
+    WearSets = Map(reversed,
+      ("Cracks", new ThmWearSet()),
+      ("dust", new ThmWearSet
+      {
+        Description = "Dust in the corners.", TextureSize = 256, Repeat = 0.5f, CorruptionFollowsImage = true,
+        Loss = new ThmWearLoss { Start = 0.1f, Share = 0.2f, Depth = -0.003f, Color = "#a0B0c0", OwnColor = 0.4f },
+        Deposit = new ThmWearDeposit { Start = 0.05f, Share = 0.6f, Softness = 0.7f, Opacity = 0.8f, Color = "#102030", Roughness = 0.9f },
+        Age = new ThmWearAge { Color = "#F0E0D0", Roughness = 0.25f },
+      })),
     Materials = Map(reversed,
       ("paint.b", new ThmMaterial { Description = "Flat paint.", Tags = List("t.paint", "c.cheap"), Params = Map(reversed, ("texture", "paint_b"), ("color", "#102030")) }),
       ("paint.a", new ThmMaterial()),
-      ("terry", new ThmMaterial { Params = Map(reversed, ("repeat", "0.5"), ("color", "cloth"), ("textureSet", "label")) })),
+      ("terry", new ThmMaterial { Params = Map(reversed, ("repeat", "0.5"), ("color", "cloth"), ("textureSet", "label"), ("wear", "dust")) })),
     Assets = Map(reversed, ("test.full", FullAsset(reversed)), ("test.empty", new ThmAsset())),
   };
 

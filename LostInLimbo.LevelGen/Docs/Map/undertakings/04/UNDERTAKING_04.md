@@ -219,6 +219,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 | `BoundaryTypes` | key → `ThmBoundaryType` | structure only; mirrors `LilBoundaryTypeSpec` (`Kind`, `Flags`, `Thickness`) |
 | `ColorSets` | key → `ThmColor[]` | *(2027-01-01)* colors of which each room or thing gets one; materials name them, see `ThmColor` below. Optional |
 | `TextureSets` | key → `ThmTextureSet` | *(2027-01-02)* pictures in one image, such as labels, of which each room or thing gets one; materials name them, see `ThmTextureSet` below. Optional |
+| `WearSets` | key → `ThmWearSet` | *(2027-01-02)* ways in which surfaces wear out; materials name them, see `ThmWearSet` below. Optional; generation never reads them |
 | `Materials` | key → `ThmMaterial` | surface looks; finish keys in maps |
 | `Assets` | key → `ThmAsset` | everything placeable |
 
@@ -228,7 +229,7 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 |---|---|---|
 | `Description` | string? | *(2026-12-25)* for whoever makes the material; may name references (links or paths). Missing or empty is allowed. Generation never reads it |
 | `Tags` | string[] | e.g. `t.wallpaper`, `c.floral`, `c.cheap` |
-| `Params` | string → string | opaque to the generator (shader, texture, tint, tiling); the consumer interprets it. Only `color` is read *(2027-01-01)*: `#rrggbb`, or without a `#` the key of a color set; and `textureSet` *(2027-01-02)*: the key of a texture set |
+| `Params` | string → string | opaque to the generator (shader, texture, tint, tiling); the consumer interprets it. Only `color` is read *(2027-01-01)*: `#rrggbb`, or without a `#` the key of a color set; and `textureSet` *(2027-01-02)*: the key of a texture set. `wear` *(2027-01-02)*, the key of a wear set, is only checked |
 
 `ThmColor` *(2027-01-01, user's decision)*: an entry of a color set, such as `"colorSets": { "bathmat": [ { "color": "#9DB9CC", "weight": 3 }, … ] }`.
 
@@ -252,6 +253,18 @@ Namespace and directory `LostInLimbo.LevelGen.Data.Theme`: `ThmCatalog` itself, 
 
 - **Who shares a picture** and where a set may not be used: as for colors. A piece draws color and picture independently.
 - **On the model** the picture begins at 0, 0 of the texture coordinates with its lower left corner; coordinates are in meters.
+
+`ThmWearSet` *(2027-01-02, user's decision)*: how a surface looks when it is worn, for consumers that draw it, such as `"wearSets": { "soap": { "description": "…", "textureSize": 512, "repeat": 0.25, "loss": { "start": 0.05, "share": 0.42, "depth": 0.0001, "color": "#998E75", "ownColor": 0.68 }, "deposit": { … }, "age": { … } } }`. The images belong to the consumer and have the name of the set.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `Description` | string? | what the images show |
+| `TextureSize` | int | pixels along each side of the images; above 0 |
+| `Repeat` | float | meters they cover before they repeat; above 0 |
+| `Loss` | `ThmWearLoss` | what is lost; required. `Start` (how worn it has to be, 0 to below 1), `Share` (of the surface in the end), `Depth` (meters, below 0 it stands out), `Color` (average of what is beneath) and `OwnColor` (how much of that is the color of the surface itself) |
+| `Deposit` | `ThmWearDeposit?` | what settles on it: `Start`, `Share`, `Softness` (of its edges, above 0), `Opacity`, `Color`, `Roughness` |
+| `Age` | `ThmWearAge?` | how the surface itself changes: `Color` (it is multiplied by that), `Roughness` (added) |
+| `CorruptionFollowsImage` | bool | whether corruption follows the texture coordinates of models, as wear does |
 
 `ThmCatalogMeta` and `ThmAssetMeta` *(2026-12-28, user's decision)*: fields that only the making of models needs, apart from those that generation uses. All are optional, `Meta` itself too, and numbers are above 0. The asset tool of the editor only warns about them.
 
@@ -769,6 +782,7 @@ Built in T5: `MapRealizer` *(named by the user's decision; `MapRealizerCatalog` 
   - a place at which an entity holds something (`CatalogHoldInvalid`) outside its box, without a tag, or whose tag belongs to an asset that isn't an `Entity` with `Body` occupancy; a tag that no asset has (`CatalogHoldUnused`, a warning) *(2027-01-01)*;
   - a color set *(2027-01-01)* without colors, with one that isn't `#rrggbb`, or used by a material of a wall, floor, filler or seam, as a default finish or by an asset (`CatalogColorSetInvalid`); a weight that isn't above 0; a `color` that names no set, which also finds a forgotten `#` (`CatalogReferenceMissing`); a set that no material names (`CatalogColorSetUnused`, a warning). The check of a map against its catalog refuses such a finish too (`MapFinishColorSet`);
   - a texture set *(2027-01-02)* without pictures, without a size, with a picture that lies outside the image or has no size, or used where a color set may not be (`CatalogTextureSetInvalid`); a weight that isn't above 0; a `textureSet` that names no set (`CatalogReferenceMissing`); a set that no material names (`CatalogTextureSetUnused`, a warning). As a finish in a map: `MapFinishTextureSet`;
+  - a wear set *(2027-01-02)* without a loss, with a number out of range or a text that is no color (`CatalogWearSetInvalid`); a `wear` that names no set (`CatalogReferenceMissing`); a set that no material names (`CatalogWearSetUnused`, a warning);
   - a version for walls (`CatalogWallVersionInvalid`) with only one of `VersionOf` and `NeedsWalls`, of an asset that is a version itself, for the same walls as another version of the same base, or that differs from its base in `Tags`, `Box`, `InnerBox`, `MapCollisions`, `Occupancy`, `RestFaces`, `Mount` or `Clearance` *(2026-12-31)*;
   - an `Opening` asset without `Depth`, or an `OpeningPart` without one that is used other than as `Through`; a `Depth` that isn't positive and finite, or on any other kind; `Place` `Through` on the asset itself; a component naming anything but an `OpeningPart`; `Closes` on a component that isn't `Through`; an `Anchor` outside 0–1; `Components`, `Parts` or `Mirror` on an `OpeningPart` *(decided 2026-12-24, question 21)*;
   - the assets of one `Parts` differing in `Place` or `Depth`, since the frame would jump at the joint (a warning) *(decided 2026-12-24)*;
@@ -1418,3 +1432,4 @@ Questions 9–14 come from the review of 2026-12-13; all are decided. Questions 
 - 2027-01-01: color sets (user's decision), in the same version 0.0.67: the table `ColorSets` and `LilPiece.ColorSeed` (`SetSeed` since 0.0.69). First used by Home's bathroom mats, which needed one material per color and a list of variants in each of six assets. Decided with the user: things in one room share their color, and the style doesn't change the weights. The seed comes from that of the room with a channel of its own (`SeedChannels.Color`), and the set's key is mixed in, so two sets in one room are drawn independently and nothing else in a level changes. Files of maps saved before can't be read any more.
 - 2027-01-01: `_assets.json` may be split into several files (user's decision), in the same version 0.0.67: `AssetsParts`. Home's had grown to 2,152 lines. Only for easier editing: the joined catalog of Home and the levels from it are the same as before, byte for byte. Rejected: letting a later file overwrite entries of an earlier one, since a key pasted twice would go unnoticed.
 - 2027-01-02: texture sets (user's decision), version 0.0.69: the table `TextureSets` and `MaterialTextureSets`. First used by the labels of Home's detergent and liquid soap. One number of a piece decides both its colors and its pictures, so `ColorSeed` became `SetSeed`; a salt of its own (`SeedChannels.Texture`) keeps them independent, also for sets with the same key. Catalog and map files have the same layout as before. The codes of issues about themes moved from 550 to 560, because those about assets had filled their range. That a material with a texture set also names an image is checked by the editor's asset tool, since only consumers know that parameter.
+- 2027-01-02: wear sets (user's decision), version 0.0.70: the table `WearSets` and `MaterialWearSets`. Before, the editor had the 21 ways to wear out in its code, so the catalog couldn't say how large their images have to be, and a wrong name was only noticed when a level was drawn. Generation doesn't read them, and levels are the same as before. Files of maps saved before have no wear sets in their catalog, so their materials name unknown ones. Corruption isn't part of it: it is no property of a material.
